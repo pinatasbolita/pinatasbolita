@@ -1,0 +1,36 @@
+# Backups y temporales
+*.bak
+*.bak_*
+*.bak2_*
+*.bak3_*
+*.save
+*.save.1
+*.old
+*.tmp
+
+# Credenciales y secretos
+.env
+.pinatasbolita.env
+conexion.php
+wp-config.php
+
+# Sistema
+.DS_Store
+Thumbs.db
+*.log
+error_log
+
+# Backups locales
+backups/
+archive_*/
+
+# Tailwind binario (grande, no se versiona)
+tailwind-build/tailwindcss-linux-x64
+
+# Repos y otros
+repos/
+.git/
+
+# Backups varios (no solo .bak)
+*.bk
+*.backup

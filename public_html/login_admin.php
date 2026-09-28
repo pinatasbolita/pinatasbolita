@@ -1,0 +1,202 @@
+<?php
+// Configurar cookies de sesión seguras ANTES de session_start()
+session_set_cookie_params([
+    'lifetime' => 0,
+    'path'     => '/',
+    'domain'   => '',
+    'secure'   => isset($_SERVER['HTTPS']),
+    'httponly' => true,
+    'samesite' => 'Lax',
+]);
+
+session_start();
+
+require_once 'conexion.php';
+
+$error_mensaje = '';
+
+// ============================================================
+// CERRAR SESIÓN
+// ============================================================
+if (isset($_GET['logout'])) {
+    $_SESSION = [];
+    if (ini_get("session.use_cookies")) {
+        $params = session_get_cookie_params();
+        setcookie(session_name(), '', time() - 42000,
+            $params["path"], $params["domain"],
+            $params["secure"], $params["httponly"]);
+    }
+    session_destroy();
+    header("Location: login_admin.php");
+    exit();
+}
+
+// ============================================================
+// TOKEN CSRF
+// ============================================================
+if (empty($_SESSION['csrf_login'])) {
+    $_SESSION['csrf_login'] = bin2hex(random_bytes(32));
+}
+
+// ============================================================
+// RATE LIMITING
+// ============================================================
+const MAX_INTENTOS = 5;
+const BLOQUEO_SEGUNDOS = 300;
+
+$intentos = $_SESSION['login_intentos'] ?? 0;
+$bloqueado_hasta = $_SESSION['login_bloqueado_hasta'] ?? 0;
+$bloqueado_sesion = $bloqueado_hasta > time();
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+
+    if (!isset($_POST['csrf_token'], $_SESSION['csrf_login'])
+        || !hash_equals($_SESSION['csrf_login'], $_POST['csrf_token'])) {
+        $error_mensaje = "Sesión expirada. Recarga la página e inténtalo de nuevo.";
+    } elseif ($bloqueado_sesion) {
+        $restantes = $bloqueado_hasta - time();
+        $error_mensaje = "Demasiados intentos. Espera " . ceil($restantes / 60) . " minuto(s).";
+    } else {
+        $email_ingresado    = trim($_POST['email'] ?? '');
+        $password_ingresada = $_POST['password'] ?? '';
+
+        if (!empty($email_ingresado) && !empty($password_ingresada)) {
+
+            // Anti timing attack
+            $hash_dummy = '$2y$10$usesomesillystringfore7hnbRJHxXVLeakoG8K30oukPsA.ztMG';
+
+            $stmt = $conexion->prepare("
+                SELECT id, nombre, email, password, rol 
+                FROM usuarios 
+                WHERE email = ? AND activo = 1 AND deleted_at IS NULL
+                LIMIT 1
+            ");
+            $stmt->bind_param("s", $email_ingresado);
+            $stmt->execute();
+            $resultado = $stmt->get_result();
+
+            $login_ok = false;
+
+            if ($row = $resultado->fetch_assoc()) {
+                $hash_a_verificar = $row['password'];
+            } else {
+                $hash_a_verificar = $hash_dummy;
+                $row = null;
+            }
+
+            $password_valida = password_verify($password_ingresada, $hash_a_verificar);
+
+            if ($password_valida && $row !== null) {
+                $login_ok = true;
+
+                if (password_needs_rehash($row['password'], PASSWORD_DEFAULT)) {
+                    $nuevo_hash = password_hash($password_ingresada, PASSWORD_DEFAULT);
+                    $stmt_up = $conexion->prepare("UPDATE usuarios SET password = ? WHERE id = ?");
+                    $stmt_up->bind_param("si", $nuevo_hash, $row['id']);
+                    $stmt_up->execute();
+                    $stmt_up->close();
+                }
+
+                session_regenerate_id(true);
+                unset($_SESSION['login_intentos'], $_SESSION['login_bloqueado_hasta']);
+
+                $_SESSION['admin_logueado'] = true;
+                $_SESSION['admin_id']       = $row['id'];
+                $_SESSION['admin_nombre']   = $row['nombre'];
+                $_SESSION['admin_rol']      = $row['rol'];
+
+                $_SESSION['csrf_login'] = bin2hex(random_bytes(32));
+
+                $stmt->close();
+                $conexion->close();
+                header("Location: admin_v2/?modulo=inicio");
+                exit();
+            }
+            $stmt->close();
+
+            if (!$login_ok) {
+                error_log(sprintf(
+                    'Login fallido: email=%s ip=%s',
+                    $email_ingresado,
+                    $_SERVER['REMOTE_ADDR'] ?? 'desconocida'
+                ));
+
+                $_SESSION['login_intentos'] = ($_SESSION['login_intentos'] ?? 0) + 1;
+
+                if ($_SESSION['login_intentos'] >= MAX_INTENTOS) {
+                    $_SESSION['login_bloqueado_hasta'] = time() + BLOQUEO_SEGUNDOS;
+                    $error_mensaje = "Demasiados intentos fallidos. Bloqueado por " . (BLOQUEO_SEGUNDOS / 60) . " minutos.";
+                } else {
+                    $restantes = MAX_INTENTOS - $_SESSION['login_intentos'];
+                    $error_mensaje = "Credenciales incorrectas. Te quedan {$restantes} intento(s).";
+                }
+            }
+
+        } else {
+            $error_mensaje = "Por favor, complete todos los campos.";
+        }
+    }
+}
+$conexion->close();
+?>
+<!DOCTYPE html>
+<html lang="es-MX">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Acceso al Sistema | Piñatas Bolita</title>
+    <link rel="stylesheet" href="css/tailwind.css">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>body { font-family: 'Poppins', sans-serif; background: #f8fafc; }</style>
+</head>
+<body class="flex items-center justify-center min-h-screen p-4">
+
+    <div class="w-full max-w-md bg-white border border-slate-200 rounded-3xl p-8 shadow-xl space-y-6">
+        
+        <div class="text-center space-y-2">
+            <h1 class="text-2xl font-bold text-[#D90D98] tracking-tight">Piñatas Bolita</h1>
+            <p class="text-xs text-slate-500 font-semibold uppercase tracking-wider">Control de Acceso Seguro</p>
+        </div>
+
+        <?php if (!empty($error_mensaje)): ?>
+            <div class="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-2xl text-xs font-bold text-center">
+                <?= htmlspecialchars($error_mensaje) ?>
+            </div>
+        <?php endif; ?>
+
+        <?php if ($bloqueado_sesion): ?>
+            <div class="bg-amber-50 border border-amber-200 text-amber-800 px-4 py-3 rounded-2xl text-xs font-bold text-center">
+                <i class="fa-solid fa-lock"></i> Cuenta temporalmente bloqueada por seguridad.
+            </div>
+        <?php endif; ?>
+
+        <form action="login_admin.php" method="POST" class="space-y-4 text-sm" autocomplete="off">
+            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_login']) ?>">
+
+            <input type="text" style="display:none" autocomplete="false">
+            <input type="password" style="display:none" autocomplete="false">
+            
+            <div>
+                <label class="block font-bold text-slate-700 text-xs mb-1">Correo Electrónico</label>
+                <input type="email" name="email" required autocomplete="username" placeholder="usuario@pinatasbolita.com" class="w-full border border-slate-200 rounded-xl px-4 py-3 focus:ring-2 focus:ring-pink-500 focus:outline-none text-sm disabled:bg-slate-100" <?= $bloqueado_sesion ? 'disabled' : '' ?>>
+            </div>
+            
+            <div>
+                <label class="block font-bold text-slate-700 text-xs mb-1">Contraseña</label>
+                <input type="password" name="password" required autocomplete="current-password" class="w-full border border-slate-200 rounded-xl px-4 py-3 focus:ring-2 focus:ring-pink-500 focus:outline-none text-sm disabled:bg-slate-100" <?= $bloqueado_sesion ? 'disabled' : '' ?>>
+            </div>
+
+            <button type="submit" class="w-full py-3.5 bg-[#D90D98] hover:bg-pink-700 text-white font-bold rounded-xl transition shadow-md text-xs uppercase tracking-wider disabled:opacity-50 disabled:cursor-not-allowed" <?= $bloqueado_sesion ? 'disabled' : '' ?>>
+                <?= $bloqueado_sesion ? 'Bloqueado temporalmente' : 'Ingresar al Sistema' ?>
+            </button>
+        </form>
+
+        <div class="text-center pt-2 border-t border-slate-100">
+            <a href="index.php" class="text-xs font-semibold text-slate-400 hover:text-slate-600 transition">← Volver al Sitio Web Principal</a>
+        </div>
+
+    </div>
+
+</body>
+</html>

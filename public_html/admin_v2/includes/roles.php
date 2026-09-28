@@ -1,0 +1,20 @@
+<?php
+/**
+ * admin_v2/includes/roles.php
+ * FUENTE UNICA DE VERDAD para permisos por modulo.
+ * Editar SOLO aqui.
+ */
+return [
+    'inicio'        => ['superadmin', 'admin', 'inventario', 'armador'],
+    'ventas'        => ['superadmin', 'admin'],
+    'inventario'    => ['superadmin', 'admin', 'inventario'],
+    'materiales'    => ['superadmin', 'admin', 'inventario'],
+    'produccion'    => ['superadmin', 'admin', 'armador'],
+    'clientes'      => ['superadmin', 'admin'],
+    'empleados'     => ['superadmin'],
+    'reportes'      => ['superadmin', 'admin', 'inventario'],
+    'compras'       => ['superadmin', 'admin'],
+    'auditoria'     => ['superadmin'],
+    'configuracion' => ['superadmin'],
+    'usuarios'      => ['superadmin'],
+];

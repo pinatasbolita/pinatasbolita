@@ -1,0 +1,177 @@
+# Piñatas Bolita — Admin v2 · Documento Maestro
+_Sesión 1 · 27 sep 2026_
+
+## ⚡ Prompt de arranque (pegar en chat nuevo)
+> Proyecto **Piñatas Bolita Admin v2**. Sistema de administración en
+> producción sobre cPanel/SSH. Stack: PHP procedural + MySQL (mysqli)
+> + Tailwind (build local) + Font Awesome. **Cualquier cambio debe
+> ser atómico, con backup previo y reversible.**
+>
+> Te pego `~/docs/PROYECTO.md` (documento maestro). Léelo completo
+> antes de proponer nada.
+
+## Reglas firmes
+- **No tocar producción sin backup previo.**
+- **No pegar credenciales** (usar `[REDACTADO]`).
+- **Mover, no borrar.** Cuarentena en `~/archive_YYYYMMDD/`.
+- **Un cambio atómico a la vez**, probar, luego el siguiente.
+- **Verificar server con `hostname`, `pwd`, `whoami`** antes de operar.
+- **No editar `ESTADO_PROYECTO.md`** desde el asistente.
+- **Al final de cada sesión**: actualizar este documento.
+
+## Contexto del sistema
+**Negocio:** Piñatas Bolita — fabricación y venta de piñatas.
+**Sistema:** panel admin v2 + sitio web público.
+**Hosting:** cPanel `regulus`. Usuario SSH `pinatasb`. Home `/home/pinatasb`.
+
+## Stack
+- PHP procedural (sin framework), MySQL/MariaDB vía `mysqli`
+- CSS: Tailwind compilado en `~/public_html/css/tailwind.css` (build local)
+- Iconos: Font Awesome 6.4
+- JS vanilla en `admin_v2/includes/footer.php` (CMDK Ctrl+K, tachecito, reloj)
+
+## Estructura admin_v2 (~/public_html/admin_v2/)
+- `index.php` (389 líneas) — Front controller + router por roles
+- `includes/header.php` — Layout + menú por rol
+- `includes/footer.php` — JS UX (CMDK, preservar scroll, etc.)
+- `assets/css/admin.css`
+
+### Módulos (todos implementados)
+- `ventas.php` (1171), `inventario.php` (711), `materiales.php` (1017)
+- `produccion.php` (1230, Kanban), `clientes.php` (571), `empleados.php` (1169)
+- `reportes.php` (727), `compras.php` (472), `auditoria.php` (513)
+- `configuracion.php` (1445, el más grande)
+
+### Endpoints (AJAX/POST/CSV — todos con guard de sesión propio)
+`auditoria_detalle.php`, `historial_pagos.php`, `listar_*.php`,
+`produccion_acciones.php`, `reasignar_produccion.php`,
+`registrar_compra.php`, `toggle_material.php`, `venta_detalle.php`,
+`exportar_*_csv.php`, `guardar_*.php`, `pagar_semana.php`
+
+## Roles — FUENTE ÚNICA DE VERDAD
+Roles: `superadmin`, `admin`, `inventario`, `armador`.
+
+| Módulo | Roles permitidos |
+|---|---|
+| inicio | superadmin, admin, inventario, armador |
+| ventas | superadmin, admin |
+| inventario | superadmin, admin, inventario |
+| materiales | superadmin, admin, inventario |
+| produccion | superadmin, admin, armador |
+| clientes | superadmin, admin |
+| empleados | superadmin |
+| reportes | superadmin, admin, inventario |
+| compras | superadmin, admin |
+| auditoria | superadmin |
+| configuracion | superadmin |
+
+## Hallazgos de auditoría (Sesión 1)
+
+### 🟢 Fortalezas
+- Login con CSRF, rate limit, password_verify, rehash, regenerate ID
+- Cookie httponly + samesite=Lax + secure condicional
+- Endpoints AJAX con guard de sesión (401 JSON)
+- Módulos vista con `return` tras denegar permiso
+- `buscar_global.php` con `prepare()` + bind_param
+- `produccion.php` es role-aware interno (armador ve solo sus tareas)
+
+### 🔴 Altos
+- **Contraseña MySQL expuesta** en `conexion.php` (rotar al final)
+- Rate limit login solo por sesión (no por IP)
+
+### 🟠 Medios
+- `buscar_global.php` sin filtro por rol
+- Inconsistencia de roles en `materiales`, `reportes`, `configuracion`
+
+## Backlog priorizado
+
+### Sprint 1 — Blindaje
+- [x] Crear `admin_v2/includes/guard.php` (session + rol)
+- [x] Aplicar guard a los 10 módulos vista
+
+### Sprint 2 — Rol único
+- [x] Crear `admin_v2/includes/roles.php` (fuente única)
+- [x] Actualizar `index.php`, `header.php` y los 3 módulos inconsistentes
+
+### Sprint 3 — Endpoint global
+- [x] Filtrar `buscar_global.php` por rol
+
+### Sprint 4 — Login
+- [x] Migrar Tailwind CDN → local en `login_admin.php`
+- [x] Fix typo `w-fullborder`
+
+### Sprint 5 — Orden del servidor
+- [x] Inventario y clasificación de archivos
+- [x] Cuarentena de `.bak_*` y basura shell
+- [x] Archivar backups pesados (6.4 GB en home)
+- [x] Mover `Respaldo/` (WordPress viejo) fuera de `public_html`
+
+### Sprint 6 — Git
+- [ ] `git init` en `~/repos/pinatasbolita/`
+- [ ] `.gitignore` con `.bak_*`, `backups/`, credenciales
+- [ ] Dejar de crear `.bak_*` a mano
+
+### Sprint 7 — Credenciales (al final)
+- [ ] Rotar contraseña MySQL
+- [ ] Migrar a `.env` fuera de `public_html`
+- [ ] `chmod 600` al `.env`
+- [ ] Limpiar `.bash_history`
+- [ ] `grep` de password vieja en todo el proyecto
+
+## Registro de sesiones
+
+### Sesión 1 — 27 sep 2026
+- Auditoría del perímetro (login, front controller, header, footer, módulos, endpoints)
+- Mapeo de arquitectura y flujo
+- Decisiones de roles tomadas (ver §Roles)
+- Creación de `~/docs/PROYECTO.md`
+- **No se modificó código de producción**
+
+### Sesión 2 — 27 sep 2026 (Sprints 1-5)
+- Creado `admin_v2/includes/roles.php` (fuente única de verdad)
+- Creado `admin_v2/includes/guard.php` (session + rol + conexión)
+- `index.php` y `header.php` ahora leen roles desde `roles.php`
+- Los 10 módulos vista aplican `require_once includes/guard.php`
+- Backup pre-Sprint1 en `~/backups/admin_v2_pre_sprint1_20260927_125822/`
+- **Probado en navegador: login/logout + los 10 módulos OK**
+
+- **Sprint 2 también completado:** eliminados los chequeos hardcodeados en `materiales.php`, `reportes.php`, `configuracion.php`
+- Probado: armador NO ve Materiales ✅ | admin NO ve Configuración ✅ | inventario (sin usuario aún)
+
+- **Sprint 3 completado:** `buscar_global.php` filtra por rol (productos todos; clientes/ventas solo superadmin+admin; empleados solo superadmin)
+- Probado en navegador: superadmin ve todo ✅ | armador solo productos ✅ | admin sin empleados ✅
+
+- **Sprint 4 completado:** `login_admin.php` usa Tailwind local (sin CDN); rebuild del CSS incluye `focus:ring-pink-500`
+- Probado: diseño intacto ✅ | sin peticiones a CDN ✅ | login OK ✅ | consola sin issues ✅
+
+- **Sprint 5 completado:** cuarentena de basura shell (36 archivos) + `.bak_*` viejos (183 de admin_v2 + 48 de public_html → tarballs en `~/archive_20260927/`)
+- **Hallazgo crítico:** 4 archivos usaban `match()` (PHP 8) en server con PHP 7.4 → error 500 al usarlos
+- **Fix aplicado:** `admin_inventario.php`, `auditoria_visor.php`, `reporte_compras_urgentes.php`, `reporte_tareas_produccion.php` — reemplazado `match` por array lookup compatible 7.4
+- **Botón legacy eliminado:** quitado "Volver al admin clásico" de `header.php` y el fallback de `index.php` (el v1 ya no se usa)
+- **Decisión:** simplificación de `$redir_base` en 20 archivos → fase futura (opción conservadora en producción)
+- **Verificado:** login OK, sidebar sin botón legacy, dashboard OK, módulos OK, admin clásico ya no accesible desde v2
+
+- **Sprint 5.5 completado:** backups pesados (6.7 GB) movidos a `~/backups/archive_20260927/`
+- **Sprint 5.5 completado:** `Respaldo/` (WordPress legacy, 446 MB) movido a `~/archive_20260927/Respaldo_wordpress_20260927/`
+- **Verificado:** `/Respaldo/` da 200 por rewrite a `index.php` (no es breach, es fallback) | sitio y login OK
+- **Hallazgo pendiente:** `.htaccess` en `public_html/` es legacy de WordPress (reglas LiteSpeed + WP). Anotado para limpieza futura.
+
+- **Bug de privacidad crítico arreglado:** rol `armador` veía KPIs de ventas/dinero en dashboard
+- **Fix:** `index.php` redirige `?modulo=inicio` → `?modulo=produccion` cuando `$rol_usuario === armador`
+- **Probado:** login como ariel → Producción directo; URL directa a inicio → redirige a produccion
+
+## Backups
+
+**Ubicaciones conocidas:** `~/backups/`, `~/backups_admin_v2/`
+
+**Backups pesados (archivados el 27 sep 2026):**
+- `~/backups/archive_20260927/backup-9.19.2026_*.tar.gz` (6.0 GB)
+- `~/backups/archive_20260927/backup_sitio_20260921.tar.gz` (368 MB)
+- `~/backups/archive_20260927/backup_sitio_20260924.tar.gz` (369 MB)
+
+**Regla:** backup antes de cualquier cambio. Verificar restauración periódicamente.
+
+---
+
+_Fin del documento. Actualizar al final de cada sesión._
+
