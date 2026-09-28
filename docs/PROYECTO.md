@@ -107,8 +107,8 @@ Roles: `superadmin`, `admin`, `inventario`, `armador`.
 - [x] Mover `Respaldo/` (WordPress viejo) fuera de `public_html`
 
 ### Sprint 6 — Git
-- [ ] `git init` en `~/repos/pinatasbolita/`
-- [ ] `.gitignore` con `.bak_*`, `backups/`, credenciales
+- [x] `git init` en `~/repos/pinatasbolita/`
+- [x] `.gitignore` con `.bak_*`, `backups/`, credenciales
 - [ ] Dejar de crear `.bak_*` a mano
 
 ### Sprint 7 — Credenciales (al final)
@@ -127,7 +127,7 @@ Roles: `superadmin`, `admin`, `inventario`, `armador`.
 - Creación de `~/docs/PROYECTO.md`
 - **No se modificó código de producción**
 
-### Sesión 2 — 27 sep 2026 (Sprints 1-5)
+### Sesión 2 — 27 sep 2026 (Sprints 1-6)
 - Creado `admin_v2/includes/roles.php` (fuente única de verdad)
 - Creado `admin_v2/includes/guard.php` (session + rol + conexión)
 - `index.php` y `header.php` ahora leen roles desde `roles.php`
@@ -159,6 +159,11 @@ Roles: `superadmin`, `admin`, `inventario`, `armador`.
 - **Bug de privacidad crítico arreglado:** rol `armador` veía KPIs de ventas/dinero en dashboard
 - **Fix:** `index.php` redirige `?modulo=inicio` → `?modulo=produccion` cuando `$rol_usuario === armador`
 - **Probado:** login como ariel → Producción directo; URL directa a inicio → redirige a produccion
+
+- **Sprint 6 (parcial) completado:** repo git en `~/repos/pinatasbolita/`
+  - Commit inicial: 80 archivos, 21 549 líneas
+  - `.gitignore` excluye `.bak_*`, `conexion.php`, `imagenes/`, `error_log`
+  - Pendiente: dejar de crear `.bak_*` a mano + script de sync opcional
 
 ## Backups
 
