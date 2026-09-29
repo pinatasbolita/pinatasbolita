@@ -207,6 +207,15 @@ if ($es_armador) {
     if ($r) $kpi['piezas_completadas_semana'] = intval($r->fetch_assoc()['n']);
 }
 
+// ─── Reporte: productos con stock crítico (0-2) ─────────────
+$productos_stock_critico = [];
+$sql_critico = "SELECT p.id, p.nombre, p.codigo_interno, p.cantidad_disponible, GROUP_CONCAT(c.nombre_categoria SEPARATOR \", \") AS categoria, (SELECT MAX(pa.fecha_fin) FROM produccion_asignaciones pa WHERE pa.producto_id = p.id AND pa.estatus = 'Completado' AND pa.deleted_at IS NULL) AS ultima_produccion FROM productos p LEFT JOIN producto_categoria pc ON pc.producto_id = p.id LEFT JOIN categorias c ON c.id = pc.categoria_id WHERE p.cantidad_disponible >= 0 AND p.cantidad_disponible < 3 AND p.deleted_at IS NULL AND p.bajo_pedido = 0 GROUP BY p.id ORDER BY p.nombre ASC";
+$r_critico = $conexion->query($sql_critico);
+if ($r_critico) {
+    while ($row = $r_critico->fetch_assoc()) $productos_stock_critico[] = $row;
+}
+$total_critico = count($productos_stock_critico);
+
 // ─── Catálogos ──────────────────────────────────────────────
 $armadores_lista = [];
 $r = $conexion->query("SELECT id, nombre FROM usuarios WHERE rol = 'armador' AND activo = 1 AND deleted_at IS NULL ORDER BY nombre ASC");
@@ -477,6 +486,95 @@ foreach ($armadores_inactivos as $ai) $inactivos_ids[intval($ai['id'])] = $ai;
         </button>
     </div>
 </form>
+
+<!-- Reporte: Stock crítico (0-2) -->
+<?php if (!$es_armador): ?>
+<div id="reporte-critico" class="bg-white rounded-2xl shadow-sm border border-slate-200 mb-5">
+    <div class="flex items-center justify-between p-4 cursor-pointer" onclick="toggleReporteCritico()">
+        <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-red-100 text-red-600 flex items-center justify-center">
+                <i class="fa-solid fa-triangle-exclamation"></i>
+            </div>
+            <div>
+                <h3 class="text-base font-black text-slate-900">Modelos con stock crítico (0-2)</h3>
+                <p class="text-xs text-slate-500 font-semibold">
+                    <?= $total_critico ?> modelo<?= $total_critico === 1 ? '' : 's' ?> requieren producción
+                </p>
+            </div>
+        </div>
+        <div class="flex items-center gap-2" onclick="event.stopPropagation()">
+            <button onclick="imprimirReporteCritico()" class="px-3 py-2 bg-slate-800 hover:bg-slate-900 text-white font-bold rounded-xl text-xs transition shadow-sm flex items-center gap-2">
+                <i class="fa-solid fa-print"></i> Imprimir
+            </button>
+            <i class="fa-solid fa-chevron-down text-slate-400 text-sm transition-transform" id="chevron-critico"></i>
+        </div>
+    </div>
+
+    <div id="reporte-critico-body" class="hidden border-t border-slate-100 p-4">
+        <?php if ($total_critico > 0): ?>
+        <div class="overflow-x-auto">
+            <table class="w-full text-left text-sm">
+                <thead>
+                    <tr class="bg-slate-50 text-slate-600 text-xs uppercase">
+                        <th class="p-2.5 w-12 text-center font-bold">#</th>
+                        <th class="p-2.5 font-bold">Producto</th>
+                        <th class="p-2.5 text-center font-bold w-24">Stock</th>
+                        <th class="p-2.5 text-center font-bold w-32">Última prod.</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    <?php $i = 1; foreach ($productos_stock_critico as $p):
+                        $stock = intval($p['cantidad_disponible']);
+                        if ($stock === 0) { $cls = 'bg-red-100 text-red-700'; }
+                        elseif ($stock === 1) { $cls = 'bg-amber-100 text-amber-700'; }
+                        else { $cls = 'bg-slate-100 text-slate-700'; }
+                        $ult = $p['ultima_produccion']
+                            ? date('d/m/Y', strtotime($p['ultima_produccion']))
+                            : '—';
+                    ?>
+                        <tr class="hover:bg-slate-50">
+                            <td class="p-2.5 text-center text-slate-400 font-medium"><?= $i++ ?></td>
+                            <td class="p-2.5 font-bold text-slate-800 text-xs"><?= htmlspecialchars($p['nombre']) ?></td>
+                            <td class="p-2.5 text-center">
+                                <span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-black <?= $cls ?>"><?= $stock ?></span>
+                            </td>
+                            <td class="p-2.5 text-center text-xs text-slate-500"><?= $ult ?></td>
+                        </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+        <?php else: ?>
+            <div class="p-6 text-center text-slate-500 font-bold bg-slate-50 rounded-xl">
+                <i class="fa-solid fa-circle-check text-emerald-500 text-2xl mb-2"></i>
+                <p class="text-sm">¡Excelente! No hay modelos con stock crítico.</p>
+            </div>
+        <?php endif; ?>
+    </div>
+</div>
+<?php endif; ?>
+
+<script>
+function toggleReporteCritico() {
+    var body = document.getElementById('reporte-critico-body');
+    var chevron = document.getElementById('chevron-critico');
+    if (!body) return;
+    var abierto = !body.classList.contains('hidden');
+    if (abierto) {
+        body.classList.add('hidden');
+        if (chevron) chevron.style.transform = 'rotate(0deg)';
+    } else {
+        body.classList.remove('hidden');
+        if (chevron) chevron.style.transform = 'rotate(180deg)';
+    }
+}
+
+function imprimirReporteCritico() {
+    window.open('reporte_critico_print.php', '_blank', 'width=900,height=700');
+}
+
+</script>
+
 
 <!-- Acordeón por armador -->
 <?php if (!empty($por_armador)): ?>
