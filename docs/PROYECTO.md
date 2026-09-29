@@ -178,6 +178,10 @@ Roles: `superadmin`, `admin`, `inventario`, `armador`.
 
 - **Style (Sesión 3):** mejorado espaciado y tamaño del reporte stock crítico (padding p-2, badge text-xs, filas align-middle)
 - **Style (Sesión 3):** tabla alineada izquierda (pantalla + impresión) + botón Imprimir alineado con título
+- **Feature (Sesión 3):** reporte "Materiales para comprar" en módulo Materiales
+  - Criterio: nivel_stock=agotado OR comprar=1 OR urgente=1
+  - Orden: categoría → estado (agotado→crítico→medio→óptimo) → material
+  - Panel colapsable + botón Imprimir (reporte_materiales_print.php)
 
 ## Backups
 
