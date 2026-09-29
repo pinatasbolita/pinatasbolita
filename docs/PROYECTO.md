@@ -177,6 +177,7 @@ Roles: `superadmin`, `admin`, `inventario`, `armador`.
 - **Fix:** buscador del modal "Nueva venta" ahora tiene micrófono + tachecito
 
 - **Style (Sesión 3):** mejorado espaciado y tamaño del reporte stock crítico (padding p-2, badge text-xs, filas align-middle)
+- **Style (Sesión 3):** tabla alineada izquierda (pantalla + impresión) + botón Imprimir alineado con título
 
 ## Backups
 
