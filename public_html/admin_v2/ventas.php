@@ -521,11 +521,60 @@ $error = $_GET['error'] ?? '';
                 <!-- Buscador productos -->
                 <div>
                     <label class="block font-bold text-slate-700 text-xs mb-1">Productos</label>
-                    <input type="text" id="buscador-modal"
-                           onkeyup="filtrarProductosModal()"
-                           placeholder="🔍 Buscar por nombre, código interno o de barras..."
-                           class="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs mb-2 bg-slate-50 focus:ring-2 focus:ring-pink-500 focus:outline-none">
+                    <div style="position:relative;width:100%;">
+                        <input type="text" id="buscador-modal"
+                               oninput="filtrarProductosModal()"
+                               placeholder="🔍 Buscar por nombre, código interno o de barras..."
+                               class="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs mb-2 bg-slate-50 focus:ring-2 focus:ring-pink-500 focus:outline-none"
+                               style="padding-right:60px;">
+                        <button type="button" class="btn-voz-modal" title="Buscar por voz" style="position:absolute;right:34px;top:50%;transform:translateY(-50%);width:22px;height:22px;border:0;border-radius:50%;background:#e2e8f0;color:#64748b;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;font-size:11px;line-height:1;">&#127908;</button>
+                        <button type="button" class="btn-clear-modal" title="Limpiar búsqueda" style="position:absolute;right:8px;top:50%;transform:translateY(-50%);width:22px;height:22px;border:0;border-radius:50%;background:#e2e8f0;color:#64748b;cursor:pointer;display:none;align-items:center;justify-content:center;padding:0;font-size:11px;line-height:1;font-weight:700;">&times;</button>
+                    </div>
 
+                    <script>
+                    (function(){
+                        var input = document.getElementById('buscador-modal');
+                        var btnVoz = document.querySelector('.btn-voz-modal');
+                        var btnClear = document.querySelector('.btn-clear-modal');
+                        if (!input || !btnVoz || !btnClear) return;
+                        function actualizarClear() {
+                            btnClear.style.display = input.value.trim() ? 'flex' : 'none';
+                        }
+                        actualizarClear();
+                        input.addEventListener('input', actualizarClear);
+                        btnClear.addEventListener('click', function() {
+                            input.value = '';
+                            actualizarClear();
+                            filtrarProductosModal();
+                            input.focus();
+                        });
+                        btnVoz.addEventListener('click', function() {
+                            var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+                            if (!SR) {
+                                alert('Tu navegador no soporta búsqueda por voz. Usa Chrome, Edge o Safari.');
+                                return;
+                            }
+                            var r = new SR();
+                            r.lang = 'es-MX';
+                            r.continuous = false;
+                            r.interimResults = false;
+                            btnVoz.style.background = '#ef4444';
+                            btnVoz.style.color = '#fff';
+                            r.onresult = function(e) {
+                                input.value = e.results[0][0].transcript;
+                                actualizarClear();
+                                filtrarProductosModal();
+                                btnVoz.style.background = '#e2e8f0';
+                                btnVoz.style.color = '#64748b';
+                            };
+                            r.onerror = r.onend = function() {
+                                btnVoz.style.background = '#e2e8f0';
+                                btnVoz.style.color = '#64748b';
+                            };
+                            r.start();
+                        });
+                    })();
+                    </script>
                     <div id="lista-productos-modal"
                          class="max-h-[400px] overflow-y-auto space-y-2 p-2 border border-slate-100 rounded-xl bg-slate-50">
                         <?php if ($productos_modal): while ($p = $productos_modal->fetch_assoc()):
