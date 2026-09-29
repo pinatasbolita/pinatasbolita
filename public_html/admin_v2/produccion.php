@@ -513,7 +513,7 @@ foreach ($armadores_inactivos as $ai) $inactivos_ids[intval($ai['id'])] = $ai;
     <div id="reporte-critico-body" class="hidden border-t border-slate-100 p-4">
         <?php if ($total_critico > 0): ?>
         <div class="overflow-x-auto">
-            <table class="w-full text-left text-sm">
+            <table class="text-left text-sm">
                 <thead>
                     <tr class="bg-slate-50 text-slate-600 text-xs uppercase">
                         <th class="p-2 w-10 text-center font-bold">#</th>

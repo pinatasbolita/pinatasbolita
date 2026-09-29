@@ -17,7 +17,7 @@ $total = count($productos);
 body { font-family: system-ui, sans-serif; padding: 12px; color: #1e293b; font-size: 12px; }
 h1 { font-size: 18px; color: #D90D98; margin: 0; }
 .meta { font-size: 10px; color: #64748b; margin-bottom: 12px; }
-table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+table { width: auto; border-collapse: collapse; margin: 12px 0 0 0; }
 th { background: #f1f5f9; padding: 6px 8px; text-align: left; font-size: 10px; text-transform: uppercase; border-bottom: 2px solid #cbd5e1; }
 td { padding: 5px 8px; border-bottom: 1px solid #e2e8f0; font-size: 11px; }
 tr:nth-child(even) { background: #f8fafc; }
