@@ -165,6 +165,17 @@ Roles: `superadmin`, `admin`, `inventario`, `armador`.
   - `.gitignore` excluye `.bak_*`, `conexion.php`, `imagenes/`, `error_log`
   - Pendiente: dejar de crear `.bak_*` a mano + script de sync opcional
 
+
+### Sesión 3 — 28 sep 2026
+
+- **Feature nuevo:** reporte "Modelos con stock crítico (0-2)" en módulo Producción
+  - Panel colapsable (solo superadmin/admin)
+  - Tabla: #, Producto, Stock (color), Última producción
+  - Ordenado alfabéticamente por nombre
+  - Criterio: `cantidad_disponible` 0-2, `bajo_pedido=0`
+  - Botón Imprimir abre `reporte_critico_print.php` en ventana nueva (layout limpio, 1-2 páginas)
+- **Fix:** buscador del modal "Nueva venta" ahora tiene micrófono + tachecito
+
 ## Backups
 
 **Ubicaciones conocidas:** `~/backups/`, `~/backups_admin_v2/`
