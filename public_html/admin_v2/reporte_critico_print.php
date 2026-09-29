@@ -27,7 +27,7 @@ tr:nth-child(even) { background: #f8fafc; }
 .stock-2 { color: #64748b; }
 .fecha { text-align: center; color: #64748b; }
 @media print { body { padding: 0; } .no-print { display: none; } }
-.no-print { text-align: right; margin-bottom: 8px; }
+.header-flex { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 8px; }
 .no-print button { background: #0f172a; color: white; border: 0; padding: 6px 14px; border-radius: 6px; cursor: pointer; font-weight: bold; font-size: 11px; }
 </style>
 </head>
