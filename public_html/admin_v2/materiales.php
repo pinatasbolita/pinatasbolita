@@ -95,6 +95,13 @@ if ($r) $kpi['urgentes'] = intval($r->fetch_assoc()['n']);
 $r = $conexion->query("SELECT COUNT(*) AS n FROM inventario_materiales WHERE deleted_at IS NULL AND comprar = 1");
 if ($r) $kpi['comprar'] = intval($r->fetch_assoc()['n']);
 
+// ─── Reporte: materiales para comprar (agotado / urgente / comprar) ───
+$materiales_comprar = [];
+$sql_compra = "SELECT m.id, m.nombre_material, m.nivel_stock, m.cantidad_estimada, m.precio_ultimo, m.unidad, m.comprar, m.urgente, c.nombre AS categoria FROM inventario_materiales m LEFT JOIN categorias_materiales c ON c.id = m.categoria_id WHERE m.deleted_at IS NULL AND (m.nivel_stock = 'agotado' OR m.comprar = 1 OR m.urgente = 1) ORDER BY c.nombre ASC, CASE m.nivel_stock WHEN 'agotado' THEN 1 WHEN 'critico' THEN 2 WHEN 'medio' THEN 3 WHEN 'optimo' THEN 4 ELSE 5 END ASC, m.nombre_material ASC";
+$r_compra = $conexion->query($sql_compra);
+if ($r_compra) { while ($row = $r_compra->fetch_assoc()) $materiales_comprar[] = $row; }
+$total_comprar = count($materiales_comprar);
+
 // ─── Categorías para filtros y drawer ───────────────────────
 $cats_list = [];
 $r = $conexion->query("SELECT id, nombre FROM categorias_materiales WHERE deleted_at IS NULL ORDER BY nombre ASC");
@@ -298,6 +305,100 @@ $error = $_GET['error'] ?? '';
 </form>
 
 <!-- Acordeón por categoría -->
+
+<!-- Reporte: Materiales para comprar -->
+<?php if (in_array($rol_usuario, ["superadmin", "admin"], true)): ?>
+<div id="reporte-mat-comprar" class="bg-white rounded-2xl shadow-sm border border-slate-200 mb-5">
+    <div class="flex items-center justify-between p-4 cursor-pointer" onclick="toggleReporteMat()">
+        <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center">
+                <i class="fa-solid fa-cart-shopping"></i>
+            </div>
+            <div>
+                <h3 class="text-base font-black text-slate-900">Materiales para comprar</h3>
+                <p class="text-xs text-slate-500 font-semibold">
+                    <?= $total_comprar ?> material<?= $total_comprar === 1 ? "" : "es" ?> (agotados, urgentes o marcados)
+                </p>
+            </div>
+        </div>
+        <div class="flex items-center gap-2" onclick="event.stopPropagation()">
+            <button onclick="imprimirReporteMat()" class="px-3 py-2 bg-slate-800 hover:bg-slate-900 text-white font-bold rounded-xl text-xs transition shadow-sm flex items-center gap-2">
+                <i class="fa-solid fa-print"></i> Imprimir
+            </button>
+            <i class="fa-solid fa-chevron-down text-slate-400 text-sm transition-transform" id="chevron-mat"></i>
+        </div>
+    </div>
+
+    <div id="reporte-mat-body" class="hidden border-t border-slate-100 p-4">
+        <?php if ($total_comprar > 0): ?>
+        <div class="overflow-x-auto">
+            <table class="text-left text-sm">
+                <thead>
+                    <tr class="bg-slate-50 text-slate-600 text-xs uppercase">
+                        <th class="p-2 w-10 text-center font-bold">#</th>
+                        <th class="p-2 font-bold">Material</th>
+                        <th class="p-2 font-bold">Categoría</th>
+                        <th class="p-2 text-center font-bold w-24">Estado</th>
+                        <th class="p-2 text-center font-bold w-20">Cant.</th>
+                        <th class="p-2 text-center font-bold w-20">Unidad</th>
+                        <th class="p-2 text-right font-bold w-24">Últ. precio</th>
+                        <th class="p-2 text-center font-bold w-20">Urgente</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    <?php $i = 1; foreach ($materiales_comprar as $m):
+                        $nivel = $m["nivel_stock"];
+                        if ($nivel === "agotado") { $cls = "bg-red-100 text-red-700"; }
+                        elseif ($nivel === "critico") { $cls = "bg-orange-100 text-orange-700"; }
+                        elseif ($nivel === "medio") { $cls = "bg-amber-100 text-amber-700"; }
+                        else { $cls = "bg-emerald-100 text-emerald-700"; }
+                        $cant = $m["cantidad_estimada"] !== null ? number_format((float)$m["cantidad_estimada"], 2, ".", ",") : "—";
+                        $precio = !empty($m["precio_ultimo"]) ? "$" . number_format((float)$m["precio_ultimo"], 2, ".", ",") : "—";
+                        $urg = ((int)$m["urgente"] === 1);
+                    ?>
+                        <tr class="hover:bg-slate-50 align-middle">
+                            <td class="p-2 text-center text-slate-400 font-medium"><?= $i++ ?></td>
+                            <td class="p-2 font-bold text-slate-800 text-xs"><?= htmlspecialchars($m["nombre_material"]) ?></td>
+                            <td class="p-2 text-xs text-slate-600"><?= htmlspecialchars($m["categoria"] ?? "—") ?></td>
+                            <td class="p-2 text-center"><span class="inline-block px-3 py-1 rounded-full text-xs font-black <?= $cls ?>"><?= ucfirst($nivel) ?></span></td>
+                            <td class="p-2 text-center text-xs text-slate-700"><?= $cant ?></td>
+                            <td class="p-2 text-center text-xs text-slate-500"><?= htmlspecialchars($m["unidad"] ?? "—") ?></td>
+                            <td class="p-2 text-right text-xs text-slate-700"><?= $precio ?></td>
+                            <td class="p-2 text-center text-xs"><?= $urg ? "<span class=\"text-red-600 font-bold\">⚠️ Sí</span>" : "<span class=\"text-slate-300\">—</span>" ?></td>
+                        </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+        <?php else: ?>
+            <div class="p-6 text-center text-slate-500 font-bold bg-slate-50 rounded-xl">
+                <i class="fa-solid fa-circle-check text-emerald-500 text-2xl mb-2"></i>
+                <p class="text-sm">¡Excelente! No hay materiales para comprar.</p>
+            </div>
+        <?php endif; ?>
+    </div>
+</div>
+<?php endif; ?>
+
+<script>
+function toggleReporteMat() {
+    var body = document.getElementById("reporte-mat-body");
+    var chevron = document.getElementById("chevron-mat");
+    if (!body) return;
+    var abierto = !body.classList.contains("hidden");
+    if (abierto) {
+        body.classList.add("hidden");
+        if (chevron) chevron.style.transform = "rotate(0deg)";
+    } else {
+        body.classList.remove("hidden");
+        if (chevron) chevron.style.transform = "rotate(180deg)";
+    }
+}
+function imprimirReporteMat() {
+    window.open("reporte_materiales_print.php", "_blank", "width=1100,height=700");
+}
+</script>
+
 <?php if (!empty($grupos)): ?>
 
     <div id="acordeon-materiales" class="space-y-3 mb-6">
