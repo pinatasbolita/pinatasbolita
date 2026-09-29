@@ -516,10 +516,10 @@ foreach ($armadores_inactivos as $ai) $inactivos_ids[intval($ai['id'])] = $ai;
             <table class="w-full text-left text-sm">
                 <thead>
                     <tr class="bg-slate-50 text-slate-600 text-xs uppercase">
-                        <th class="p-2.5 w-12 text-center font-bold">#</th>
-                        <th class="p-2.5 font-bold">Producto</th>
-                        <th class="p-2.5 text-center font-bold w-24">Stock</th>
-                        <th class="p-2.5 text-center font-bold w-32">Última prod.</th>
+                        <th class="p-2 w-10 text-center font-bold">#</th>
+                        <th class="p-2 font-bold">Producto</th>
+                        <th class="p-2 text-center font-bold w-20">Stock</th>
+                        <th class="p-2 text-center font-bold w-28">Última prod.</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
@@ -532,13 +532,13 @@ foreach ($armadores_inactivos as $ai) $inactivos_ids[intval($ai['id'])] = $ai;
                             ? date('d/m/Y', strtotime($p['ultima_produccion']))
                             : '—';
                     ?>
-                        <tr class="hover:bg-slate-50">
-                            <td class="p-2.5 text-center text-slate-400 font-medium"><?= $i++ ?></td>
-                            <td class="p-2.5 font-bold text-slate-800 text-xs"><?= htmlspecialchars($p['nombre']) ?></td>
-                            <td class="p-2.5 text-center">
-                                <span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-black <?= $cls ?>"><?= $stock ?></span>
+                        <tr class="hover:bg-slate-50 align-middle">
+                            <td class="p-2 text-center text-slate-400 font-medium"><?= $i++ ?></td>
+                            <td class="p-2 font-bold text-slate-800 text-xs"><?= htmlspecialchars($p['nombre']) ?></td>
+                            <td class="p-2 text-center">
+                                <span class="inline-block px-3 py-1 rounded-full text-xs font-black <?= $cls ?>"><?= $stock ?></span>
                             </td>
-                            <td class="p-2.5 text-center text-xs text-slate-500"><?= $ult ?></td>
+                            <td class="p-2 text-center text-xs text-slate-500"><?= $ult ?></td>
                         </tr>
                     <?php endforeach; ?>
                 </tbody>
