@@ -183,6 +183,52 @@ Roles: `superadmin`, `admin`, `inventario`, `armador`.
   - Orden: categoría → estado (agotado→crítico→medio→óptimo) → material
   - Panel colapsable + botón Imprimir (reporte_materiales_print.php)
 
+
+### Sesión 4 — 29 sep 2026
+
+- **Backup pre-sesión:** `~/backups/admin_v2_pre_sesion4_20260929_191126/` (3.0M, 97 archivos)
+- **Backup de PROYECTO.md:** `~/backups/proyecto_md_pre_sesion4_20260929_193246/` (md5 `8d6f3a2f…`)
+- **Verificación de server:** `regulus.e-novanet.mx` | `pinatasb` | `/home/pinatasb` | PHP 7.4.33 | disco 61%
+
+- **Sprint 6.1 completado:** cuarentena de 42 archivos `.bak_*` vivos en `admin_v2/`
+  - Movidos a: `~/archive_20260929_191646/admin_v2_baks/`
+  - Incluye `.bak_*` de: auditoria, clientes, compras, empleados, index, inventario, materiales, produccion, ventas
+  - **Hallazgo:** backups creados durante Sesión 3 (28-29 sep) confirman que el hábito persiste → Sprint 6.2 sigue pendiente
+  - **Verificado:** 0 referencias a `.bak_` en código vivo | 15/15 módulos OK | sitio 200 | login OK | dashboard OK
+  - **Rollback disponible (no ejecutado):** `mv ~/archive_20260929_191646/admin_v2_baks/*.bak_* ~/public_html/admin_v2/`
+
+- **Corrección estructural — URLs clave del sistema:**
+  - Login:          `https://www.pinatasbolita.com/login_admin.php` (vive en la raíz de `public_html/`, **NO** en `/admin_v2/`)
+  - Admin v2:       `https://www.pinatasbolita.com/admin_v2/?modulo=<X>`
+  - Sitio público:  `https://www.pinatasbolita.com/`
+  - `/admin_v2/login_admin.php` NO existe → sirve el sitio público por rewrite fallback
+  - Post-login redirige a `/admin_v2/?modulo=inicio`
+
+- **Hallazgo — `conexion.php` en raíz web accesible por HTTP:**
+  - Ubicación real: `~/public_html/conexion.php` (accesible como `pinatasbolita.com/conexion.php`)
+  - **Ya es env-ready:** usa `getenv('DB_*') ?: 'fallback'` — buena noticia para Sprint 7
+  - El fallback hardcodeado es el agujero: sin env vars, usa la password en texto plano
+  - Todos los consumidores (24 archivos + `guard.php`) pasan por `require_once`, así que tocar `conexion.php` una vez basta
+
+- **Hallazgo — `.htaccess` legacy confirmado:**
+  - `~/public_html/.htaccess` contiene bloques WP + LiteSpeed Cache + Duplicator (2021-07-09)
+  - `~/public_html/admin_v2/.htaccess` limpio: solo `Options -Indexes`
+  - Anotado como limpieza futura (no urgente)
+
+- **Estado de PROYECTO.md:** dos copias sincronizadas (md5 idénticos)
+  - Canónico: `~/docs/PROYECTO.md`
+  - Espejo:   `~/repos/pinatasbolita/docs/PROYECTO.md`
+  - Sincronizar tras cada edición del canónico.
+
+- **Sprint 7 — sin tocar aún. Rotación de password marcada como urgente** (credencial expuesta en chat, además de ya estar hardcodeada).
+
+- **Pendientes abiertos:**
+  - Sprint 6.2 — convención anti-`.bak_*` (documento + hook opcional)
+  - Sprint 6.3 — script de sync repo ↔ producción (opcional)
+  - Sprint 7.2 — crear `~/.env` con `chmod 600` (cero riesgo, prepara rotación)
+  - Sprint 7.1/7.3 — rotar password MySQL + activar env vars en server
+  - Verificar si `reporte_critico_print.php` y `reporte_materiales_print.php` (Sesión 3) tienen `guard.php`
+
 ## Backups
 
 **Ubicaciones conocidas:** `~/backups/`, `~/backups_admin_v2/`
