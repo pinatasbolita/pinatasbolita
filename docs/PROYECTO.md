@@ -243,7 +243,7 @@ Roles: `superadmin`, `admin`, `inventario`, `armador`.
   - Hueco residual conocido: la pregunta viaja al cliente (inherente a sumas matemáticas) → mitigado con rate limit + expiración. Migración a Cloudflare Turnstile queda como opción de Sesión 5+.
 
 - **Pendientes actualizados (al cierre de Sesión 4):**
-  - Comprimir `Caracteristicas.png` (651 KB → ideal <200 KB)
+  - ✅ Comprimir `Caracteristicas.png` (Sesión 4): PNG → PNG-8 (651 KB → 181 KB, 71% reducción)
   - Limpieza `.htaccess` legacy WP en `~/public_html/.htaccess`
   - Cuarentena `.bak_*` en `~/public_html/` raíz (7 archivos) + `.htaccess.bk`
   - Rotación password MySQL + migración a `.env`
