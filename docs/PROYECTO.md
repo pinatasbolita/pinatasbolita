@@ -222,12 +222,34 @@ Roles: `superadmin`, `admin`, `inventario`, `armador`.
 
 - **Sprint 7 — sin tocar aún. Rotación de password marcada como urgente** (credencial expuesta en chat, además de ya estar hardcodeada).
 
-- **Pendientes abiertos:**
-  - Sprint 6.2 — convención anti-`.bak_*` (documento + hook opcional)
-  - Sprint 6.3 — script de sync repo ↔ producción (opcional)
-  - Sprint 7.2 — crear `~/.env` con `chmod 600` (cero riesgo, prepara rotación)
-  - Sprint 7.1/7.3 — rotar password MySQL + activar env vars en server
-  - Verificar si `reporte_critico_print.php` y `reporte_materiales_print.php` (Sesión 3) tienen `guard.php`
+- **Feature — Sección "Características de la Piñata Bolita" en sitio público (`~/public_html/index.php`):**
+  - Ubicación: entre `#nosotros` (~línea 220) y `#catalogo` (~línea 317)
+  - Contenido: estático (imagen + intro + 3 cards + 3 stats), sin BD
+  - Imagen: `https://www.pinatasbolita.com/imagenes/Caracteristicas.png` (1024x1024, 651 KB — pendiente comprimir)
+  - Estilo: replica clases Tailwind de `#nosotros` (mismo design system)
+  - Archivo pasó de 1396 → 1459 líneas
+  - Ajustes posteriores: `mt-12→mt-20` (cierre), color cierre a `text-[#D90D98]`, `font-bold` sin italic, `mt-12` en "Tamaño Ideal", texto "Tamaño Impresionante"→"Tamaño Ideal", imagen `object-cover h-[450px]`→`object-cover h-auto lg:h-[450px]`
+  - Backup pre-cambio: `~/backups/index_pre_caracteristicas_20260929_202543/`
+  - Backup local: `~/public_html/index.php.pre_caracteristicas_20260929_203423`
+  - Verificado: HTTP 200 + navegador OK (desktop y móvil)
+
+- **Hardening CAPTCHA (Sesión 4, opción B):**
+  - `index.php`: `rand()` → `random_int()` (4 veces) + timestamps de generación (2)
+  - `enviar.php`: + check de expiración (10 min) + `unset()` tras éxito (anti-replay)
+  - Rate limit previo (5 intentos por sesión) se mantiene
+  - Backup: `~/backups/captcha_hardening_20260929_210930/`
+  - md5 finales: `index.php` = (nuevo), `enviar.php` = `3d6bdf721192c05c63426e530e88aff9`
+  - Verificado: HTTP 200 + CAPTCHA renderiza + sintaxis OK
+  - Hueco residual conocido: la pregunta viaja al cliente (inherente a sumas matemáticas) → mitigado con rate limit + expiración. Migración a Cloudflare Turnstile queda como opción de Sesión 5+.
+
+- **Pendientes actualizados (al cierre de Sesión 4):**
+  - Comprimir `Caracteristicas.png` (651 KB → ideal <200 KB)
+  - Limpieza `.htaccess` legacy WP en `~/public_html/.htaccess`
+  - Cuarentena `.bak_*` en `~/public_html/` raíz (7 archivos) + `.htaccess.bk`
+  - Rotación password MySQL + migración a `.env`
+  - Sprint 6.2: convención anti-`.bak_*` (documento + hook)
+  - Sprint 6.3: script de sync repo ↔ producción (opcional)
+  - Evaluar migración a Cloudflare Turnstile (opcional)
 
 ## Backups
 
