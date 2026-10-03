@@ -604,9 +604,9 @@ $json_productos = json_encode($bd_productos, JSON_UNESCAPED_UNICODE);
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="text-center max-w-3xl mx-auto mb-16">
                 <span class="inline-block px-4 py-1.5 bg-pink-600 text-white font-semibold text-xs rounded-full uppercase tracking-wider mb-3">Puntos de Venta</span>
-                <h2 class="text-3xl font-bold sm:text-4xl text-transparent bg-clip-text bg-gradient-to-r from-pink-600 via-purple-600 to-amber-500">¿Dónde Comprar?</h2>
+                <h2 class="text-3xl font-bold sm:text-4xl text-transparent bg-clip-text bg-gradient-to-r from-pink-600 via-purple-600 to-amber-500">¿Dónde Comprar Piñatas en México y USA?</h2>
                 <p class="text-lg text-[#6a0973] font-medium mt-4">
-                    Encuentra nuestras piñatas originales con nuestros distribuidores autorizados.
+                    Encuentra nuestras piñatas artesanales originales en CDMX, San Antonio, Los Ángeles, San Francisco, San Diego y toda la República Mexicana. Distribuidores autorizados y envíos a todo Estados Unidos.
                 </p>
             </div>
 
