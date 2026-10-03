@@ -1,0 +1,567 @@
+<?php
+require_once __DIR__ . '/includes/guard.php';
+// Módulo Pagos Recibidos — admin_v2
+// Solo superadmin
+// Espera: $conexion, $rol_usuario, $nombre_usuario, $modulo
+
+if ($rol_usuario !== 'superadmin') {
+    echo '<div class="bg-red-50 border border-red-200 text-red-700 p-4 rounded-xl">No tienes permiso para ver este módulo.</div>';
+    return;
+}
+
+if (empty($_SESSION['csrf_token'])) {
+    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+}
+$csrf_token  = $_SESSION['csrf_token'];
+$usuario_id  = intval($_SESSION['admin_id'] ?? 1);
+
+// ─── POST handler (guardar / editar / eliminar) ────────────
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (!isset($_POST['csrf_token']) || !hash_equals($csrf_token, $_POST['csrf_token'])) {
+        header('Location: index.php?modulo=pagos_clientes&error=csrf');
+        exit;
+    }
+
+    $accion = $_POST['accion'] ?? '';
+
+    if ($accion === 'guardar' || $accion === 'editar') {
+        $id          = intval($_POST['id'] ?? 0);
+        $cliente_id  = intval($_POST['cliente_id'] ?? 0);
+        $venta_id    = intval($_POST['venta_id'] ?? 0);
+        $monto       = floatval(str_replace(',', '', $_POST['monto'] ?? '0'));
+        $fecha_pago  = trim($_POST['fecha_pago'] ?? '');
+        $metodo_pago = trim($_POST['metodo_pago'] ?? 'efectivo');
+        $referencia  = trim($_POST['referencia'] ?? '');
+        $nota        = trim($_POST['nota'] ?? '');
+
+        $metodos_validos = ['efectivo','transferencia','cheque','tarjeta','otro'];
+        if (!in_array($metodo_pago, $metodos_validos, true)) $metodo_pago = 'otro';
+
+        if ($cliente_id > 0 && $monto > 0 && $fecha_pago !== '') {
+            $venta_id_sql = $venta_id > 0 ? $venta_id : null;
+
+            if ($accion === 'guardar') {
+                $sql = "INSERT INTO pagos_recibidos (cliente_id, venta_id, monto, fecha_pago, metodo_pago, referencia, nota, usuario_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
+                $stmt = $conexion->prepare($sql);
+                $stmt->bind_param('iidssssi', $cliente_id, $venta_id_sql, $monto, $fecha_pago, $metodo_pago, $referencia, $nota, $usuario_id);
+            } else {
+                $sql = "UPDATE pagos_recibidos SET cliente_id=?, venta_id=?, monto=?, fecha_pago=?, metodo_pago=?, referencia=?, nota=? WHERE id=? AND deleted_at IS NULL";
+                $stmt = $conexion->prepare($sql);
+                $stmt->bind_param('iidssssi', $cliente_id, $venta_id_sql, $monto, $fecha_pago, $metodo_pago, $referencia, $nota, $id);
+            }
+            $stmt->execute();
+            $stmt->close();
+        }
+        header('Location: index.php?modulo=pagos_clientes&ok=1');
+        exit;
+    }
+
+    if ($accion === 'eliminar') {
+        $id = intval($_POST['id'] ?? 0);
+        if ($id > 0) {
+            $sql = "UPDATE pagos_recibidos SET deleted_at = NOW() WHERE id = ? AND deleted_at IS NULL";
+            $stmt = $conexion->prepare($sql);
+            $stmt->bind_param('i', $id);
+            $stmt->execute();
+            $stmt->close();
+        }
+        header('Location: index.php?modulo=pagos_clientes&ok=1');
+        exit;
+    }
+}
+
+// ─── Filtros ────────────────────────────────────────────────
+$buscar       = trim($_GET['buscar'] ?? '');
+$fecha_desde  = trim($_GET['fecha_desde'] ?? '');
+$fecha_hasta  = trim($_GET['fecha_hasta'] ?? '');
+$cliente_id   = intval($_GET['cliente_id'] ?? 0);
+$metodo_pago  = trim($_GET['metodo_pago'] ?? '');
+
+// ─── Paginación ─────────────────────────────────────────────
+$pagina     = max(1, intval($_GET['pagina'] ?? 1));
+$por_pagina = 30;
+$offset     = ($pagina - 1) * $por_pagina;
+
+// ─── WHERE dinámico ─────────────────────────────────────────
+$where  = ['p.deleted_at IS NULL'];
+$params = [];
+$types  = '';
+
+if ($buscar !== '') {
+    $where[]  = "(cl.nombre_negocio LIKE ? OR p.referencia LIKE ? OR p.nota LIKE ?)";
+    $like     = '%' . $buscar . '%';
+    $params[] = $like; $params[] = $like; $params[] = $like;
+    $types   .= 'sss';
+}
+if ($fecha_desde !== '') {
+    $where[]  = "DATE(p.fecha_pago) >= ?";
+    $params[] = $fecha_desde;
+    $types   .= 's';
+}
+if ($fecha_hasta !== '') {
+    $where[]  = "DATE(p.fecha_pago) <= ?";
+    $params[] = $fecha_hasta;
+    $types   .= 's';
+}
+if ($cliente_id > 0) {
+    $where[]  = "p.cliente_id = ?";
+    $params[] = $cliente_id;
+    $types   .= 'i';
+}
+if ($metodo_pago !== '') {
+    $where[]  = "p.metodo_pago = ?";
+    $params[] = $metodo_pago;
+    $types   .= 's';
+}
+
+$where_sql  = 'WHERE ' . implode(' AND ', $where);
+$hay_filtros = ($buscar !== '' || $fecha_desde !== '' || $fecha_hasta !== '' || $cliente_id > 0 || $metodo_pago !== '');
+
+// ─── KPIs globales (sin filtros) ────────────────────────────
+$kpi = ['hoy' => 0, 'mes' => 0, 'anio' => 0, 'num_pagos' => 0];
+
+$r = $conexion->query("SELECT COALESCE(SUM(monto), 0) AS v FROM pagos_recibidos WHERE DATE(fecha_pago) = CURDATE() AND deleted_at IS NULL");
+if ($r) $kpi['hoy'] = floatval($r->fetch_assoc()['v']);
+
+$r = $conexion->query("SELECT COALESCE(SUM(monto), 0) AS v FROM pagos_recibidos WHERE YEAR(fecha_pago) = YEAR(CURDATE()) AND MONTH(fecha_pago) = MONTH(CURDATE()) AND deleted_at IS NULL");
+if ($r) $kpi['mes'] = floatval($r->fetch_assoc()['v']);
+
+$r = $conexion->query("SELECT COALESCE(SUM(monto), 0) AS v FROM pagos_recibidos WHERE YEAR(fecha_pago) = YEAR(CURDATE()) AND deleted_at IS NULL");
+if ($r) $kpi['anio'] = floatval($r->fetch_assoc()['v']);
+
+$r = $conexion->query("SELECT COUNT(*) AS n FROM pagos_recibidos WHERE deleted_at IS NULL");
+if ($r) $kpi['num_pagos'] = intval($r->fetch_assoc()['n']);
+
+// ─── Total de registros + monto filtrado ────────────────────
+$total_pagos = 0;
+$monto_filtrado = 0;
+$sql_total = "SELECT COUNT(*) AS total, COALESCE(SUM(p.monto), 0) AS monto
+              FROM pagos_recibidos p
+              LEFT JOIN clientes cl ON p.cliente_id = cl.id
+              $where_sql";
+if ($params) {
+    $stmt = $conexion->prepare($sql_total);
+    $stmt->bind_param($types, ...$params);
+    $stmt->execute();
+    $row_total = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+} else {
+    $row_total = $conexion->query($sql_total)->fetch_assoc();
+}
+$total_pagos    = intval($row_total['total'] ?? 0);
+$monto_filtrado = floatval($row_total['monto'] ?? 0);
+
+$total_paginas = max(1, (int)ceil($total_pagos / $por_pagina));
+if ($pagina > $total_paginas) $pagina = $total_paginas;
+
+// ─── Query principal ────────────────────────────────────────
+$sql_main = "SELECT p.id, p.monto, p.fecha_pago, p.metodo_pago, p.referencia, p.nota,
+                    p.venta_id, p.usuario_id,
+                    cl.nombre_negocio AS cliente_nombre,
+                    v.folio_venta AS folio,
+                    u.nombre AS usuario_nombre
+             FROM pagos_recibidos p
+             LEFT JOIN clientes cl ON p.cliente_id = cl.id
+             LEFT JOIN ventas v ON p.venta_id = v.id
+             LEFT JOIN usuarios u ON p.usuario_id = u.id
+             $where_sql
+             ORDER BY p.fecha_pago DESC, p.id DESC
+             LIMIT ? OFFSET ?";
+$params_lim = array_merge($params, [$por_pagina, $offset]);
+$types_lim  = $types . 'ii';
+$stmt = $conexion->prepare($sql_main);
+if ($params_lim) {
+    $stmt->bind_param($types_lim, ...$params_lim);
+}
+$stmt->execute();
+$pagos = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+$stmt->close();
+
+// ─── Listas auxiliares para modales ─────────────────────────
+$lista_clientes = [];
+$r = $conexion->query("SELECT id, nombre_negocio FROM clientes WHERE deleted_at IS NULL ORDER BY nombre_negocio ASC");
+if ($r) { while ($row = $r->fetch_assoc()) $lista_clientes[] = $row; }
+
+$lista_ventas = [];
+$r = $conexion->query("SELECT v.id, v.folio_venta, v.cliente_id, v.precio_de_venta, cl.nombre_negocio
+                       FROM ventas v LEFT JOIN clientes cl ON v.cliente_id = cl.id
+                       ORDER BY v.fecha_venta DESC LIMIT 500");
+if ($r) { while ($row = $r->fetch_assoc()) $lista_ventas[] = $row; }
+
+// ─── Saldo por cliente (top 20 con saldo) ───────────────────
+$saldos = [];
+$sql_saldos = "
+    SELECT cl.id, cl.nombre_negocio,
+           COALESCE(v.total_vendido, 0) AS total_vendido,
+           COALESCE(p.total_pagado, 0) AS total_pagado
+    FROM clientes cl
+    LEFT JOIN (
+        SELECT cliente_id, SUM(precio_de_venta) AS total_vendido
+        FROM ventas GROUP BY cliente_id
+    ) v ON v.cliente_id = cl.id
+    LEFT JOIN (
+        SELECT cliente_id, SUM(monto) AS total_pagado
+        FROM pagos_recibidos WHERE deleted_at IS NULL GROUP BY cliente_id
+    ) p ON p.cliente_id = cl.id
+    WHERE cl.deleted_at IS NULL
+    HAVING (total_vendido - total_pagado) > 0
+    ORDER BY (total_vendido - total_pagado) DESC
+    LIMIT 20
+";
+$r = $conexion->query($sql_saldos);
+if ($r) { while ($row = $r->fetch_assoc()) $saldos[] = $row; }
+
+// ─── Helper formatoMoneda (por si no existe) ────────────────
+if (!function_exists('formatoMoneda')) {
+    function formatoMoneda($valor) {
+        return '$' . number_format(floatval($valor), 0, '.', ',');
+    }
+}
+?>
+<!-- ─── KPIs ──────────────────────────────────────────────── -->
+<div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+    <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+        <div class="flex items-center justify-between mb-2">
+            <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Hoy</span>
+            <i class="fa-solid fa-calendar-day text-emerald-500"></i>
+        </div>
+        <div class="text-2xl font-black text-emerald-600 num"><?= formatoMoneda($kpi['hoy']) ?></div>
+    </div>
+    <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+        <div class="flex items-center justify-between mb-2">
+            <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Este mes</span>
+            <i class="fa-solid fa-calendar-week text-indigo-500"></i>
+        </div>
+        <div class="text-2xl font-black text-indigo-600 num"><?= formatoMoneda($kpi['mes']) ?></div>
+    </div>
+    <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+        <div class="flex items-center justify-between mb-2">
+            <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Este año</span>
+            <i class="fa-solid fa-calendar text-pink-500"></i>
+        </div>
+        <div class="text-2xl font-black text-pink-600 num"><?= formatoMoneda($kpi['anio']) ?></div>
+    </div>
+    <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+        <div class="flex items-center justify-between mb-2">
+            <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Pagos</span>
+            <i class="fa-solid fa-receipt text-slate-500"></i>
+        </div>
+        <div class="text-2xl font-black text-slate-900 num"><?= number_format($kpi['num_pagos']) ?></div>
+    </div>
+</div>
+
+<!-- ─── Encabezado ────────────────────────────────────────── -->
+<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-5">
+    <div>
+        <h2 class="text-xl font-black text-slate-900">Ingresos</h2>
+        <p class="text-xs text-slate-500 mt-1">
+            <?= number_format($total_pagos) ?> pago<?= $total_pagos === 1 ? '' : 's' ?> ·
+            <span class="font-bold text-emerald-600"><?= formatoMoneda($monto_filtrado) ?></span> filtrado<?= $total_pagos === 1 ? '' : 's' ?>
+        </p>
+    </div>
+    <button onclick="abrirModalRegistrar()" class="inline-flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-pink-500 to-purple-600 hover:from-pink-600 hover:to-purple-700 text-white font-bold rounded-xl shadow-md text-sm transition">
+        <i class="fa-solid fa-plus"></i> Registrar pago
+    </button>
+</div>
+
+<!-- ─── Filtros ───────────────────────────────────────────── -->
+<div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 mb-6">
+    <form method="GET" action="index.php" class="space-y-4">
+        <input type="hidden" name="modulo" value="pagos_clientes">
+        <div class="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-4">
+            <div class="lg:col-span-2">
+                <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Buscar</label>
+                <div style="position:relative;">
+                    <input type="text" name="buscar" value="<?= htmlspecialchars($buscar) ?>" placeholder="Cliente, referencia o nota..." style="padding-right:60px;" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-500 text-sm">
+                    <button type="button" class="voice-search-btn" onclick="(function(b){if(!('webkitSpeechRecognition' in window || 'SpeechRecognition' in window)){alert('Tu navegador no soporta busqueda por voz. Usa Chrome, Edge o Safari.');return;}var SR=window.SpeechRecognition||window.webkitSpeechRecognition;var r=new SR();r.lang='es-MX';r.continuous=false;r.interimResults=false;var input=b.parentNode.querySelector('input[name=buscar]');b.style.background='#ef4444';b.style.color='#fff';r.onresult=function(e){var t=e.results[0][0].transcript;input.value=t;input.dispatchEvent(new Event('input'));b.style.background='#e2e8f0';b.style.color='#64748b';var f=input.closest('form');if(f){if(f.requestSubmit)f.requestSubmit();else f.submit();}};r.onerror=function(){b.style.background='#e2e8f0';b.style.color='#64748b';};r.onend=function(){b.style.background='#e2e8f0';b.style.color='#64748b';};r.start();})(this)" title="Buscar por voz" style="position:absolute;right:34px;top:50%;transform:translateY(-50%);width:22px;height:22px;border:0;border-radius:50%;background:#e2e8f0;color:#64748b;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;font-size:11px;line-height:1;">&#127908;</button>
+                    <button type="button" class="clear-search-btn" onclick="var i=this.parentNode.querySelector('input[name=buscar]');i.value='';this.style.display='none';var f=i.closest('form');if(f){if(f.requestSubmit)f.requestSubmit();else f.submit();}else i.focus();" style="position:absolute;right:8px;top:50%;transform:translateY(-50%);width:22px;height:22px;border:0;border-radius:50%;background:#e2e8f0;color:#64748b;cursor:pointer;display:none;align-items:center;justify-content:center;padding:0;font-size:11px;line-height:1;font-weight:700;">&times;</button>
+                    <script>(function(){var s=document.currentScript;var b=s.previousElementSibling;var i=b.parentNode.querySelector("input[name=buscar]");function u(){b.style.display=i.value.trim()?'flex':'none';}u();i.addEventListener('input',u);i.addEventListener('change',u);i.addEventListener('keydown',function(e){if(e.key==='Escape'&&i.value.trim()){e.preventDefault();b.click();}});})();</script>
+                </div>
+            </div>
+            <div>
+                <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Desde</label>
+                <input type="date" name="fecha_desde" value="<?= htmlspecialchars($fecha_desde) ?>" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-500 text-sm">
+            </div>
+            <div>
+                <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Hasta</label>
+                <input type="date" name="fecha_hasta" value="<?= htmlspecialchars($fecha_hasta) ?>" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-500 text-sm">
+            </div>
+            <div>
+                <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Método</label>
+                <select name="metodo_pago" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-500 text-sm">
+                    <option value="">Todos</option>
+                    <?php foreach (['efectivo','transferencia','cheque','tarjeta','otro'] as $m): ?>
+                        <option value="<?= $m ?>" <?= $metodo_pago === $m ? 'selected' : '' ?>><?= ucfirst($m) ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+                <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Cliente</label>
+                <select name="cliente_id" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-500 text-sm">
+                    <option value="0">Todos</option>
+                    <?php foreach ($lista_clientes as $cl): ?>
+                        <option value="<?= $cl['id'] ?>" <?= $cliente_id === (int)$cl['id'] ? 'selected' : '' ?>><?= htmlspecialchars($cl['nombre_negocio']) ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+        </div>
+        <div class="flex justify-end gap-2">
+            <?php if ($hay_filtros): ?>
+                <a href="index.php?modulo=pagos_clientes" class="px-4 py-2 text-sm font-bold text-slate-600 hover:text-slate-800 transition">Limpiar</a>
+            <?php endif; ?>
+            <button type="submit" class="inline-flex items-center gap-2 px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-xl shadow-sm text-sm transition">
+                <i class="fa-solid fa-filter"></i> Filtrar
+            </button>
+        </div>
+    </form>
+</div>
+
+<!-- ─── Tabla de pagos ────────────────────────────────────── -->
+<div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+    <?php if (empty($pagos)): ?>
+        <div class="p-12 text-center">
+            <i class="fa-solid fa-inbox text-4xl text-slate-300 mb-3"></i>
+            <p class="text-sm text-slate-500">
+                <?= $hay_filtros ? 'No hay pagos con esos filtros.' : 'Aún no hay pagos registrados.' ?>
+            </p>
+        </div>
+    <?php else: ?>
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm">
+                <thead class="bg-slate-50 border-b border-slate-200">
+                    <tr>
+                        <th class="text-left px-4 py-3 text-[10px] font-bold text-slate-500 uppercase tracking-wider">Fecha</th>
+                        <th class="text-left px-4 py-3 text-[10px] font-bold text-slate-500 uppercase tracking-wider">Cliente</th>
+                        <th class="text-right px-4 py-3 text-[10px] font-bold text-slate-500 uppercase tracking-wider">Monto</th>
+                        <th class="text-left px-4 py-3 text-[10px] font-bold text-slate-500 uppercase tracking-wider">Método</th>
+                        <th class="text-left px-4 py-3 text-[10px] font-bold text-slate-500 uppercase tracking-wider">Folio / Referencia</th>
+                        <th class="text-left px-4 py-3 text-[10px] font-bold text-slate-500 uppercase tracking-wider">Nota</th>
+                        <th class="text-left px-4 py-3 text-[10px] font-bold text-slate-500 uppercase tracking-wider">Registró</th>
+                        <th class="text-center px-4 py-3 text-[10px] font-bold text-slate-500 uppercase tracking-wider">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                    <?php foreach ($pagos as $p): ?>
+                        <tr class="hover:bg-slate-50 transition">
+                            <td class="px-4 py-3 text-slate-600 num"><?= date('d/m/Y H:i', strtotime($p['fecha_pago'])) ?></td>
+                            <td class="px-4 py-3 font-bold text-slate-800"><?= htmlspecialchars($p['cliente_nombre'] ?? '—') ?></td>
+                            <td class="px-4 py-3 text-right font-extrabold text-emerald-600 num"><?= formatoMoneda($p['monto']) ?></td>
+                            <td class="px-4 py-3">
+                                <span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600"><?= ucfirst($p['metodo_pago']) ?></span>
+                            </td>
+                            <td class="px-4 py-3 text-slate-600 text-xs">
+                                <?php if ($p['folio']): ?>
+                                    <span class="font-mono"><?= htmlspecialchars($p['folio']) ?></span>
+                                <?php endif; ?>
+                                <?php if ($p['referencia']): ?>
+                                    <div class="text-slate-400"><?= htmlspecialchars($p['referencia']) ?></div>
+                                <?php endif; ?>
+                                <?php if (!$p['folio'] && !$p['referencia']): ?>—<?php endif; ?>
+                            </td>
+                            <td class="px-4 py-3 text-slate-500 text-xs max-w-xs truncate" title="<?= htmlspecialchars($p['nota'] ?? '') ?>"><?= htmlspecialchars($p['nota'] ?? '') ?></td>
+                            <td class="px-4 py-3 text-slate-500 text-xs"><?= htmlspecialchars($p['usuario_nombre'] ?? '—') ?></td>
+                            <td class="px-4 py-3 text-center">
+                                <button onclick='abrirModalEditar(<?= json_encode($p, JSON_HEX_APOS | JSON_HEX_QUOT) ?>)' class="text-slate-400 hover:text-indigo-600 transition mr-2" title="Editar">
+                                    <i class="fa-solid fa-pen"></i>
+                                </button>
+                                <button onclick="confirmarEliminar(<?= $p['id'] ?>)" class="text-slate-400 hover:text-red-600 transition" title="Eliminar">
+                                    <i class="fa-solid fa-trash"></i>
+                                </button>
+                            </td>
+                        </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+    <?php endif; ?>
+</div>
+
+<!-- ─── Paginación ──────────────────────────────────────────── -->
+<?php if ($total_paginas > 1): ?>
+<div class="flex items-center justify-between mt-4 text-sm">
+    <div class="text-slate-500">
+        Página <?= $pagina ?> de <?= $total_paginas ?>
+    </div>
+    <div class="flex gap-2">
+        <?php if ($pagina > 1): ?>
+            <a href="?<?= http_build_query(array_merge($_GET, ['pagina' => $pagina - 1])) ?>" class="px-3 py-1.5 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 font-bold text-slate-700 transition">← Anterior</a>
+        <?php endif; ?>
+        <?php if ($pagina < $total_paginas): ?>
+            <a href="?<?= http_build_query(array_merge($_GET, ['pagina' => $pagina + 1])) ?>" class="px-3 py-1.5 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 font-bold text-slate-700 transition">Siguiente →</a>
+        <?php endif; ?>
+    </div>
+</div>
+<?php endif; ?>
+
+<!-- ─── Modal Registrar Pago ──────────────────────────────── -->
+<div id="modal-registrar" class="hidden fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+        <form method="POST" action="index.php?modulo=pagos_clientes" class="p-6">
+            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf_token) ?>">
+            <input type="hidden" name="accion" value="guardar">
+            <div class="flex items-center justify-between mb-5">
+                <h3 class="text-lg font-black text-slate-900">Registrar pago recibido</h3>
+                <button type="button" onclick="cerrarModal('modal-registrar')" class="text-slate-400 hover:text-slate-700">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="md:col-span-2">
+                    <label class="block text-xs font-bold text-slate-600 mb-1">Cliente *</label>
+                    <select name="cliente_id" required class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-500 text-sm">
+                        <option value="">Seleccionar...</option>
+                        <?php foreach ($lista_clientes as $cl): ?>
+                            <option value="<?= $cl['id'] ?>"><?= htmlspecialchars($cl['nombre_negocio']) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1">Monto *</label>
+                    <input type="number" name="monto" step="0.01" min="0.01" required class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-500 text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1">Fecha del pago *</label>
+                    <input type="datetime-local" name="fecha_pago" required value="<?= date('Y-m-d\TH:i') ?>" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-500 text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1">Método de pago *</label>
+                    <select name="metodo_pago" required class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-500 text-sm">
+                        <option value="efectivo">Efectivo</option>
+                        <option value="transferencia">Transferencia</option>
+                        <option value="cheque">Cheque</option>
+                        <option value="tarjeta">Tarjeta</option>
+                        <option value="otro">Otro</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1">Venta asociada (opcional)</label>
+                    <select name="venta_id" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-500 text-sm">
+                        <option value="0">— Sin folio —</option>
+                        <?php foreach ($lista_ventas as $v): ?>
+                            <option value="<?= $v['id'] ?>"><?= htmlspecialchars($v['folio_venta']) ?> · <?= htmlspecialchars($v['nombre_negocio'] ?? '—') ?> (<?= formatoMoneda($v['precio_de_venta']) ?>)</option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="md:col-span-2">
+                    <label class="block text-xs font-bold text-slate-600 mb-1">Referencia (opcional)</label>
+                    <input type="text" name="referencia" placeholder="# transferencia, # cheque, etc." class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-500 text-sm">
+                </div>
+                <div class="md:col-span-2">
+                    <label class="block text-xs font-bold text-slate-600 mb-1">Nota (opcional)</label>
+                    <textarea name="nota" rows="3" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-500 text-sm"></textarea>
+                </div>
+            </div>
+            <div class="flex justify-end gap-2 mt-6">
+                <button type="button" onclick="cerrarModal('modal-registrar')" class="px-4 py-2 text-sm font-bold text-slate-600 hover:text-slate-800 transition">Cancelar</button>
+                <button type="submit" class="px-5 py-2.5 bg-gradient-to-r from-pink-500 to-purple-600 hover:from-pink-600 hover:to-purple-700 text-white font-bold rounded-xl shadow-md text-sm transition">Guardar pago</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- ─── Modal Editar Pago ──────────────────────────────────── -->
+<div id="modal-editar" class="hidden fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+        <form method="POST" action="index.php?modulo=pagos_clientes" class="p-6">
+            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf_token) ?>">
+            <input type="hidden" name="accion" value="editar">
+            <input type="hidden" name="id" id="edit-id">
+            <div class="flex items-center justify-between mb-5">
+                <h3 class="text-lg font-black text-slate-900">Editar pago</h3>
+                <button type="button" onclick="cerrarModal('modal-editar')" class="text-slate-400 hover:text-slate-700">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="md:col-span-2">
+                    <label class="block text-xs font-bold text-slate-600 mb-1">Cliente *</label>
+                    <select name="cliente_id" id="edit-cliente" required class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-500 text-sm">
+                        <?php foreach ($lista_clientes as $cl): ?>
+                            <option value="<?= $cl['id'] ?>"><?= htmlspecialchars($cl['nombre_negocio']) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1">Monto *</label>
+                    <input type="number" name="monto" id="edit-monto" step="0.01" min="0.01" required class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-500 text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1">Fecha *</label>
+                    <input type="datetime-local" name="fecha_pago" id="edit-fecha" required class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-500 text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1">Método *</label>
+                    <select name="metodo_pago" id="edit-metodo" required class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-500 text-sm">
+                        <option value="efectivo">Efectivo</option>
+                        <option value="transferencia">Transferencia</option>
+                        <option value="cheque">Cheque</option>
+                        <option value="tarjeta">Tarjeta</option>
+                        <option value="otro">Otro</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1">Venta asociada</label>
+                    <select name="venta_id" id="edit-venta" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-500 text-sm">
+                        <option value="0">— Sin folio —</option>
+                        <?php foreach ($lista_ventas as $v): ?>
+                            <option value="<?= $v['id'] ?>"><?= htmlspecialchars($v['folio_venta']) ?> · <?= htmlspecialchars($v['nombre_negocio'] ?? '—') ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="md:col-span-2">
+                    <label class="block text-xs font-bold text-slate-600 mb-1">Referencia</label>
+                    <input type="text" name="referencia" id="edit-referencia" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-500 text-sm">
+                </div>
+                <div class="md:col-span-2">
+                    <label class="block text-xs font-bold text-slate-600 mb-1">Nota</label>
+                    <textarea name="nota" id="edit-nota" rows="3" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-500 text-sm"></textarea>
+                </div>
+            </div>
+            <div class="flex justify-end gap-2 mt-6">
+                <button type="button" onclick="cerrarModal('modal-editar')" class="px-4 py-2 text-sm font-bold text-slate-600 hover:text-slate-800 transition">Cancelar</button>
+                <button type="submit" class="px-5 py-2.5 bg-gradient-to-r from-pink-500 to-purple-600 hover:from-pink-600 hover:to-purple-700 text-white font-bold rounded-xl shadow-md text-sm transition">Guardar cambios</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- ─── Form oculto para eliminar ─────────────────────────── -->
+<form id="form-eliminar" method="POST" action="index.php?modulo=pagos_clientes" class="hidden">
+    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf_token) ?>">
+    <input type="hidden" name="accion" value="eliminar">
+    <input type="hidden" name="id" id="delete-id">
+</form>
+
+<script>
+function abrirModalRegistrar() {
+    document.getElementById('modal-registrar').classList.remove('hidden');
+}
+function cerrarModal(id) {
+    document.getElementById(id).classList.add('hidden');
+}
+function abrirModalEditar(pago) {
+    document.getElementById('edit-id').value          = pago.id;
+    document.getElementById('edit-cliente').value     = pago.cliente_id;
+    document.getElementById('edit-monto').value       = pago.monto;
+    document.getElementById('edit-fecha').value       = pago.fecha_pago.replace(' ', 'T').substring(0, 16);
+    document.getElementById('edit-metodo').value      = pago.metodo_pago;
+    document.getElementById('edit-venta').value       = pago.venta_id || 0;
+    document.getElementById('edit-referencia').value  = pago.referencia || '';
+    document.getElementById('edit-nota').value        = pago.nota || '';
+    document.getElementById('modal-editar').classList.remove('hidden');
+}
+function confirmarEliminar(id) {
+    if (confirm('¿Eliminar este pago? Esta acción se puede revertir desde la base de datos.')) {
+        document.getElementById('delete-id').value = id;
+        document.getElementById('form-eliminar').submit();
+    }
+}
+document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') {
+        document.getElementById('modal-registrar').classList.add('hidden');
+        document.getElementById('modal-editar').classList.add('hidden');
+    }
+});
+</script>

@@ -346,6 +346,8 @@ include __DIR__ . '/includes/header.php';
     <?php include __DIR__ . '/empleados.php'; ?>
 <?php elseif ($modulo === 'clientes'): ?>
     <?php include __DIR__ . '/clientes.php'; ?>
+<?php elseif ($modulo === 'pagos_clientes'): ?>
+    <?php include __DIR__ . '/pagos_clientes.php'; ?>
 <?php elseif ($modulo === 'compras'): ?>
     <?php include __DIR__ . '/compras.php'; ?>
 <?php elseif ($modulo === 'configuracion'): ?>

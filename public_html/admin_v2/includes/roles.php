@@ -11,6 +11,7 @@ return [
     'materiales'    => ['superadmin', 'admin', 'inventario'],
     'produccion'    => ['superadmin', 'admin', 'armador'],
     'clientes'      => ['superadmin', 'admin'],
+    'pagos_clientes' => ['superadmin'],
     'empleados'     => ['superadmin'],
     'reportes'      => ['superadmin', 'admin', 'inventario'],
     'compras'       => ['superadmin', 'admin'],
