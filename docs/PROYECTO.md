@@ -324,6 +324,68 @@ Roles: `superadmin`, `admin`, `inventario`, `armador`.
   - **Commit:** `9f30ed2` (2 files changed, 2 insertions, 2 deletions)
   - **Rollback:** `cp -a ~/backups/admin_v2_index_pre_sin_decimales_20261003_090712.php ~/public_html/admin_v2/index.php`
 
+### Sesión 6 — 3 oct 2026 (cont.)
+
+- **Feature — Módulo "Ingresos" (pagos recibidos de clientes):**
+  - Solo accesible para superadmin
+  - Módulo: `admin_v2/pagos_clientes.php` (567 líneas)
+  - Tabla nueva: `pagos_recibidos` (13 columnas, 5 índices)
+  - Campos: cliente_id (FK), venta_id (FK, nullable), monto, fecha_pago, metodo_pago (enum), referencia, nota, usuario_id (FK), timestamps, deleted_at
+  - Funcionalidades:
+    - KPIs: total hoy / mes / año / cantidad de pagos
+    - Filtros: búsqueda, rango de fechas, cliente, método de pago
+    - Tabla paginada (30 por página)
+    - Modal "Registrar pago" (POST a sí mismo)
+    - Modal "Editar pago" (POST a sí mismo)
+    - Eliminar con soft delete (POST a sí mismo)
+    - Búsqueda por voz (webkitSpeechRecognition, es-MX) + botón limpiar
+  - Endpoints: todos integrados en el propio archivo (POST handler al inicio)
+  - No tiene endpoints AJAX separados (Opción A elegida por simplicidad)
+
+- **Archivos modificados/creados:**
+  - `admin_v2/pagos_clientes.php` → **NUEVO** (567 líneas)
+  - `admin_v2/includes/roles.php` → +1 línea (`'pagos_clientes' => ['superadmin']`)
+  - `admin_v2/includes/header.php` → +1 línea menú + cambio título superior (mapeo)
+  - `admin_v2/index.php` → +2 líneas (elseif para cargar el módulo)
+  - Tabla `pagos_recibidos` → creada en BD
+
+- **Rename aplicado (Sesión 6):**
+  - Original: "Pagos_clientes" / "Pagos recibidos"
+  - Nuevo: **"Ingresos"** (3 lugares: menú, título superior, encabezado módulo)
+  - Slug sigue siendo `pagos_clientes` (URL interna)
+
+- **Búsqueda por voz (Sesión 6):**
+  - Replicada de `ventas.php` (mismo patrón)
+  - Botón micrófono + botón × limpiar
+  - Idioma: es-MX
+  - Al obtener voz: escribe en input + submit automático
+
+- **Commit:** `c949863` (4 files changed, 572 insertions, 1 deletion)
+
+- **Backups generados:**
+  - `~/backups/pagos_clientes_v1_20261003_094233.php`
+  - `~/backups/pagos_clientes_v1_final_20261003_100155.php`
+  - `~/backups/pagos_clientes_pre_rename_20261003_095038.php`
+  - `~/backups/pagos_clientes_pre_voz_20261003_095612.php`
+  - `~/backups/header_pre_pagos_20261003_092924.php`
+  - `~/backups/header_pre_rename_20261003_095038.php`
+  - `~/backups/header_pre_titulo_20261003_095218.php`
+  - `~/backups/roles_pre_pagos_20261003_092727.php`
+  - `~/backups/index_pre_pagos_20261003_094605.php`
+  - `~/backups/db_20261003_092618/tablas.txt`
+
+- **Pendientes nuevos detectados en Sesión 6:**
+  - 🟡 `$_SESSION['admin_id']` no existe → `usuario_id` siempre = 1 (Manuel). Fix futuro en `login_admin.php` (1 línea) para guardar el id del usuario logueado
+  - 🟡 `$_SESSION['admin_nombre']` tampoco existe → si en el futuro queremos mostrar "Registrado por: <nombre real>" en la tabla, hay que agregarlo al login
+  - 🔵 Módulo "Ingresos" podría tener pestaña "Saldos por cliente" (query ya está listo en `$saldos`, solo falta renderizar)
+  - 🔵 Exportar CSV de ingresos (similar a `exportar_compras_csv.php`)
+  - 🔵 Adjuntar archivos (comprobantes) a los pagos — requeriría nueva tabla `pago_adjuntos`
+  - 🔵 Notificación por email al registrar pago grande (opcional)
+
+- **Notas de implementación:**
+  - Se eligió Opción A (todo en 1 archivo) en vez de patrón de 5 archivos (vista + 4 endpoints). Razón: menos fricción con terminal, más rápido de iterar. Si el módulo crece mucho (ej: +200 líneas), considerar refactor a endpoints separados.
+  - El nombre del archivo sigue siendo `pagos_clientes.php` aunque el menú diga "Ingresos". Renombrar el archivo implicaría cambiar también `index.php` y `roles.php`. Se dejó así por simplicidad.
+
 ## Backups
 
 **Ubicaciones conocidas:** `~/backups/`, `~/backups_admin_v2/`
