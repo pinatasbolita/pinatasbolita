@@ -1,0 +1,18 @@
+# robots.txt — Piñatas Bolita
+# Última actualización: 3 oct 2026
+
+User-agent: *
+Allow: /
+
+# Bloquear rutas privadas
+Disallow: /admin_v2/
+Disallow: /login_admin.php
+Disallow: /conexion.php
+Disallow: /error_log
+Disallow: /admin_v2/error_log
+Disallow: /archive_*/
+Disallow: /backups/
+Disallow: /cgi-bin/
+
+# Sitemap
+Sitemap: https://pinatasbolita.com/sitemap.xml

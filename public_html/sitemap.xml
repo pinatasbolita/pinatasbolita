@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
+
+  <url>
+    <loc>https://pinatasbolita.com/</loc>
+    <lastmod>2026-10-03</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>1.0</priority>
+    <image:image>
+      <image:loc>https://www.pinatasbolita.com/imagenes/Lele.jpeg</image:loc>
+      <image:title>Piñata Lele - Piñatas Bolita</image:title>
+      <image:caption>Piñata mexicana tradicional artesanal</image:caption>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.pinatasbolita.com/imagenes/Caracteristicas.png</image:loc>
+      <image:title>Características de la Piñata Bolita</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://www.pinatasbolita.com/Logo%20Pi%C3%B1atas%20Bolita%20Final.jpg</image:loc>
+      <image:title>Piñatas Bolita - Logo</image:title>
+    </image:image>
+  </url>
+
+</urlset>

@@ -2,14 +2,17 @@
 session_start();
 
 // Generamos los números aleatorios de la CAPTCHA de Contacto en el servidor
-$num1 = rand(1, 10);
-$num2 = rand(1, 10);
+// random_int() es criptográficamente seguro (a diferencia de rand())
+$num1 = random_int(1, 10);
+$num2 = random_int(1, 10);
 $_SESSION['captcha_soma'] = $num1 + $num2;
+$_SESSION['captcha_soma_time'] = time();
 
 // Generamos también los números para la CAPTCHA de Distribuidores
-$d_num1 = rand(1, 10);
-$d_num2 = rand(1, 10);
+$d_num1 = random_int(1, 10);
+$d_num2 = random_int(1, 10);
 $_SESSION['captcha_distribuidor'] = $d_num1 + $d_num2;
+$_SESSION['captcha_distribuidor_time'] = time();
 
 // 1. INCLUIR CONEXIÓN SEGURA DESDE ARCHIVO EXTERNO
 require_once 'conexion.php';
@@ -51,6 +54,13 @@ $json_productos = json_encode($bd_productos, JSON_UNESCAPED_UNICODE);
 <!DOCTYPE html>
 <html lang="es-MX" class="scroll-smooth">
 <head>
+    <!-- Google Tag Manager -->
+    <script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+    new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
+    j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
+    'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+    })(window,document,'script','dataLayer','GTM-KHFQR7R');</script>
+    <!-- End Google Tag Manager -->
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     
@@ -149,6 +159,10 @@ $json_productos = json_encode($bd_productos, JSON_UNESCAPED_UNICODE);
     </style>
 </head>
 <body class="text-slate-800">
+    <!-- Google Tag Manager (noscript) -->
+    <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-KHFQR7R"
+    height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+    <!-- End Google Tag Manager (noscript) -->
 
     <!-- HEADER -->
     <header class="bg-white backdrop-blur-md sticky top-0 z-50 shadow-sm border-b border-slate-100">
@@ -221,7 +235,7 @@ $json_productos = json_encode($bd_productos, JSON_UNESCAPED_UNICODE);
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
                 <div class="order-2 lg:order-1 flex justify-center">
-                    <img src="https://www.pinatasbolita.com/imagenes/Forongo2.jpg" alt="Detalle artesanal de piñata - Piñatas Bolita" width="500" height="450" loading="lazy" class="rounded-3xl shadow-2xl border-4 border-white object-cover w-full max-w-md h-[450px]">
+                    <img src="https://www.pinatasbolita.com/imagenes/Forongo2.jpg" alt="Detalle artesanal de piñata - Piñatas Bolita" width="500" height="450" loading="lazy" class="rounded-3xl shadow-2xl border-4 border-white object-cover w-full max-w-md h-auto lg:h-[450px]">
                 </div>
                 
                 <div class="order-1 lg:order-2 space-y-6">
@@ -253,6 +267,65 @@ $json_productos = json_encode($bd_productos, JSON_UNESCAPED_UNICODE);
             </div>
         </div>
     </section>
+
+<!-- SECCIÓN CARACTERÍSTICAS -->
+<section id="caracteristicas" class="py-20">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
+            <div class="order-2 lg:order-1 flex justify-center">
+                <img src="https://www.pinatasbolita.com/imagenes/Caracteristicas.png" alt="Características de la Piñata Bolita" width="500" height="450" loading="lazy" class="rounded-3xl shadow-2xl border-4 border-white object-cover w-full max-w-md h-auto lg:h-[450px]">
+            </div>
+            <div class="order-1 lg:order-2 space-y-6">
+                <h2 class="text-3xl font-bold sm:text-4xl text-transparent bg-clip-text bg-gradient-to-r from-pink-600 via-purple-600 to-amber-500">Características de la Piñata Bolita</h2>
+                <div class="h-1 w-20 bg-yellow-400 rounded-full"></div>
+                <p class="text-lg text-[#6a0973] font-medium leading-relaxed">
+                    En <strong class="text-[#D90D98]">Piñatas Bolita</strong>, donde la tradición se encuentra con el diseño, creamos piñatas de la más alta calidad para que tus celebraciones sean inolvidables.
+                </p>
+                <div class="space-y-3">
+                    <div class="p-4 bg-white/40 backdrop-blur-sm rounded-xl border border-white/40 shadow-sm">
+                        <p class="text-sm text-[#6a0973] font-medium"><strong class="text-[#D90D98]">Estructura Reforzada:</strong> base de papel kraft de alta resistencia y cartón reforzado que mantiene su forma y resiste la emoción del juego.</p>
+                    </div>
+                    <div class="p-4 bg-white/40 backdrop-blur-sm rounded-xl border border-white/40 shadow-sm">
+                        <p class="text-sm text-[#6a0973] font-medium"><strong class="text-[#D90D98]">Colores Vibrantes y Seguros:</strong> pinturas acrílicas-vinílicas de primera calidad, intensas y seguras para los niños.</p>
+                    </div>
+                    <div class="p-4 bg-white/40 backdrop-blur-sm rounded-xl border border-white/40 shadow-sm">
+                        <p class="text-sm text-[#6a0973] font-medium"><strong class="text-[#D90D98]">Proceso Artesanal:</strong> pintura 100% manual aplicada con técnicas de precisión para un acabado perfecto y uniforme.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="pt-16">
+            <p class="text-center text-lg text-[#6a0973] font-medium leading-relaxed mb-8 mt-12">
+                <strong class="text-[#D90D98]">Tamaño Ideal:</strong> pensada para ser el punto focal de cualquier evento.
+            </p>
+            <div class="grid grid-cols-3 gap-4 max-w-3xl mx-auto">
+                <div class="p-3 bg-white/40 backdrop-blur-sm rounded-xl border border-white/40 shadow-sm text-center">
+                    <span class="block text-2xl font-bold text-[#D90D98]">80 cm</span>
+                    <span class="text-xs text-[#6a0973] font-semibold">Alto</span>
+                </div>
+                <div class="p-3 bg-white/40 backdrop-blur-sm rounded-xl border border-white/40 shadow-sm text-center">
+                    <span class="block text-2xl font-bold text-[#D90D98]">50 cm</span>
+                    <span class="text-xs text-[#6a0973] font-semibold">Ancho</span>
+                </div>
+                <div class="p-3 bg-white/40 backdrop-blur-sm rounded-xl border border-white/40 shadow-sm text-center">
+                    <span class="block text-2xl font-bold text-[#D90D98]">50 cm</span>
+                    <span class="text-xs text-[#6a0973] font-semibold">Largo</span>
+                </div>
+            </div>
+            <p class="text-center text-sm text-[#6a0973] font-medium mt-6 max-w-2xl mx-auto">
+                <strong class="text-[#D90D98]">Detalles de Lujo:</strong> foami y fieltro de primera calidad para caritas, ojos y boca, con acabados suaves y amigables.
+            </p>
+        </div>
+
+        <div class="text-center max-w-2xl mx-auto mt-20">
+            <p class="text-lg text-[#D90D98] font-bold leading-relaxed">
+                Piñatas Bolita: Donde la Tradición se Encuentra con el Diseño.
+            </p>
+        </div>
+
+    </div>
+</section>
 
     <!-- SECCIÓN CATÁLOGO -->
     <section id="catalogo" class="py-20">
