@@ -251,6 +251,67 @@ Roles: `superadmin`, `admin`, `inventario`, `armador`.
   - Sprint 6.3: script de sync repo ↔ producción (opcional)
   - Evaluar migración a Cloudflare Turnstile (opcional)
 
+
+### Sesión 5 — 3 oct 2026
+
+- **Backup pre-sesión:** `~/backups/docs_pre_mapa_20261003_083533/` (PROYECTO.md)
+- **Verificación server:** `regulus.e-novanet.mx` | `pinatasb` | PHP 7.4.33 | disco 61%
+- **Fecha/Hora inicio:** 3 oct 2026, 08:17 CST
+
+- **Hallazgo — `admin_v2/error_log` modificado el 2 oct 14:15:**
+  - Falsa alarma. Solo fue un log escrito por errores de MySQL, no edición humana
+  - Contenido: 269 bytes, warnings de conexión MySQL
+
+- **Hallazgo — `.htaccess` raíz modificado hoy 06:08:**
+  - Falsa alarma. cPanel/LiteSpeed reescribió el archivo automáticamente
+  - Contenido idéntico al de Sesión 4 (mismos bloques LSCACHE + WP + PHP handler)
+
+- **Hallazgo — WordPress legacy en `~/pinatasbolita.com/`:**
+  - Instalación completa de WordPress (2019-2021) migrada desde `home2/cavasoci/`
+  - Fecha de migración: 26 sep 2026
+  - **Verificado NO expuesto por HTTP** (curl a `/wp-login.php` devuelve el sitio nuevo, no login WP)
+  - Riesgo: ninguno activo. Anotado para cuarentena futura (~50 MB)
+  - Documentado en `MAPA.md` sección 9.1
+
+- **Hallazgo — backup `pre_sprint7` del 28 sep no documentado:**
+  - `~/backups/pre_sprint7_20260928_214115/`
+  - Contiene: `public_html_pre_sprint7.tar.gz` (1.25 MB) + `db_pre_sprint7.sql` (0 bytes, dump falló)
+  - Sugiere intento previo de Sprint 7 sin documentar
+  - Sin impacto. Se conserva.
+
+- **Hallazgo — MySQL caído el 2 oct 14:13-14:15:**
+  - Error `(HY000/2002): Resource temporarily unavailable` → luego `No such file or directory`
+  - Sitio devolvió 500 durante ~2 min, se recuperó solo
+  - Causa: infraestructura del hosting, no código
+  - Logs: `~/public_html/error_log` (142 KB) y `~/public_html/admin_v2/error_log` (269 B)
+
+- **Feature — `MAPA.md` creado:**
+  - `~/docs/MAPA.md` (288 líneas, 11 KB, permisos 0600)
+  - Espejo: `~/repos/pinatasbolita/docs/MAPA.md` (md5 `5fd299da…`)
+  - Contenido: 9 secciones con vista rápida, sitio público, admin v2, docs, repo, backups, cuarentenas, legacy
+  - Complementa a `PROYECTO.md` (que se enfoca en sprints/historial)
+  - Objetivo: futuras sesiones saben dónde vive cada cosa en 30 segundos
+  - Commit: `834e5d3`
+
+- **Verificaciones de esta sesión:**
+  - WordPress legacy NO expuesto por HTTP ✅
+  - MySQL caído 2 min el 2 oct, recuperado ✅
+  - Backup pre_sprint7 sin impacto ✅
+  - Repo Git NO es espejo completo de producción (documentado en MAPA §6)
+
+- **Pendientes actualizados (al cierre de Sesión 5):**
+  - 🔴 Rotación password MySQL + migración a `.env` (Sprint 7, crítico)
+  - 🟠 Cuarentena WordPress legacy `~/pinatasbolita.com/` (~50 MB)
+  - 🟠 Cuarentena `.bak_*` en `~/public_html/` raíz (7 archivos) + `.htaccess.bk`
+  - 🟡 Limpieza `.htaccess` legacy WP en `~/public_html/.htaccess`
+  - 🟡 Verificar si `_schema2.php` sigue en uso (¿eliminable?)
+  - 🟡 Verificar los 26 archivos legacy v1 en `public_html/` raíz (¿alguno en uso?)
+  - 🔵 Sprint 6.2: convención anti-`.bak_*` (documento + hook)
+  - 🔵 Sprint 6.3: script de sync repo ↔ producción (opcional)
+  - 🔵 Evaluar migración a Cloudflare Turnstile (opcional)
+  - 🔵 **NUEVO:** evaluar hacer el repo espejo completo de `public_html/`
+  - 🔵 **NUEVO:** rotar hashes bcrypt de los 6 usuarios expuestos en el dump SQL (3 oct)
+
 ## Backups
 
 **Ubicaciones conocidas:** `~/backups/`, `~/backups_admin_v2/`
