@@ -165,7 +165,6 @@ Roles: `superadmin`, `admin`, `inventario`, `armador`.
   - `.gitignore` excluye `.bak_*`, `conexion.php`, `imagenes/`, `error_log`
   - Pendiente: dejar de crear `.bak_*` a mano + script de sync opcional
 
-
 ### Sesión 3 — 28-29 sep 2026
 
 - **Feature nuevo:** reporte "Modelos con stock crítico (0-2)" en módulo Producción
@@ -182,7 +181,6 @@ Roles: `superadmin`, `admin`, `inventario`, `armador`.
   - Criterio: nivel_stock=agotado OR comprar=1 OR urgente=1
   - Orden: categoría → estado (agotado→crítico→medio→óptimo) → material
   - Panel colapsable + botón Imprimir (reporte_materiales_print.php)
-
 
 ### Sesión 4 — 29 sep 2026
 
@@ -251,7 +249,6 @@ Roles: `superadmin`, `admin`, `inventario`, `armador`.
   - Sprint 6.3: script de sync repo ↔ producción (opcional)
   - Evaluar migración a Cloudflare Turnstile (opcional)
 
-
 ### Sesión 5 — 3 oct 2026
 
 - **Backup pre-sesión:** `~/backups/docs_pre_mapa_20261003_083533/` (PROYECTO.md)
@@ -311,6 +308,21 @@ Roles: `superadmin`, `admin`, `inventario`, `armador`.
   - 🔵 Evaluar migración a Cloudflare Turnstile (opcional)
   - 🔵 **NUEVO:** evaluar hacer el repo espejo completo de `public_html/`
   - 🔵 **NUEVO:** rotar hashes bcrypt de los 6 usuarios expuestos en el dump SQL (3 oct)
+
+- **Fix (Sesión 5, cont.) — Quitar decimales en formatoMoneda (admin_v2):**
+  - **Causa raíz:** `admin_v2/index.php` define `formatoMoneda()` sin `if (!function_exists(...))`. Como el front controller carga primero, su versión ganaba siempre. Los `formatoMoneda` locales en cada módulo quedaban inertes.
+  - **Cambio:** 2 archivos, 1 byte cada uno → `number_format($v, 2, ...)` → `number_format($v, 0, ...)`
+    - `admin_v2/index.php` línea 166 (el que rige para todos los módulos)
+    - `admin_v2/compras.php` línea 20 (por consistencia, aunque estaba inerte)
+  - **Efecto:** KPIs y montos en TODOS los módulos admin_v2 se muestran redondeados (sin decimales). Aplica a ventas, inventario, materiales, compras, reportes, empleados, clientes.
+  - **Backups:**
+    - `~/backups/admin_v2_index_pre_sin_decimales_20261003_090712.php`
+    - `~/backups/admin_v2_index_post_sin_decimales_20261003_090833.php`
+    - `~/backups/compras_pre_sin_decimales_20261003_090025.php`
+    - `~/backups/compras_post_sin_decimales_20261003_090833.php`
+  - **Verificado:** sintaxis OK + navegador en incógnito (KPIs sin decimales) + HTTP 200
+  - **Commit:** `9f30ed2` (2 files changed, 2 insertions, 2 deletions)
+  - **Rollback:** `cp -a ~/backups/admin_v2_index_pre_sin_decimales_20261003_090712.php ~/public_html/admin_v2/index.php`
 
 ## Backups
 
