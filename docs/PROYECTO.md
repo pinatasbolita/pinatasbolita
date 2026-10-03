@@ -386,6 +386,52 @@ Roles: `superadmin`, `admin`, `inventario`, `armador`.
   - Se eligió Opción A (todo en 1 archivo) en vez de patrón de 5 archivos (vista + 4 endpoints). Razón: menos fricción con terminal, más rápido de iterar. Si el módulo crece mucho (ej: +200 líneas), considerar refactor a endpoints separados.
   - El nombre del archivo sigue siendo `pagos_clientes.php` aunque el menú diga "Ingresos". Renombrar el archivo implicaría cambiar también `index.php` y `roles.php`. Se dejó así por simplicidad.
 
+- **SEO Fase 1 completada (Sesión 6, cont.):**
+
+  - **Cuarentena `_schema2.php`:** script de prueba con datos de productos+stock accesible por HTTP (HTTP 200). Movido a `~/archive_20261003_seo/`. Ya no expuesto.
+
+  - **`robots.txt` creado** (`~/public_html/robots.txt`):
+    - `Allow: /` para todos los bots
+    - Bloquea: `/admin_v2/`, `/login_admin.php`, `/conexion.php`, `/error_log`, `/archive_*/`, `/backups/`, `/cgi-bin/`
+    - Referencia al sitemap: `https://pinatasbolita.com/sitemap.xml`
+
+  - **`sitemap.xml` creado** (`~/public_html/sitemap.xml`):
+    - 1 URL principal: `https://pinatasbolita.com/`
+    - 3 imágenes declaradas (Lele, Caracteristicas, Logo)
+    - Formato: XML estándar sitemaps.org + image namespace
+
+  - **Redirect 301 www → sin-www** (`.htaccess`):
+    - Regla `RewriteCond %{HTTP_HOST} ^www\.pinatasbolita\.com$` + `RewriteRule ... [R=301,L]`
+    - Verificado: `www.pinatasbolita.com/*` → 301 → `pinatasbolita.com/*`
+    - Decisión: canónico es sin-www (coincide con `<link rel=canonical>` actual)
+
+  - **Google Tag Manager instalado** (`GTM-KHFQR7R`):
+    - Script en `<head>` de `index.php` (línea ~57)
+    - Noscript iframe en `<body>` (línea ~156)
+    - Verificado visualmente con DevTools → carga `gtm.js?id=GTM-KHFQR7R`
+
+  - **Verificaciones:**
+    - `https://pinatasbolita.com/` → HTTP/2 200 ✅
+    - `https://www.pinatasbolita.com/` → HTTP/2 301 → sin-www ✅
+    - `robots.txt` → text/plain, 200 ✅
+    - `sitemap.xml` → application/xml, 200 ✅
+    - GTM-KHFQR7R visible 2 veces en HTML ✅
+    - Login admin sin-www → 200 ✅
+
+  - **Backups:**
+    - `~/backups/htaccess_pre_www_20261003_102036`
+    - `~/backups/index_pre_gtm_20261003_102707.php`
+
+  - **Commit:** `ef508fa` (4 files changed, 130 insertions, 7 deletions)
+
+  - **Pendientes SEO (Fase 2+):**
+    - 🔵 Google Analytics 4: conectar con GTM (necesita crear propiedad GA4 y obtener `G-XXXXXXXXXX`)
+    - 🔵 Google Search Console: verificar propiedad y enviar sitemap
+    - 🔵 Completar Open Graph: `og:type`, `og:site_name`, `og:locale`
+    - 🔵 Completar Twitter Cards: `twitter:description`, `twitter:image`
+    - 🔵 Verificar Schema.org de productos esté completo
+    - 🔵 Activar `Force HTTPS Redirect` en cPanel (verificado: Off actualmente)
+
 ## Backups
 
 **Ubicaciones conocidas:** `~/backups/`, `~/backups_admin_v2/`
