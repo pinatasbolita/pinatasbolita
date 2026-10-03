@@ -163,7 +163,7 @@ function formatoMoneda($valor) {
     if (abs($v - round($v)) < 0.001) {
         return number_format($v, 0, '.', ',');
     }
-    return number_format($v, 2, '.', ',');
+    return number_format($v, 0, '.', ',');
 }
 
 include __DIR__ . '/includes/header.php';
