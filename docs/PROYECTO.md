@@ -432,6 +432,38 @@ Roles: `superadmin`, `admin`, `inventario`, `armador`.
     - 🔵 Verificar Schema.org de productos esté completo
     - 🔵 Activar `Force HTTPS Redirect` en cPanel (verificado: Off actualmente)
 
+- **Corrección GA4 (Sesión 6, cont.):**
+
+  - **Problema detectado:** el contenedor GTM `GTM-KHFQR7R` quedó en estado "fantasma" (existe en UI de GTM pero `gtm.js?id=GTM-KHFQR7R` devuelve 404 en Google). Verificado con:
+    - Curl: 404 en `googletagmanager.com/gtm.js?id=GTM-KHFQR7R`
+    - Fetch desde navegador (Console): 404 confirmado
+    - URL directa en navegador: "404. Eso es un error"
+
+  - **Causa probable:** contenedor creado en una cuenta Google que no completó la propagación, o problema de estado interno en GTM.
+
+  - **Solución aplicada:** eliminar GTM y usar **GA4 directo** (gtag.js):
+    - Se quitó el snippet de GTM (7 líneas en `<head>` + 4 líneas noscript en `<body>`)
+    - Se agregó el snippet de GA4 directo (9 líneas) en `<head>`:
+      - `G-DR1DTT8G9W` (Measurement ID de GA4)
+      - Cargado vía `gtag.js` de Google Analytics
+    - `index.php`: 1470 → 1468 líneas
+
+  - **Verificación:**
+    - `window.dataLayer` en Console: contiene eventos
+    - Network: petición `collect?v=2&tid=G-DR1DTT8G9W&gtm=...` con **status 204** ✅
+    - GA4 está midiendo correctamente
+
+  - **Cuenta Google:** `pinatasbolitamx@gmail.com`
+
+  - **Backup:** `~/backups/index_pre_ga4_directo_20261003_123056.php`
+
+  - **Commits:**
+    - `d3eb073` — reemplazo de GTM por GA4 directo
+    - Contenedor GTM `GTM-KHFQR7R` eliminado de la cuenta
+
+  - **Pendiente cosmético:**
+    - 🔵 Renombrar la propiedad de Analytics: `inventario-pinatas-bolita` → `Piñatas Bolita Web`
+
 ## Backups
 
 **Ubicaciones conocidas:** `~/backups/`, `~/backups_admin_v2/`
