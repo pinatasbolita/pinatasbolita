@@ -685,6 +685,145 @@ Roles: `superadmin`, `admin`, `inventario`, `armador`.
 - ~/backups/reportes_pre_finanzas_20261003_211150.php (antes del tab Finanzas)
 - ~/backups/mapa_pre_update_modulos_20261003_2XXXX.md (antes de actualizar MAPA.md)
 
+### Sesión 8 — 4 oct 2026
+
+**Tema:** Compras editables + Empleados con ausencias + factor jornada + fixes
+
+#### 1. Compras — botón editar (lapicito)
+
+**Motivación:** poder corregir compras mal capturadas sin borrar y re-crear.
+
+**Cambios:**
+- Nuevo endpoint `editar_compra.php` (soft no aplica aquí, es UPDATE)
+- Botón 🖊️ en cada fila de la tabla de compras
+- Modal de editar con: cantidad, precio, unidad, proveedor, nota, tipo doc
+- Impacto en `inventario_materiales`: ajusta `cantidad_estimada` con el delta; solo actualiza `precio_ultimo` si es la compra más reciente del material
+
+**Commit:** `2936933`
+
+#### 2. Compras — quitar doble $ y decimales
+
+**Bug:** el helper `formatoMoneda` (con $) + templates con `$` hardcodeado daban `$$`.
+
+**Fix:**
+- `formatoMoneda` revertido a SIN `$` (solo formatea)
+- Templates con `$<?= formatoMoneda(...) ?>` (todos) siguen mostrando `$` único
+- Nuevo helper `formatoMonedaSinDecimales()` en compras
+- KPIs responsive: `text-2xl` → `text-xl md:text-2xl` en 13 archivos
+
+**Commit:** `88a0d19`
+
+#### 3. Empleados — factor de jornada semanal
+
+**Motivación:** registrar cuándo un empleado trabaja media jornada (o 25%/75%) en una semana específica.
+
+**Cambios:**
+- Columna nueva `factor_semana DECIMAL(3,2) DEFAULT 1.00` en `empleado_pagos`
+- Selector visual en modal de pago: 4 radios (100% / 75% / 50% / 25%)
+- Cálculo: `monto_bruto = salario_diario × dias × factor_semana`
+- Al editar un pago, el factor se respeta
+
+**Commit:** `bc09deb`
+
+#### 4. Empleados — editar y eliminar pagos (soft-delete)
+
+**Motivación:** corregir errores de captura y duplicados sin perder historial.
+
+**Cambios en BD:**
+- `ALTER TABLE empleado_pagos ADD deleted_at DATETIME, ADD updated_at DATETIME`
+- Índice en `deleted_at`
+
+**Endpoints nuevos:**
+- `editar_pago_empleado.php` — edita monto/fecha/bono/descuento/factor
+- `eliminar_pago_empleado.php` — soft-delete
+
+**UI:**
+- Botones ✏️ y 🗑️ en cada pago del modal Historial
+- Modal de editar pago con todos los campos
+- Confirmación antes de borrar (con `confirm()`)
+- Todas las queries de empleados.py filtran `deleted_at IS NULL`
+
+**Commit:** `bc09deb`
+
+#### 5. Empleados — módulo de ausencias
+
+**Motivación:** registrar permisos, descansos, vacaciones y otras ausencias que afectan la nómina.
+
+**Tabla nueva `empleado_ausencias`:**
+- `tipo ENUM('permiso','descanso','vacaciones','otra')`
+- `fecha_inicio`, `fecha_fin`
+- `porcentaje_pago DECIMAL(5,2)` — 0-100%
+- `motivo`, `usuario_id`, `created_at`, `updated_at`, `deleted_at`
+
+**Reglas por tipo:**
+- **Permiso** → 0% (sin goce, forzado)
+- **Vacaciones** → 100% (con goce, forzado)
+- **Descanso** → libre (por bajas ventas, configurable)
+- **Otra** → libre + motivo obligatorio
+
+**Endpoints nuevos:**
+- `guardar_ausencia.php` (INSERT/UPDATE con validación de solapamiento)
+- `eliminar_ausencia.php` (soft-delete)
+- `historial_ausencias.php` (listar por empleado)
+
+**UI:**
+- Botón 🏖️ en cada empleado → modal registrar/editar ausencia
+- Botón 🔄 → modal historial con editar/eliminar
+- Slider + input numérico para el % (habilitado solo en descanso/otra)
+- Escape cierra todos los modales
+
+**Commit:** `bc2ba61`
+
+#### 6. Empleados — ausencias afectan la nómina
+
+**Subqueries nuevas en el query principal:**
+- ausencia_tipo, ausencia_porcentaje, ausencia_inicio, ausencia_fin
+- Detectan si hay ausencia activa en la semana actual (solapamiento lunes-domingo)
+
+**Cálculo actualizado:** factor_aus = porcentaje_pago / 100, aplicado al monto esperado.
+
+**Badges nuevos en la columna Esta semana:**
+- Vacaciones (azul) — 100%
+- Descanso X% (ámbar) — configurable
+- Permiso sin goce (gris) — 0%
+- Otra X% (morado)
+- Sin pago (gris) — cuando monto esperado <= 0.01
+
+**Auto-renovación semanal:** el sistema calcula automáticamente lunes-domingo en cada carga. El lunes nuevo todos los empleados activos muestran botón Pagar, excepto si tienen ausencia activa.
+
+**Commit:** 9f9f760
+
+#### 7. Fixes y mejoras varias
+
+- Fix CSRF: htmlspecialchars() sin argumento en handler de ausencia → corregido
+- Fix subquery: p.semana_inicio = '' por interpolación fallida → corregido con PHP
+- Fix Escape: el handler ahora cierra los 7 modales (incluye ausencia e historial ausencia)
+- Fix responsive: cards de producción apilan en mobile (nombre arriba, badges abajo)
+- Migración manual: pago perdido de Miguel (semana 21-27 sep) recreado
+
+#### 8. Estado final del sistema
+
+- 12 módulos en admin_v2
+- Empleados con ausencias + factor jornada + soft-delete en pagos
+- Compras editables + sin decimales + sin doble signo de pesos
+- Auto-renovación semanal de nómina
+- Todos los modales cierran con Escape
+
+#### 9. Backups de esta sesión
+
+- ~/backups/fix_moneda_mobile_20261004_094302/ (35 archivos)
+- ~/backups/db_factor_semana_20261004_103320/empleado_pagos_backup.csv
+- ~/backups/db_ausencias_20261004_115325/
+- ~/backups/db_pagos_softdelete_20261004_111303/empleado_pagos_backup.csv
+- Múltiples backups pre-cambio de empleados.php (patrón empleados_pre_*.php)
+
+**Commits de la sesión:**
+- 9f9f760 ausencias afectan nomina + auto-renovacion semanal
+- bc2ba61 modulo de ausencias + Escape handler
+- bc09deb factor jornada + editar/eliminar pagos + fix esperado con factor
+- 88a0d19 fix doble signo de pesos + sin decimales
+- 2936933 boton editar compras + endpoint + excluir operativos
+
 ## Backups
 
 **Ubicaciones conocidas:** `~/backups/`, `~/backups_admin_v2/`
