@@ -35,7 +35,7 @@ $por_pagina = 30;
 $offset     = ($pagina - 1) * $por_pagina;
 
 // ─── WHERE dinámico ─────────────────────────────────────────
-$where  = ['1=1'];
+$where  = ["(m.categoria_id IS NULL OR m.categoria_id NOT IN (14,15,16,17,18,19))"];
 $params = [];
 $types  = '';
 
@@ -128,13 +128,13 @@ $stmt->close();
 // ─── KPIs globales (sin filtros) ────────────────────────────
 $kpi = ['hoy' => 0, 'mes' => 0, 'total' => 0, 'num_compras' => 0];
 
-$r = $conexion->query("SELECT COALESCE(SUM(subtotal), 0) AS v FROM material_compras WHERE DATE(fecha_compra) = CURDATE()");
+$r = $conexion->query("SELECT COALESCE(SUM(mc.subtotal), 0) AS v FROM material_compras mc INNER JOIN inventario_materiales im ON im.id = mc.material_id WHERE im.categoria_id NOT IN (14,15,16,17,18,19) AND DATE(mc.fecha_compra) = CURDATE()");
 if ($r) $kpi['hoy'] = floatval($r->fetch_assoc()['v']);
 
-$r = $conexion->query("SELECT COALESCE(SUM(subtotal), 0) AS v FROM material_compras WHERE YEAR(fecha_compra) = YEAR(CURDATE()) AND MONTH(fecha_compra) = MONTH(CURDATE())");
+$r = $conexion->query("SELECT COALESCE(SUM(mc.subtotal), 0) AS v FROM material_compras mc INNER JOIN inventario_materiales im ON im.id = mc.material_id WHERE im.categoria_id NOT IN (14,15,16,17,18,19) AND YEAR(mc.fecha_compra) = YEAR(CURDATE()) AND MONTH(mc.fecha_compra) = MONTH(CURDATE())");
 if ($r) $kpi['mes'] = floatval($r->fetch_assoc()['v']);
 
-$r = $conexion->query("SELECT COALESCE(SUM(subtotal), 0) AS v, COUNT(*) AS n FROM material_compras");
+$r = $conexion->query("SELECT COALESCE(SUM(mc.subtotal), 0) AS v, COUNT(*) AS n FROM material_compras mc INNER JOIN inventario_materiales im ON im.id = mc.material_id WHERE im.categoria_id NOT IN (14,15,16,17,18,19)");
 if ($r) {
     $row = $r->fetch_assoc();
     $kpi['total'] = floatval($row['v']);
@@ -333,6 +333,7 @@ $exito = $_GET['exito'] ?? '';
                     <th class="px-3 py-3 text-right">Total</th>
                     <th class="px-3 py-3 text-center">Doc.</th>
                     <th class="px-3 py-3 hidden lg:table-cell">Proveedor</th>
+                    <th class="px-3 py-3 text-center">Acciones</th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-slate-100">
@@ -403,11 +404,19 @@ $exito = $_GET['exito'] ?? '';
                                     <span class="text-slate-300 text-xs">—</span>
                                 <?php endif; ?>
                             </td>
+                            <td class="px-3 py-3 text-center">
+                                <button type="button"
+                                        onclick='abrirModalEditarCompra(<?= htmlspecialchars(json_encode(["id" => $c["id"], "nombre_material" => $c["nombre_material"], "cantidad" => $c["cantidad"], "unidad" => $c["unidad"], "precio_unitario" => $c["precio_unitario"], "proveedor" => $c["proveedor"], "nota" => $c["nota"], "tipo_documento" => $c["tipo_documento"], "folio_documento" => $c["folio_documento"]], JSON_HEX_APOS | JSON_HEX_QUOT), ENT_QUOTES) ?>)'
+                                        class="text-slate-400 hover:text-pink-600 transition"
+                                        title="Editar compra">
+                                    <i class="fa-solid fa-pen"></i>
+                                </button>
+                            </td>
                         </tr>
                     <?php endwhile; ?>
                 <?php else: ?>
                     <tr>
-                        <td colspan="8" class="px-4 py-12 text-center text-slate-400">
+                        <td colspan="9" class="px-4 py-12 text-center text-slate-400">
                             <i class="fa-solid fa-receipt text-3xl mb-2 block"></i>
                             No hay compras que coincidan con los filtros.
                         </td>
@@ -471,3 +480,130 @@ $exito = $_GET['exito'] ?? '';
         </div>
     </div>
 <?php endif; ?>
+
+<!-- ─── Modal Editar Compra ──────────────────────────────── -->
+<div id="modal-editar-compra" class="hidden fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+        <form id="form-editar-compra" class="p-6">
+            <input type="hidden" id="edit-compra-id">
+            <div class="flex items-center justify-between mb-5">
+                <h3 class="text-lg font-black text-slate-900">Editar compra</h3>
+                <button type="button" onclick="cerrarModalCompra()" class="text-slate-400 hover:text-slate-700">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="md:col-span-2">
+                    <label class="block text-xs font-bold text-slate-600 mb-1">Material</label>
+                    <input type="text" id="edit-material-nombre" disabled class="w-full px-3 py-2.5 bg-slate-100 border border-slate-200 rounded-xl text-sm text-slate-600">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1">Cantidad *</label>
+                    <input type="number" id="edit-cantidad" step="0.01" min="0.01" required class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-500 text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1">Unidad *</label>
+                    <select id="edit-unidad" required class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-500 text-sm">
+                        <option value="pieza">pieza</option>
+                        <option value="metro">metro</option>
+                        <option value="kilo">kilo</option>
+                        <option value="rollo">rollo</option>
+                        <option value="litro">litro</option>
+                        <option value="paquete">paquete</option>
+                        <option value="bulto">bulto</option>
+                        <option value="cubeta">cubeta</option>
+                        <option value="galon">galon</option>
+                        <option value="carrete">carrete</option>
+                        <option value="otro">otro</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1">Precio unitario *</label>
+                    <input type="number" id="edit-precio" step="0.01" min="0" required class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-500 text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1">Proveedor</label>
+                    <input type="text" id="edit-proveedor" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-500 text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1">Tipo documento</label>
+                    <select id="edit-tipo-doc" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-500 text-sm">
+                        <option value="ninguno">Ninguno</option>
+                        <option value="factura">Factura</option>
+                        <option value="remision">Remision</option>
+                        <option value="nota">Nota</option>
+                        <option value="ticket">Ticket</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1">Folio documento</label>
+                    <input type="text" id="edit-folio" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-500 text-sm">
+                </div>
+                <div class="md:col-span-2">
+                    <label class="block text-xs font-bold text-slate-600 mb-1">Nota</label>
+                    <textarea id="edit-nota" rows="2" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-500 text-sm"></textarea>
+                </div>
+            </div>
+            <div id="edit-mensaje" class="hidden mt-4 p-3 rounded-xl text-sm"></div>
+            <div class="flex justify-end gap-2 mt-6">
+                <button type="button" onclick="cerrarModalCompra()" class="px-4 py-2 text-sm font-bold text-slate-600 hover:text-slate-800 transition">Cancelar</button>
+                <button type="submit" class="px-5 py-2.5 bg-gradient-to-r from-pink-500 to-pink-600 hover:from-pink-600 hover:to-pink-700 text-white font-bold rounded-xl shadow-md text-sm transition">Guardar cambios</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+function abrirModalEditarCompra(data) {
+    document.getElementById('edit-compra-id').value       = data.id;
+    document.getElementById('edit-material-nombre').value = data.nombre_material || 'Material eliminado';
+    document.getElementById('edit-cantidad').value        = data.cantidad;
+    document.getElementById('edit-unidad').value          = data.unidad;
+    document.getElementById('edit-precio').value          = data.precio_unitario;
+    document.getElementById('edit-proveedor').value       = data.proveedor || '';
+    document.getElementById('edit-tipo-doc').value        = data.tipo_documento || 'ninguno';
+    document.getElementById('edit-folio').value           = data.folio_documento || '';
+    document.getElementById('edit-nota').value            = data.nota || '';
+    document.getElementById('edit-mensaje').classList.add('hidden');
+    document.getElementById('modal-editar-compra').classList.remove('hidden');
+}
+function cerrarModalCompra() {
+    document.getElementById('modal-editar-compra').classList.add('hidden');
+}
+document.getElementById('form-editar-compra').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    var fd = new FormData();
+    fd.append('csrf_token', '<?= $csrf_token ?>');
+    fd.append('compra_id', document.getElementById('edit-compra-id').value);
+    fd.append('cantidad', document.getElementById('edit-cantidad').value);
+    fd.append('unidad', document.getElementById('edit-unidad').value);
+    fd.append('precio_unitario', document.getElementById('edit-precio').value);
+    fd.append('proveedor', document.getElementById('edit-proveedor').value);
+    fd.append('nota', document.getElementById('edit-nota').value);
+    fd.append('tipo_documento', document.getElementById('edit-tipo-doc').value);
+    fd.append('folio_documento', document.getElementById('edit-folio').value);
+
+    var msg = document.getElementById('edit-mensaje');
+    msg.classList.add('hidden');
+
+    try {
+        var r = await fetch('editar_compra.php', { method: 'POST', body: fd });
+        var data = await r.json();
+        if (data.ok) {
+            msg.className = 'mt-4 p-3 rounded-xl text-sm bg-emerald-50 text-emerald-700';
+            msg.textContent = 'Compra actualizada. Recargando...';
+            msg.classList.remove('hidden');
+            setTimeout(function(){ location.reload(); }, 800);
+        } else {
+            msg.className = 'mt-4 p-3 rounded-xl text-sm bg-rose-50 text-rose-700';
+            msg.textContent = data.error || 'Error al guardar';
+            msg.classList.remove('hidden');
+        }
+    } catch (err) {
+        msg.className = 'mt-4 p-3 rounded-xl text-sm bg-rose-50 text-rose-700';
+        msg.textContent = 'Error de conexion';
+        msg.classList.remove('hidden');
+    }
+});
+</script>
+

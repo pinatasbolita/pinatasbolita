@@ -177,9 +177,11 @@ if ($r) {
 $kpi_compras = ['total' => 0, 'num' => 0, 'ticket' => 0];
 
 $stmt = $conexion->prepare("
-    SELECT COUNT(*) AS num, COALESCE(SUM(subtotal), 0) AS total
-    FROM material_compras
-    WHERE DATE(fecha_compra) BETWEEN ? AND ?
+    SELECT COUNT(*) AS num, COALESCE(SUM(mc.subtotal), 0) AS total
+    FROM material_compras mc
+    INNER JOIN inventario_materiales im ON im.id = mc.material_id
+    WHERE im.categoria_id NOT IN (14,15,16,17,18,19)
+      AND DATE(mc.fecha_compra) BETWEEN ? AND ?
 ");
 $stmt->bind_param('ss', $fecha_inicio, $fecha_fin);
 $stmt->execute();
@@ -197,7 +199,8 @@ $stmt = $conexion->prepare("
     FROM material_compras mc
     LEFT JOIN inventario_materiales im ON im.id = mc.material_id
     LEFT JOIN categorias_materiales cm ON cm.id = im.categoria_id
-    WHERE DATE(mc.fecha_compra) BETWEEN ? AND ?
+    WHERE im.categoria_id NOT IN (14,15,16,17,18,19)
+      AND DATE(mc.fecha_compra) BETWEEN ? AND ?
     GROUP BY im.categoria_id, cm.nombre
     ORDER BY total DESC
 ");
@@ -215,10 +218,12 @@ $stmt->close();
 // ─── Top 10 proveedores ─────────────────────────────────────
 $top_proveedores = [];
 $stmt = $conexion->prepare("
-    SELECT proveedor, COUNT(*) AS num, COALESCE(SUM(subtotal), 0) AS total
-    FROM material_compras
-    WHERE DATE(fecha_compra) BETWEEN ? AND ? AND proveedor IS NOT NULL AND proveedor != ''
-    GROUP BY proveedor
+    SELECT mc.proveedor, COUNT(*) AS num, COALESCE(SUM(mc.subtotal), 0) AS total
+    FROM material_compras mc
+    INNER JOIN inventario_materiales im ON im.id = mc.material_id
+    WHERE im.categoria_id NOT IN (14,15,16,17,18,19)
+      AND DATE(mc.fecha_compra) BETWEEN ? AND ? AND mc.proveedor IS NOT NULL AND mc.proveedor != ''
+    GROUP BY mc.proveedor
     ORDER BY total DESC
     LIMIT 10
 ");
