@@ -458,6 +458,18 @@ $dias_es = [
                                             title="Editar">
                                         <i class="fa-solid fa-pen text-xs"></i>
                                     </button>
+                                    <button type="button"
+                                            onclick='abrirModalAusencia(<?= intval($e["id"]) ?>, <?= htmlspecialchars(json_encode($nombre_completo), ENT_QUOTES) ?>)'
+                                            class="inline-flex w-8 h-8 items-center justify-center rounded-lg bg-slate-100 hover:bg-purple-100 text-slate-500 hover:text-purple-600 transition"
+                                            title="Registrar ausencia">
+                                        <i class="fa-solid fa-umbrella-beach text-xs"></i>
+                                    </button>
+                                    <button type="button"
+                                            onclick="verHistorialAusencias(<?= intval($e['id']) ?>, '<?= htmlspecialchars(addslashes($nombre_completo)) ?>')"
+                                            class="inline-flex w-8 h-8 items-center justify-center rounded-lg bg-slate-100 hover:bg-teal-100 text-slate-500 hover:text-teal-600 transition"
+                                            title="Ver historial de ausencias">
+                                        <i class="fa-solid fa-clock-rotate-left text-xs"></i>
+                                    </button>
                                     <?php if ($es_activo && $rol_usuario === 'superadmin'): ?>
                                         <button type="button"
                                                 onclick='abrirModalDarBaja(<?= intval($e["id"]) ?>, <?= htmlspecialchars(json_encode($nombre_completo), ENT_QUOTES) ?>)'
@@ -969,6 +981,102 @@ $dias_es = [
     </div>
 </div>
 
+<!-- Modal: Registrar/Editar ausencia -->
+<div id="modal-ausencia" class="hidden fixed inset-0 z-[60]">
+    <div class="absolute inset-0 bg-slate-900/50" onclick="cerrarModalAusencia()"></div>
+    <div class="absolute right-0 top-0 h-full w-full max-w-md bg-white shadow-2xl flex flex-col">
+        <div class="h-16 px-5 border-b border-slate-200 flex items-center justify-between shrink-0">
+            <div>
+                <h3 class="font-black text-slate-900 text-base" id="ausencia-titulo">Registrar ausencia</h3>
+                <p class="text-[10px] text-slate-400 font-bold uppercase tracking-wider" id="ausencia-nombre">—</p>
+            </div>
+            <button onclick="cerrarModalAusencia()" class="w-9 h-9 rounded-lg bg-slate-100 hover:bg-red-100 text-slate-600 hover:text-red-600 transition">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+
+        <form id="form-ausencia" class="flex flex-col flex-1 min-h-0">
+            <input type="hidden" id="ausencia-id">
+            <input type="hidden" id="ausencia-empleado-id">
+            <div class="flex-1 overflow-y-auto p-5 space-y-4 text-sm">
+                <div>
+                    <label class="block font-bold text-slate-700 text-xs mb-1">Tipo de ausencia *</label>
+                    <select id="ausencia-tipo" required onchange="actualizarTipoAusencia()"
+                            class="w-full border border-slate-200 rounded-xl px-3 py-2 bg-white focus:ring-2 focus:ring-purple-500 focus:outline-none">
+                        <option value="permiso">Permiso (sin goce, 0%)</option>
+                        <option value="descanso">Descanso (por bajas ventas)</option>
+                        <option value="vacaciones">Vacaciones (con goce, 100%)</option>
+                        <option value="otra">Otra situacion</option>
+                    </select>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block font-bold text-slate-700 text-xs mb-1">Fecha inicio *</label>
+                        <input type="date" id="ausencia-inicio" required
+                               class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-purple-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-700 text-xs mb-1">Fecha fin *</label>
+                        <input type="date" id="ausencia-fin" required
+                               class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-purple-500 focus:outline-none">
+                    </div>
+                </div>
+
+                <div id="ausencia-bloque-pct">
+                    <label class="block font-bold text-slate-700 text-xs mb-1">% del sueldo que se paga</label>
+                    <div class="flex items-center gap-2">
+                        <input type="range" id="ausencia-pct-slider" min="0" max="100" step="5" value="100"
+                               oninput="document.getElementById('ausencia-pct').value = this.value"
+                               class="flex-1">
+                        <input type="number" id="ausencia-pct" min="0" max="100" step="1" value="100"
+                               oninput="document.getElementById('ausencia-pct-slider').value = this.value"
+                               class="w-20 border border-slate-200 rounded-xl px-3 py-2 text-sm font-bold text-center focus:ring-2 focus:ring-purple-500 focus:outline-none">
+                        <span class="text-sm font-bold text-slate-600">%</span>
+                    </div>
+                    <div class="text-[10px] text-slate-500 mt-1" id="ausencia-pct-ayuda">100% = se paga completo, 0% = no se paga.</div>
+                </div>
+
+                <div>
+                    <label class="block font-bold text-slate-700 text-xs mb-1">Motivo / Nota</label>
+                    <textarea id="ausencia-motivo" rows="3" maxlength="255"
+                              placeholder="Ej: Vacaciones anuales, baja de ventas, etc."
+                              class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-purple-500 focus:outline-none"></textarea>
+                </div>
+
+                <div id="ausencia-msg" class="hidden p-3 rounded-xl text-sm"></div>
+            </div>
+            <div class="border-t border-slate-200 p-4 shrink-0 bg-slate-50">
+                <button type="submit" class="w-full py-3 bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white font-bold rounded-xl shadow-sm transition text-xs uppercase tracking-wider">
+                    <i class="fa-solid fa-save"></i> Guardar ausencia
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal: Historial de ausencias -->
+<div id="modal-historial-ausencias" class="hidden fixed inset-0 z-[55]">
+    <div class="absolute inset-0 bg-slate-900/50" onclick="cerrarHistorialAusencias()"></div>
+    <div class="absolute right-0 top-0 h-full w-full max-w-lg bg-white shadow-2xl flex flex-col">
+        <div class="h-16 px-5 border-b border-slate-200 flex items-center justify-between shrink-0">
+            <div>
+                <h3 class="font-black text-slate-900 text-base">Historial de ausencias</h3>
+                <p class="text-[10px] text-slate-400 font-bold uppercase tracking-wider" id="hist-aus-nombre">—</p>
+            </div>
+            <button onclick="cerrarHistorialAusencias()" class="w-9 h-9 rounded-lg bg-slate-100 hover:bg-red-100 text-slate-600 hover:text-red-600 transition">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+        <div id="hist-aus-cuerpo" class="flex-1 overflow-y-auto p-5">
+            <div class="text-center text-slate-400 py-12">
+                <i class="fa-solid fa-spinner fa-spin text-2xl"></i>
+                <p class="mt-2 text-xs">Cargando...</p>
+            </div>
+        </div>
+    </div>
+</div>
+
 <!-- Modal: Historial de pagos -->
 <div id="modal-historial" class="hidden fixed inset-0 z-50">
     <div class="absolute inset-0 bg-slate-900/50" onclick="cerrarHistorial()"></div>
@@ -1353,6 +1461,178 @@ $dias_es = [
         }
     }
 
+    // ─── Modal Ausencia ────────────────────────────────────────
+    function abrirModalAusencia(empleado_id, nombre) {
+        document.getElementById('ausencia-titulo').textContent = 'Registrar ausencia';
+        document.getElementById('ausencia-nombre').textContent = nombre;
+        document.getElementById('ausencia-id').value = '';
+        document.getElementById('ausencia-empleado-id').value = empleado_id;
+        document.getElementById('ausencia-tipo').value = 'permiso';
+        document.getElementById('ausencia-inicio').value = '';
+        document.getElementById('ausencia-fin').value = '';
+        document.getElementById('ausencia-pct').value = '0';
+        document.getElementById('ausencia-pct-slider').value = '0';
+        document.getElementById('ausencia-motivo').value = '';
+        document.getElementById('ausencia-msg').classList.add('hidden');
+        actualizarTipoAusencia();
+        document.getElementById('modal-ausencia').classList.remove('hidden');
+    }
+
+    function cerrarModalAusencia() {
+        document.getElementById('modal-ausencia').classList.add('hidden');
+    }
+
+    function actualizarTipoAusencia() {
+        var tipo = document.getElementById('ausencia-tipo').value;
+        var pct = document.getElementById('ausencia-pct');
+        var slider = document.getElementById('ausencia-pct-slider');
+        var bloque = document.getElementById('ausencia-bloque-pct');
+        var ayuda = document.getElementById('ausencia-pct-ayuda');
+
+        if (tipo === 'permiso') {
+            pct.value = 0; slider.value = 0;
+            pct.readOnly = true; slider.disabled = true;
+            bloque.style.opacity = '0.5';
+            ayuda.textContent = 'Permiso: sin goce de sueldo (0%).';
+        } else if (tipo === 'vacaciones') {
+            pct.value = 100; slider.value = 100;
+            pct.readOnly = true; slider.disabled = true;
+            bloque.style.opacity = '0.5';
+            ayuda.textContent = 'Vacaciones: con goce de sueldo (100%).';
+        } else {
+            pct.readOnly = false; slider.disabled = false;
+            bloque.style.opacity = '1';
+            ayuda.textContent = '100% = se paga completo, 0% = no se paga.';
+        }
+    }
+
+    document.getElementById('form-ausencia').addEventListener('submit', async function(e) {
+        e.preventDefault();
+        var msg = document.getElementById('ausencia-msg');
+        msg.classList.add('hidden');
+
+        var fd = new FormData();
+        fd.append('csrf_token', '<?= htmlspecialchars($csrf_token) ?>');
+        fd.append('id', document.getElementById('ausencia-id').value);
+        fd.append('empleado_id', document.getElementById('ausencia-empleado-id').value);
+        fd.append('tipo', document.getElementById('ausencia-tipo').value);
+        fd.append('fecha_inicio', document.getElementById('ausencia-inicio').value);
+        fd.append('fecha_fin', document.getElementById('ausencia-fin').value);
+        fd.append('porcentaje_pago', document.getElementById('ausencia-pct').value);
+        fd.append('motivo', document.getElementById('ausencia-motivo').value);
+
+        try {
+            var r = await fetch('guardar_ausencia.php', { method: 'POST', body: fd });
+            var data = await r.json();
+            if (data.ok) {
+                msg.className = 'p-3 rounded-xl text-sm bg-emerald-50 text-emerald-700';
+                msg.textContent = 'Ausencia guardada. Recargando...';
+                msg.classList.remove('hidden');
+                setTimeout(function(){ location.reload(); }, 800);
+            } else {
+                msg.className = 'p-3 rounded-xl text-sm bg-rose-50 text-rose-700';
+                msg.textContent = data.error || 'Error al guardar';
+                msg.classList.remove('hidden');
+            }
+        } catch (err) {
+            msg.className = 'p-3 rounded-xl text-sm bg-rose-50 text-rose-700';
+            msg.textContent = 'Error de conexion';
+            msg.classList.remove('hidden');
+        }
+    });
+
+    // ─── Historial de Ausencias ────────────────────────────────
+    function verHistorialAusencias(empleado_id, nombre) {
+        document.getElementById('hist-aus-nombre').textContent = nombre;
+        document.getElementById('modal-historial-ausencias').classList.remove('hidden');
+        var cuerpo = document.getElementById('hist-aus-cuerpo');
+        cuerpo.innerHTML = '<div class="text-center text-slate-400 py-12"><i class="fa-solid fa-spinner fa-spin text-2xl"></i><p class="mt-2 text-xs">Cargando...</p></div>';
+
+        fetch('historial_ausencias.php?empleado_id=' + empleado_id)
+            .then(r => r.json())
+            .then(data => {
+                if (!data.ok) {
+                    cuerpo.innerHTML = '<div class="text-red-600 text-center py-8">Error: ' + (data.error || 'desconocido') + '</div>';
+                    return;
+                }
+                if (data.ausencias.length === 0) {
+                    cuerpo.innerHTML = '<div class="text-slate-400 text-center py-12"><i class="fa-solid fa-umbrella-beach text-3xl mb-2 block"></i><p class="text-xs">No hay ausencias registradas</p></div>';
+                    return;
+                }
+                var tipoLabels = { 'permiso': 'Permiso', 'descanso': 'Descanso', 'vacaciones': 'Vacaciones', 'otra': 'Otra' };
+                var tipoColors = { 'permiso': 'bg-slate-100 text-slate-700', 'descanso': 'bg-amber-100 text-amber-700', 'vacaciones': 'bg-blue-100 text-blue-700', 'otra': 'bg-purple-100 text-purple-700' };
+                var html = '';
+                data.ausencias.forEach(a => {
+                    html += '<div class="bg-white rounded-xl border border-slate-200 p-3 mb-2">';
+                    html += '<div class="flex justify-between items-start mb-1">';
+                    html += '<div>';
+                    html += '<span class="inline-block px-2 py-0.5 rounded-md text-[10px] font-bold ' + (tipoColors[a.tipo] || 'bg-slate-100 text-slate-700') + '">' + (tipoLabels[a.tipo] || a.tipo) + '</span>';
+                    html += '<div class="font-bold text-slate-800 text-xs mt-1">' + a.fecha_inicio_fmt + ' — ' + a.fecha_fin_fmt + '</div>';
+                    if (a.motivo) html += '<div class="text-[10px] text-slate-400 mt-0.5">' + a.motivo + '</div>';
+                    html += '</div>';
+                    html += '<div class="text-right">';
+                    html += '<div class="font-black text-slate-700 text-sm">' + a.porcentaje_pago_fmt + '%</div>';
+                    html += '<div class="text-[10px] text-slate-400">de sueldo</div>';
+                    html += '</div></div>';
+                    html += '<div class="flex justify-end gap-2 mt-2 pt-2 border-t border-slate-100">';
+                    html += '<button onclick=\'abrirModalEditarAusencia(' + JSON.stringify(a) + ')\' class="text-[10px] text-slate-500 hover:text-purple-600 font-bold transition"><i class="fa-solid fa-pen"></i> Editar</button>';
+                    html += '<button onclick="confirmarEliminarAusencia(' + a.id + ', \'' + a.fecha_inicio_fmt + ' — ' + a.fecha_fin_fmt + '\')" class="text-[10px] text-slate-500 hover:text-red-600 font-bold transition"><i class="fa-solid fa-trash"></i> Eliminar</button>';
+                    html += '</div>';
+                    html += '</div>';
+                });
+                cuerpo.innerHTML = html;
+            })
+            .catch(() => {
+                cuerpo.innerHTML = '<div class="text-red-600 text-center py-8">Error de red</div>';
+            });
+    }
+
+    function cerrarHistorialAusencias() {
+        document.getElementById('modal-historial-ausencias').classList.add('hidden');
+    }
+
+    function abrirModalEditarAusencia(a) {
+        document.getElementById('ausencia-titulo').textContent = 'Editar ausencia';
+        document.getElementById('ausencia-nombre').textContent = '';
+        document.getElementById('ausencia-id').value = a.id;
+        document.getElementById('ausencia-empleado-id').value = a.empleado_id || '';
+        document.getElementById('ausencia-tipo').value = a.tipo;
+        document.getElementById('ausencia-inicio').value = a.fecha_inicio;
+        document.getElementById('ausencia-fin').value = a.fecha_fin;
+        document.getElementById('ausencia-pct').value = a.porcentaje_pago;
+        document.getElementById('ausencia-pct-slider').value = a.porcentaje_pago;
+        document.getElementById('ausencia-motivo').value = a.motivo || '';
+        document.getElementById('ausencia-msg').classList.add('hidden');
+        actualizarTipoAusencia();
+        // Si no es permiso/vacaciones, restaurar el % real
+        if (a.tipo !== 'permiso' && a.tipo !== 'vacaciones') {
+            document.getElementById('ausencia-pct').value = a.porcentaje_pago;
+            document.getElementById('ausencia-pct-slider').value = a.porcentaje_pago;
+        }
+        document.getElementById('modal-ausencia').classList.remove('hidden');
+    }
+
+    async function confirmarEliminarAusencia(id, rango) {
+        if (!confirm('¿Eliminar la ausencia ' + rango + '?')) return;
+
+        var fd = new FormData();
+        fd.append('csrf_token', '<?= htmlspecialchars($csrf_token) ?>');
+        fd.append('id', id);
+
+        try {
+            var r = await fetch('eliminar_ausencia.php', { method: 'POST', body: fd });
+            var data = await r.json();
+            if (data.ok) {
+                alert('Ausencia eliminada.');
+                location.reload();
+            } else {
+                alert('Error: ' + (data.error || 'desconocido'));
+            }
+        } catch (err) {
+            alert('Error de conexion');
+        }
+    }
+
     document.getElementById('form-editar-pago').addEventListener('submit', async function(e) {
         e.preventDefault();
         var msg = document.getElementById('editpago-msg');
@@ -1414,6 +1694,9 @@ $dias_es = [
             cerrarModalPago();
             cerrarHistorial();
             cerrarModalDarBaja();
+            cerrarModalEditarPago();
+            cerrarModalAusencia();
+            cerrarHistorialAusencias();
         }
     });
 </script>

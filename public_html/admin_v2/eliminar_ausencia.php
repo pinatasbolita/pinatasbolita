@@ -1,0 +1,74 @@
+<?php
+session_start();
+header('Content-Type: application/json; charset=UTF-8');
+
+if (!isset($_SESSION['admin_logueado']) || $_SESSION['admin_logueado'] !== true) {
+    http_response_code(401);
+    echo json_encode(['error' => 'No autorizado']);
+    exit;
+}
+
+require_once __DIR__ . '/../conexion.php';
+require_once __DIR__ . '/../auditoria.php';
+
+$rol = $_SESSION['admin_rol'] ?? '';
+if ($rol !== 'superadmin') {
+    http_response_code(403);
+    echo json_encode(['error' => 'Solo superadmin']);
+    exit;
+}
+
+if ($_SERVER['REQUEST_METHOD'] !== 'POST'
+    || !isset($_POST['csrf_token'], $_SESSION['csrf_token'])
+    || !hash_equals($_SESSION['csrf_token'], $_POST['csrf_token'])) {
+    http_response_code(403);
+    echo json_encode(['error' => 'CSRF invalido']);
+    exit;
+}
+
+$id = intval($_POST['id'] ?? 0);
+if ($id <= 0) {
+    http_response_code(400);
+    echo json_encode(['error' => 'ID invalido']);
+    exit;
+}
+
+$conexion->begin_transaction();
+
+try {
+    $stmt = $conexion->prepare("SELECT * FROM empleado_ausencias WHERE id = ? AND deleted_at IS NULL");
+    $stmt->bind_param('i', $id);
+    $stmt->execute();
+    $orig = $stmt->get_result()->fetch_assoc();
+    $stmt->close();
+
+    if (!$orig) {
+        $conexion->rollback();
+        http_response_code(404);
+        echo json_encode(['error' => 'Ausencia no encontrada o ya eliminada']);
+        exit;
+    }
+
+    $stmt = $conexion->prepare("UPDATE empleado_ausencias SET deleted_at = NOW() WHERE id = ?");
+    $stmt->bind_param('i', $id);
+    $stmt->execute();
+    $stmt->close();
+
+    registrar_auditoria($conexion, 'empleado_ausencias', $id, 'DELETE',
+        [
+            'empleado_id'  => intval($orig['empleado_id']),
+            'tipo'         => $orig['tipo'],
+            'fecha_inicio' => $orig['fecha_inicio'],
+            'fecha_fin'    => $orig['fecha_fin'],
+        ],
+        null
+    );
+
+    $conexion->commit();
+    $conexion->close();
+    echo json_encode(['ok' => true, 'id' => $id]);
+} catch (Exception $e) {
+    $conexion->rollback();
+    http_response_code(500);
+    echo json_encode(['error' => 'Error al eliminar']);
+}
