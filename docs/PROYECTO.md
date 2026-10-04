@@ -494,6 +494,58 @@ Roles: `superadmin`, `admin`, `inventario`, `armador`.
     - 🔵 Palomita ✅ en folios con pago aplicado (visible para admin+superadmin)
     - 🔵 Reporte de folios con pago (diseño pendiente con usuario)
 
+- **Sesión 6 (cont. v2) — Features finales:**
+
+  - **Palomita ✅ en folios con pago:**
+    - Columna Folio de Ventas muestra ✅ junto al número si el folio tiene pago(s) en `pagos_recibidos`
+    - Visible para admin + superadmin
+    - Query: `EXISTS(SELECT 1 FROM pagos_recibidos WHERE venta_id = v.id AND deleted_at IS NULL) AS tiene_pago`
+    - Archivo: `ventas.php` (query + HTML)
+
+  - **Fix cliente_id en modal editar de Ingresos:**
+    - Al clic en lápiz, el `<select>` de cliente aparecía en blanco
+    - Causa: el query principal no traía `p.cliente_id`
+    - Fix: agregado al SELECT
+    - Archivo: `pagos_clientes.php` (línea ~158)
+
+  - **Fecha sin hora en Ingresos:**
+    - Tabla de pagos mostraba `03/10/2026 14:35`
+    - Fix: `date('d/m/Y H:i')` → `date('d/m/Y')`
+    - Archivo: `pagos_clientes.php` (línea 348)
+
+  - **Redirect a Ventas tras registrar pago:**
+    - Al registrar pago desde botón 💵 (en Ventas), regresa a Ventas
+    - Al registrar desde Ingresos, se queda en Ingresos
+    - Mecanismo: hidden `volver` + redirect condicional
+    - Archivos: `pagos_clientes.php` (POST handler + 3 forms)
+
+  - **Reporte "Ingresos" en Reportes:**
+    - Nuevo tab ámbar: **Ingresos** (Ventas | Inventario | Compras | Producción | Ingresos)
+    - KPIs: Total recibido / Pagos / Ticket promedio / Clientes
+    - Tabla: **Top 10 clientes por monto pagado** (con ranking)
+    - Respeta rango de fechas global
+    - Archivo: `reportes.php` (+50 queries +62 HTML = 112 líneas)
+
+  - **Migración histórica de 37 pagos (~$160,390):**
+    - 29 folios <= 21/09 + 8 folios del 22-25/09
+    - Todos con `fecha_pago = 2026-09-25 12:00:00`, método `efectivo`, nota `Migración histórica`
+    - Fecha inicial de 21/09 actualizada a 25/09 (uniformidad)
+    - Backup previo: `~/backups/db_pagos_pre_migracion_20261003_183512/`
+    - **Cuidado:** no duplica (usa NOT EXISTS por venta_id)
+
+  - **Separador activos/inactivos en Empleados:**
+    - Empleados con `fecha_salida` distinta de NULL aparecen después de un separador gris "DADOS DE BAJA"
+    - Activos primero (16), inactivos (1: Dayan) al final
+    - Se respeta el filtro `$estado` (si filtras inactivos, no aparece separador)
+    - Archivo: `empleados.php` (+5 líneas)
+
+  - **Bug encontrado y corregido durante esta sesión:**
+    - Primer intento del separador insertó el check DESPUÉS del `?>` → se imprimió como texto 16 veces
+    - Rollback + re-aplicación con el check ANTES del `?>`
+    - Lección: en el while PHP, la lógica va antes del cierre `?>`, el HTML después
+
+  - **Commit:** `7e3b674` (4 files changed, 129 insertions, 6 deletions)
+
 ## Backups
 
 **Ubicaciones conocidas:** `~/backups/`, `~/backups_admin_v2/`
