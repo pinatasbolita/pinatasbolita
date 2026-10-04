@@ -54,9 +54,9 @@ if ($estado === 'activos')   $where[] = "(e.fecha_salida IS NULL OR e.fecha_sali
 if ($estado === 'inactivos') $where[] = "e.fecha_salida IS NOT NULL AND e.fecha_salida != ''";
 
 if ($pago === 'pagados') {
-    $where[] = "EXISTS (SELECT 1 FROM empleado_pagos p WHERE p.empleado_id = e.id AND p.semana_inicio = '$semana_actual_inicio')";
+    $where[] = "EXISTS (SELECT 1 FROM empleado_pagos p WHERE p.empleado_id = e.id AND p.semana_inicio = '$semana_actual_inicio' AND p.deleted_at IS NULL)";
 } elseif ($pago === 'pendientes') {
-    $where[] = "NOT EXISTS (SELECT 1 FROM empleado_pagos p WHERE p.empleado_id = e.id AND p.semana_inicio = '$semana_actual_inicio')";
+    $where[] = "NOT EXISTS (SELECT 1 FROM empleado_pagos p WHERE p.empleado_id = e.id AND p.semana_inicio = '$semana_actual_inicio' AND p.deleted_at IS NULL)";
 }
 
 $where_sql = 'WHERE ' . implode(' AND ', $where);
@@ -65,11 +65,17 @@ $where_sql = 'WHERE ' . implode(' AND ', $where);
 $sql = "
     SELECT e.*,
       (SELECT COUNT(*) FROM empleado_pagos p
-       WHERE p.empleado_id = e.id AND p.semana_inicio = '$semana_actual_inicio') AS num_pagos_semana,
+       WHERE p.empleado_id = e.id AND p.semana_inicio = '$semana_actual_inicio'
+         AND p.deleted_at IS NULL) AS num_pagos_semana,
       (SELECT COALESCE(SUM(monto_neto), 0) FROM empleado_pagos p
-       WHERE p.empleado_id = e.id AND p.semana_inicio = '$semana_actual_inicio') AS monto_pagado_semana,
-      (SELECT SUM(monto_neto) FROM empleado_pagos p WHERE p.empleado_id = e.id) AS total_pagado_historico,
-      (SELECT COUNT(*) FROM empleado_pagos p WHERE p.empleado_id = e.id) AS num_pagos
+       WHERE p.empleado_id = e.id AND p.semana_inicio = '$semana_actual_inicio'
+         AND p.deleted_at IS NULL) AS monto_pagado_semana,
+      (SELECT SUM(monto_neto) FROM empleado_pagos p WHERE p.empleado_id = e.id AND p.deleted_at IS NULL) AS total_pagado_historico,
+      (SELECT COUNT(*) FROM empleado_pagos p WHERE p.empleado_id = e.id AND p.deleted_at IS NULL) AS num_pagos,
+      (SELECT p.factor_semana FROM empleado_pagos p
+       WHERE p.empleado_id = e.id AND p.semana_inicio = '$semana_actual_inicio'
+         AND p.deleted_at IS NULL
+       ORDER BY p.id DESC LIMIT 1) AS factor_semana_actual
     FROM empleados e
     $where_sql
     ORDER BY (e.fecha_salida IS NULL OR e.fecha_salida = '') DESC, e.nombre ASC
@@ -95,7 +101,7 @@ $r = $conexion->query("SELECT COALESCE(SUM(ROUND((salario / 7) * dias_trabajo_de
 if ($r) $kpi['nomina_semanal'] = floatval($r->fetch_assoc()['v']);
 
 // Total pagado en la semana actual
-$stmt = $conexion->prepare("SELECT COALESCE(SUM(monto_neto), 0) AS v FROM empleado_pagos WHERE semana_inicio = ?");
+$stmt = $conexion->prepare("SELECT COALESCE(SUM(monto_neto), 0) AS v FROM empleado_pagos WHERE semana_inicio = ? AND deleted_at IS NULL");
 $stmt->bind_param('s', $semana_actual_inicio);
 $stmt->execute();
 $kpi['pagado_semana'] = floatval($stmt->get_result()->fetch_assoc()['v']);
@@ -171,7 +177,7 @@ $dias_es = [
             <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Empleados</span>
             <i class="fa-solid fa-id-badge text-pink-500"></i>
         </div>
-        <div class="text-2xl font-black text-slate-900 num"><?= number_format($kpi['total']) ?></div>
+        <div class="text-xl md:text-2xl font-black text-slate-900 num"><?= number_format($kpi['total']) ?></div>
         <div class="text-[10px] text-slate-400 mt-1"><?= $kpi['activos'] ?> activos</div>
     </div>
     <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
@@ -179,7 +185,7 @@ $dias_es = [
             <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Nómina semanal</span>
             <i class="fa-solid fa-calculator text-indigo-500"></i>
         </div>
-        <div class="text-2xl font-black text-indigo-600 num">$<?= formatoMoneda($kpi['nomina_semanal']) ?></div>
+        <div class="text-xl md:text-2xl font-black text-indigo-600 num">$<?= formatoMoneda($kpi['nomina_semanal']) ?></div>
         <div class="text-[10px] text-slate-400 mt-1">esperado</div>
     </div>
     <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
@@ -187,14 +193,14 @@ $dias_es = [
             <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Pagado esta semana</span>
             <i class="fa-solid fa-circle-check text-emerald-500"></i>
         </div>
-        <div class="text-2xl font-black text-emerald-600 num">$<?= formatoMoneda($kpi['pagado_semana']) ?></div>
+        <div class="text-xl md:text-2xl font-black text-emerald-600 num">$<?= formatoMoneda($kpi['pagado_semana']) ?></div>
     </div>
     <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
         <div class="flex items-center justify-between mb-2">
             <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Pendiente</span>
             <i class="fa-solid fa-hourglass-half text-amber-500"></i>
         </div>
-        <div class="text-2xl font-black text-amber-600 num">
+        <div class="text-xl md:text-2xl font-black text-amber-600 num">
             $<?= formatoMoneda(max(0, $kpi['nomina_semanal'] - $kpi['pagado_semana'])) ?>
         </div>
     </div>
@@ -357,7 +363,10 @@ $dias_es = [
                             </td>
                             <td class="px-4 py-3 text-center">
                                 <?php
-                                $monto_esperado = round(($salario_sem / 7) * $dias_default, 2);
+                                $factor_sem = isset($e['factor_semana_actual']) && $e['factor_semana_actual'] !== null 
+                                    ? floatval($e['factor_semana_actual']) 
+                                    : 1.00;
+                                $monto_esperado = round(($salario_sem / 7) * $dias_default * $factor_sem, 2);
                                 $pagado_total = $monto_pagado;
                                 $saldo = max(0, $monto_esperado - $pagado_total);
                                 $es_completo = ($pagado_total >= $monto_esperado - 0.01 && $pagado_total > 0);
@@ -370,6 +379,21 @@ $dias_es = [
                                             <i class="fa-solid fa-check-circle"></i> Completo
                                         </span>
                                         <span class="text-[10px] text-emerald-600 font-bold">$<?= formatoMoneda($pagado_total) ?></span>
+                                        <button type="button"
+                                                title="Registrar pago adicional (bono tardío, ajuste, etc.)"
+                                                onclick='abrirModalPago(<?= htmlspecialchars(json_encode([
+                                                    "id" => intval($e["id"]),
+                                                    "nombre" => $nombre_completo,
+                                                    "salario" => $salario_sem,
+                                                    "dias_default" => $dias_default,
+                                                    "jornada" => $e["tipo_jornada"] ?? "completo",
+                                                    "pagado" => $pagado_total,
+                                                    "esperado" => $monto_esperado,
+                                                    "saldo" => 0,
+                                                ], JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE), ENT_QUOTES) ?>) '
+                                                class="mt-0.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-600 hover:text-slate-800 font-bold text-[9px] transition">
+                                            <i class="fa-solid fa-plus"></i> Pago extra
+                                        </button>
                                     </div>
                                 <?php elseif ($es_parcial): ?>
                                     <div class="inline-flex flex-col items-center gap-0.5">
@@ -807,6 +831,41 @@ $dias_es = [
                     <div class="text-[10px] text-slate-500 mt-1">Salario diario: $<span id="pago-diario">0.00</span> (semanal ÷ 7)</div>
                 </div>
 
+                <div>
+                    <label class="block font-bold text-slate-700 text-xs mb-1">Jornada de esta semana *</label>
+                    <div class="grid grid-cols-2 gap-2">
+                        <label class="cursor-pointer">
+                            <input type="radio" name="factor_semana" value="1.00" class="peer sr-only" checked
+                                   onchange="actualizarPago()">
+                            <div class="px-3 py-2 border-2 border-slate-200 rounded-xl text-center text-xs font-bold text-slate-600 peer-checked:border-emerald-500 peer-checked:bg-emerald-50 peer-checked:text-emerald-700 transition">
+                                💼 100% (normal)
+                            </div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="factor_semana" value="0.50" class="peer sr-only"
+                                   onchange="actualizarPago()">
+                            <div class="px-3 py-2 border-2 border-slate-200 rounded-xl text-center text-xs font-bold text-slate-600 peer-checked:border-amber-500 peer-checked:bg-amber-50 peer-checked:text-amber-700 transition">
+                                🌓 50% (media jornada)
+                            </div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="factor_semana" value="0.75" class="peer sr-only"
+                                   onchange="actualizarPago()">
+                            <div class="px-3 py-2 border-2 border-slate-200 rounded-xl text-center text-xs font-bold text-slate-600 peer-checked:border-indigo-500 peer-checked:bg-indigo-50 peer-checked:text-indigo-700 transition">
+                                ⚡ 75%
+                            </div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="factor_semana" value="0.25" class="peer sr-only"
+                                   onchange="actualizarPago()">
+                            <div class="px-3 py-2 border-2 border-slate-200 rounded-xl text-center text-xs font-bold text-slate-600 peer-checked:border-purple-500 peer-checked:bg-purple-50 peer-checked:text-purple-700 transition">
+                                🔻 25%
+                            </div>
+                        </label>
+                    </div>
+                    <div class="text-[10px] text-slate-500 mt-1">Se multiplica por el salario semanal (ej: 50% = media jornada).</div>
+                </div>
+
                 <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
                     <div class="flex justify-between text-xs mb-1">
                         <span class="text-slate-500">Monto semana completa</span>
@@ -898,7 +957,7 @@ $dias_es = [
             <div class="border-t border-slate-200 p-4 shrink-0 bg-slate-50">
                 <div class="flex justify-between items-center mb-3">
                     <span class="text-xs font-bold text-slate-500 uppercase tracking-wider">Total a pagar</span>
-                    <span class="text-2xl font-black text-emerald-600 num">$<span id="pago-neto">0.00</span></span>
+                    <span class="text-xl md:text-2xl font-black text-emerald-600 num">$<span id="pago-neto">0.00</span></span>
                 </div>
                 <button type="submit"
                         class="w-full py-3 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white font-bold rounded-xl shadow-sm transition text-xs uppercase tracking-wider">
@@ -934,6 +993,100 @@ $dias_es = [
 
     </div>
 </div>
+
+<!-- Modal: Editar pago -->
+<div id="modal-editar-pago" class="hidden fixed inset-0 z-[60]">
+    <div class="absolute inset-0 bg-slate-900/60" onclick="cerrarModalEditarPago()"></div>
+    <div class="absolute right-0 top-0 h-full w-full max-w-md bg-white shadow-2xl flex flex-col">
+        <div class="h-16 px-5 border-b border-slate-200 flex items-center justify-between shrink-0">
+            <div>
+                <h3 class="font-black text-slate-900 text-base">Editar pago</h3>
+                <p class="text-[10px] text-slate-400 font-bold uppercase tracking-wider" id="editpago-semana">—</p>
+            </div>
+            <button onclick="cerrarModalEditarPago()" class="w-9 h-9 rounded-lg bg-slate-100 hover:bg-red-100 text-slate-600 hover:text-red-600 transition">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+
+        <form id="form-editar-pago" class="flex flex-col flex-1 min-h-0">
+            <input type="hidden" id="editpago-id">
+            <div class="flex-1 overflow-y-auto p-5 space-y-4 text-sm">
+                <div>
+                    <label class="block font-bold text-slate-700 text-xs mb-1">Días trabajados *</label>
+                    <input type="number" step="1" min="0" max="7" id="editpago-dias" required
+                           class="w-full border border-slate-200 rounded-xl px-3 py-2 focus:ring-2 focus:ring-pink-500 focus:outline-none">
+                </div>
+                <div>
+                    <label class="block font-bold text-slate-700 text-xs mb-1">Factor jornada *</label>
+                    <select id="editpago-factor" class="w-full border border-slate-200 rounded-xl px-3 py-2 bg-white focus:ring-2 focus:ring-pink-500 focus:outline-none">
+                        <option value="1.00">100% (normal)</option>
+                        <option value="0.75">75%</option>
+                        <option value="0.50">50% (media jornada)</option>
+                        <option value="0.25">25%</option>
+                    </select>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block font-bold text-slate-700 text-xs mb-1">Bono</label>
+                        <input type="number" step="0.01" min="0" id="editpago-bono" value="0"
+                               class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-pink-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-700 text-xs mb-1">Descuento</label>
+                        <input type="number" step="0.01" min="0" id="editpago-descuento" value="0"
+                               class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-pink-500 focus:outline-none">
+                    </div>
+                </div>
+                <div>
+                    <label class="block font-bold text-slate-700 text-xs mb-1">Motivo descuento</label>
+                    <input type="text" id="editpago-motivo" maxlength="200"
+                           class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-pink-500 focus:outline-none">
+                </div>
+                <div class="bg-emerald-50 border-2 border-emerald-200 rounded-xl p-3">
+                    <label class="block font-bold text-emerald-700 text-xs mb-1">Monto neto pagado *</label>
+                    <div class="relative">
+                        <span class="absolute left-3 top-1/2 -translate-y-1/2 text-emerald-600 font-bold text-lg">$</span>
+                        <input type="number" step="0.01" min="0.01" id="editpago-monto" required
+                               class="w-full border border-emerald-300 rounded-xl pl-9 pr-3 py-3 text-lg font-black text-emerald-800 bg-white focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block font-bold text-slate-700 text-xs mb-1">Fecha de pago *</label>
+                        <input type="date" id="editpago-fecha" required
+                               class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-pink-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-700 text-xs mb-1">Método</label>
+                        <select id="editpago-metodo" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-white focus:ring-2 focus:ring-pink-500 focus:outline-none">
+                            <option value="efectivo">Efectivo</option>
+                            <option value="transferencia">Transferencia</option>
+                            <option value="cheque">Cheque</option>
+                            <option value="otro">Otro</option>
+                        </select>
+                    </div>
+                </div>
+                <div>
+                    <label class="block font-bold text-slate-700 text-xs mb-1">Nota</label>
+                    <textarea id="editpago-nota" rows="2"
+                              class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm focus:ring-2 focus:ring-pink-500 focus:outline-none"></textarea>
+                </div>
+                <div id="editpago-msg" class="hidden p-3 rounded-xl text-sm"></div>
+            </div>
+            <div class="border-t border-slate-200 p-4 shrink-0 bg-slate-50">
+                <button type="submit" class="w-full py-3 bg-gradient-to-r from-pink-600 to-purple-600 hover:from-pink-700 hover:to-purple-700 text-white font-bold rounded-xl shadow-sm transition text-xs uppercase tracking-wider">
+                    <i class="fa-solid fa-save"></i> Guardar cambios
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Form oculto para eliminar -->
+<form id="form-eliminar-pago" method="POST" action="eliminar_pago_empleado.php" class="hidden">
+    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf_token) ?>">
+    <input type="hidden" name="id" id="delpago-id">
+</form>
 
 <script>
     // ─── Modal Empleado ────────────────────────────────────────
@@ -1052,6 +1205,12 @@ $dias_es = [
         window._pagoYaPagado = parseFloat(e.pagado || 0);
         window._pagoJornada = e.jornada || 'completo';
 
+        // Reset radio factor: 100% default (o 50% si jornada parcial)
+        const factorDefault = (window._pagoJornada === 'parcial') ? '0.50' : '1.00';
+        document.querySelectorAll('input[name="factor_semana"]').forEach(function(r) {
+            r.checked = (r.value === factorDefault);
+        });
+
         const bloque = document.getElementById('pago-bloque-pagado');
         if (window._pagoYaPagado > 0) {
             bloque.classList.remove('hidden');
@@ -1078,7 +1237,8 @@ $dias_es = [
         const dias = parseFloat(document.getElementById('pago-dias').value) || 0;
         const bono = parseFloat(document.getElementById('pago-bono').value) || 0;
         const desc = parseFloat(document.getElementById('pago-descuento').value) || 0;
-        const factor = (window._pagoJornada === 'parcial') ? 0.5 : 1.0;
+        const radioFactor = document.querySelector('input[name="factor_semana"]:checked');
+        const factor = radioFactor ? parseFloat(radioFactor.value) : 1.0;
         const diario = (salario / 7) * factor;
         const bruto = diario * dias;
         const neto = bruto + bono - desc;
@@ -1131,6 +1291,10 @@ $dias_es = [
                     html += '<div class="font-black text-emerald-600 text-sm">$' + p.monto_neto_fmt + '</div>';
                     html += '<div class="text-[10px] text-slate-400">' + p.dias_trabajados + 'd × $' + p.salario_diario_fmt + '</div>';
                     html += '</div></div>';
+                    html += '<div class="flex justify-end gap-2 mt-2 pt-2 border-t border-slate-100">';
+                    html += '<button onclick=\'abrirModalEditarPago(' + JSON.stringify(p) + ')\' class="text-[10px] text-slate-500 hover:text-pink-600 font-bold transition"><i class="fa-solid fa-pen"></i> Editar</button>';
+                    html += '<button onclick="confirmarEliminarPago(' + p.id + ', \'' + p.monto_neto_fmt + '\', \'' + p.semana_inicio_fmt + '\')" class="text-[10px] text-slate-500 hover:text-red-600 font-bold transition"><i class="fa-solid fa-trash"></i> Eliminar</button>';
+                    html += '</div>';
                     if (p.bono > 0) html += '<div class="text-[10px] text-emerald-600 mt-1"><i class="fa-solid fa-plus-circle"></i> Bono: $' + p.bono_fmt + '</div>';
                     if (p.descuento > 0) html += '<div class="text-[10px] text-red-500 mt-1"><i class="fa-solid fa-minus-circle"></i> Descuento: $' + p.descuento_fmt + (p.motivo_descuento ? ' (' + p.motivo_descuento + ')' : '') + '</div>';
                     html += '</div>';
@@ -1146,6 +1310,86 @@ $dias_es = [
         document.getElementById('modal-historial').classList.add('hidden');
         document.body.style.overflow = '';
     }
+
+    // ─── Editar pago ───────────────────────────────────────────
+    function abrirModalEditarPago(p) {
+        document.getElementById('editpago-id').value = p.id;
+        document.getElementById('editpago-semana').textContent = 'Semana ' + p.semana_inicio_fmt + ' — ' + p.semana_fin_fmt;
+        document.getElementById('editpago-dias').value = p.dias_trabajados;
+        document.getElementById('editpago-factor').value = (p.factor_semana || 1.0).toFixed(2);
+        document.getElementById('editpago-bono').value = p.bono || 0;
+        document.getElementById('editpago-descuento').value = p.descuento || 0;
+        document.getElementById('editpago-motivo').value = p.motivo_descuento || '';
+        document.getElementById('editpago-monto').value = p.monto_neto;
+        document.getElementById('editpago-fecha').value = p.fecha_pago || '';
+        document.getElementById('editpago-metodo').value = p.metodo_pago || 'efectivo';
+        document.getElementById('editpago-nota').value = p.nota || '';
+        document.getElementById('editpago-msg').classList.add('hidden');
+        document.getElementById('modal-editar-pago').classList.remove('hidden');
+    }
+
+    function cerrarModalEditarPago() {
+        document.getElementById('modal-editar-pago').classList.add('hidden');
+    }
+
+    async function confirmarEliminarPago(id, monto, semana) {
+        if (!confirm('¿Eliminar el pago de $' + monto + ' de la semana ' + semana + '?')) return;
+
+        var fd = new FormData();
+        fd.append('csrf_token', '<?= htmlspecialchars($csrf_token) ?>');
+        fd.append('id', id);
+
+        try {
+            var r = await fetch('eliminar_pago_empleado.php', { method: 'POST', body: fd });
+            var data = await r.json();
+            if (data.ok) {
+                alert('Pago eliminado correctamente.');
+                location.reload();
+            } else {
+                alert('Error: ' + (data.error || 'desconocido'));
+            }
+        } catch (err) {
+            alert('Error de conexion');
+        }
+    }
+
+    document.getElementById('form-editar-pago').addEventListener('submit', async function(e) {
+        e.preventDefault();
+        var msg = document.getElementById('editpago-msg');
+        msg.classList.add('hidden');
+
+        var fd = new FormData();
+        fd.append('csrf_token', '<?= htmlspecialchars($csrf_token) ?>');
+        fd.append('id', document.getElementById('editpago-id').value);
+        fd.append('dias_trabajados', document.getElementById('editpago-dias').value);
+        fd.append('factor_semana', document.getElementById('editpago-factor').value);
+        fd.append('bono', document.getElementById('editpago-bono').value);
+        fd.append('descuento', document.getElementById('editpago-descuento').value);
+        fd.append('motivo_descuento', document.getElementById('editpago-motivo').value);
+        fd.append('monto_neto', document.getElementById('editpago-monto').value);
+        fd.append('fecha_pago', document.getElementById('editpago-fecha').value);
+        fd.append('metodo_pago', document.getElementById('editpago-metodo').value);
+        fd.append('nota', document.getElementById('editpago-nota').value);
+
+        try {
+            var r = await fetch('editar_pago_empleado.php', { method: 'POST', body: fd });
+            var data = await r.json();
+            if (data.ok) {
+                msg.className = 'p-3 rounded-xl text-sm bg-emerald-50 text-emerald-700';
+                msg.textContent = 'Pago actualizado. Recargando...';
+                msg.classList.remove('hidden');
+                setTimeout(function(){ location.reload(); }, 800);
+            } else {
+                msg.className = 'p-3 rounded-xl text-sm bg-rose-50 text-rose-700';
+                msg.textContent = data.error || 'Error al guardar';
+                msg.classList.remove('hidden');
+            }
+        } catch (err) {
+            msg.className = 'p-3 rounded-xl text-sm bg-rose-50 text-rose-700';
+            msg.textContent = 'Error de conexion';
+            msg.classList.remove('hidden');
+        }
+    });
 
     // Marcar monto-hoy como tocado si el usuario lo edita
     document.addEventListener('DOMContentLoaded', () => {

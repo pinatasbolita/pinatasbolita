@@ -27,6 +27,7 @@ $redir = 'admin_v2/?modulo=empleados';
 $empleado_id      = intval($_POST['empleado_id'] ?? 0);
 $salario_base     = floatval($_POST['salario_base'] ?? 0);
 $dias_trabajados  = intval($_POST['dias_trabajados'] ?? 5);
+$factor_semana    = floatval($_POST['factor_semana'] ?? 1.00);
 $bono             = floatval($_POST['bono'] ?? 0);
 $descuento        = floatval($_POST['descuento'] ?? 0);
 $motivo_descuento = trim($_POST['motivo_descuento'] ?? '');
@@ -40,6 +41,7 @@ if ($empleado_id <= 0) {
 }
 
 if ($dias_trabajados < 0 || $dias_trabajados > 7) $dias_trabajados = 5;
+if ($factor_semana <= 0 || $factor_semana > 1) $factor_semana = 1.00;
 
 $metodos_validos = ['efectivo', 'transferencia', 'cheque', 'otro'];
 if (!in_array($metodo_pago, $metodos_validos, true)) $metodo_pago = 'efectivo';
@@ -79,7 +81,7 @@ $monto_a_pagar = floatval($_POST['monto_a_pagar'] ?? 0);
 // ─── Cálculos ──────────────────────────────────────────────
 $factor_jornada = ($emp['tipo_jornada'] === 'parcial') ? 0.5 : 1.0;
 $salario_diario = round(($salario_base / 7) * $factor_jornada, 2);
-$monto_bruto    = round($salario_diario * $dias_trabajados, 2);
+$monto_bruto    = round($salario_diario * $dias_trabajados * $factor_semana, 2);
 $monto_neto_calc = round($monto_bruto + $bono - $descuento, 2);
 
 // Si el usuario especificó monto_a_pagar (pago parcial), usarlo
@@ -94,14 +96,14 @@ $usuario_id = intval($_SESSION['admin_id'] ?? 1);
 // ─── Insertar ──────────────────────────────────────────────
 $stmt = $conexion->prepare("
     INSERT INTO empleado_pagos
-    (empleado_id, semana_inicio, semana_fin, dias_trabajados, salario_semanal_base,
+    (empleado_id, semana_inicio, semana_fin, dias_trabajados, factor_semana, salario_semanal_base,
      salario_diario, monto_bruto, bono, descuento, motivo_descuento, monto_neto,
      fecha_pago, metodo_pago, nota, usuario_id)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ");
 $stmt->bind_param(
-    'issiddddddssssi',
-    $empleado_id, $semana_inicio, $semana_fin, $dias_trabajados, $salario_base,
+    'issidddddddssssi',
+    $empleado_id, $semana_inicio, $semana_fin, $dias_trabajados, $factor_semana, $salario_base,
     $salario_diario, $monto_bruto, $bono, $descuento, $motivo_descuento, $monto_neto,
     $fecha_pago, $metodo_pago, $nota, $usuario_id
 );

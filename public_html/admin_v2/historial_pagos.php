@@ -26,12 +26,13 @@ if ($empleado_id <= 0) {
 }
 
 $stmt = $conexion->prepare("
-    SELECT id, semana_inicio, semana_fin, dias_trabajados,
+    SELECT id, semana_inicio, semana_fin, dias_trabajados, factor_semana,
            salario_semanal_base, salario_diario, monto_bruto,
            bono, descuento, motivo_descuento, monto_neto,
            fecha_pago, metodo_pago, nota, created_at
     FROM empleado_pagos
     WHERE empleado_id = ?
+      AND deleted_at IS NULL
     ORDER BY semana_inicio DESC
     LIMIT 60
 ");
@@ -48,6 +49,7 @@ while ($p = $res->fetch_assoc()) {
         'semana_inicio_fmt'  => date('d/m/Y', strtotime($p['semana_inicio'])),
         'semana_fin_fmt'     => date('d/m/Y', strtotime($p['semana_fin'])),
         'dias_trabajados'    => intval($p['dias_trabajados']),
+        'factor_semana'      => floatval($p['factor_semana'] ?? 1.00),
         'salario_diario'     => floatval($p['salario_diario']),
         'salario_diario_fmt' => number_format((float)$p['salario_diario'], 2),
         'monto_bruto'        => floatval($p['monto_bruto']),
