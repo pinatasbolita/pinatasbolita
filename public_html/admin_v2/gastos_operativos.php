@@ -223,7 +223,7 @@ if (!function_exists('formatoMoneda')) {
             <span class="font-bold text-rose-600"><?= formatoMoneda($monto_filtrado) ?></span> filtrado<?= $total_registros === 1 ? '' : 's' ?>
         </p>
     </div>
-    <button onclick="abrirModalRegistrar()" class="inline-flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-rose-500 to-pink-600 hover:from-rose-600 hover:to-pink-700 text-white font-bold rounded-xl shadow-md text-sm transition">
+    <button onclick="abrirModalRegistrar()" class="inline-flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-red-600 to-orange-600 hover:from-red-700 hover:to-orange-700 text-white font-bold rounded-xl shadow-md text-sm transition">
         <i class="fa-solid fa-plus"></i> Registrar gasto
     </button>
 </div>
@@ -380,7 +380,7 @@ if (!function_exists('formatoMoneda')) {
             </div>
             <div class="flex justify-end gap-2 mt-6">
                 <button type="button" onclick="cerrarModal('modal-registrar')" class="px-4 py-2 text-sm font-bold text-slate-600 hover:text-slate-800 transition">Cancelar</button>
-                <button type="submit" class="px-5 py-2.5 bg-gradient-to-r from-rose-500 to-pink-600 hover:from-rose-600 hover:to-pink-700 text-white font-bold rounded-xl shadow-md text-sm transition">Guardar gasto</button>
+                <button type="submit" class="px-5 py-2.5 bg-gradient-to-r from-red-600 to-orange-600 hover:from-red-700 hover:to-orange-700 text-white font-bold rounded-xl shadow-md text-sm transition">Guardar gasto</button>
             </div>
         </form>
     </div>
@@ -435,7 +435,7 @@ if (!function_exists('formatoMoneda')) {
             </div>
             <div class="flex justify-end gap-2 mt-6">
                 <button type="button" onclick="cerrarModal('modal-editar')" class="px-4 py-2 text-sm font-bold text-slate-600 hover:text-slate-800 transition">Cancelar</button>
-                <button type="submit" class="px-5 py-2.5 bg-gradient-to-r from-rose-500 to-pink-600 hover:from-rose-600 hover:to-pink-700 text-white font-bold rounded-xl shadow-md text-sm transition">Guardar cambios</button>
+                <button type="submit" class="px-5 py-2.5 bg-gradient-to-r from-red-600 to-orange-600 hover:from-red-700 hover:to-orange-700 text-white font-bold rounded-xl shadow-md text-sm transition">Guardar cambios</button>
             </div>
         </form>
     </div>
