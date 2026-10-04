@@ -234,6 +234,152 @@ while ($p = $res->fetch_assoc()) {
 }
 $stmt->close();
 
+
+// ─── KPIs de FINANZAS ───────────────────────────────────────
+// Ingresos (cash-flow, excluye migración histórica)
+$fin_ingresos = ['total' => 0, 'num' => 0];
+$stmt = $conexion->prepare("
+    SELECT COUNT(*) AS num, COALESCE(SUM(monto), 0) AS total
+    FROM pagos_recibidos
+    WHERE deleted_at IS NULL
+      AND (nota IS NULL OR nota <> 'Migración histórica')
+      AND DATE(fecha_pago) BETWEEN ? AND ?
+");
+$stmt->bind_param('ss', $fecha_inicio, $fecha_fin);
+$stmt->execute();
+$row = $stmt->get_result()->fetch_assoc();
+$stmt->close();
+$fin_ingresos['num']   = intval($row['num']);
+$fin_ingresos['total'] = floatval($row['total']);
+
+// Gastos de materiales de producción (excluye operativos 14-19)
+$fin_mat_prod = ['total' => 0, 'num' => 0];
+$stmt = $conexion->prepare("
+    SELECT COUNT(*) AS num, COALESCE(SUM(mc.subtotal), 0) AS total
+    FROM material_compras mc
+    INNER JOIN inventario_materiales im ON im.id = mc.material_id
+    WHERE im.categoria_id NOT IN (14,15,16,17,18,19)
+      AND DATE(mc.fecha_compra) BETWEEN ? AND ?
+");
+$stmt->bind_param('ss', $fecha_inicio, $fecha_fin);
+$stmt->execute();
+$row = $stmt->get_result()->fetch_assoc();
+$stmt->close();
+$fin_mat_prod['num']   = intval($row['num']);
+$fin_mat_prod['total'] = floatval($row['total']);
+
+// Gastos operativos
+$fin_gastos_op = ['total' => 0, 'num' => 0];
+$stmt = $conexion->prepare("
+    SELECT COUNT(*) AS num, COALESCE(SUM(monto), 0) AS total
+    FROM gastos_operativos
+    WHERE deleted_at IS NULL
+      AND fecha BETWEEN ? AND ?
+");
+$stmt->bind_param('ss', $fecha_inicio, $fecha_fin);
+$stmt->execute();
+$row = $stmt->get_result()->fetch_assoc();
+$stmt->close();
+$fin_gastos_op['num']   = intval($row['num']);
+$fin_gastos_op['total'] = floatval($row['total']);
+
+// Salarios pagados (por fecha_pago)
+$fin_salarios = ['total' => 0, 'num' => 0];
+$stmt = $conexion->prepare("
+    SELECT COUNT(*) AS num, COALESCE(SUM(monto_neto), 0) AS total
+    FROM empleado_pagos
+    WHERE fecha_pago BETWEEN ? AND ?
+");
+$stmt->bind_param('ss', $fecha_inicio, $fecha_fin);
+$stmt->execute();
+$row = $stmt->get_result()->fetch_assoc();
+$stmt->close();
+$fin_salarios['num']   = intval($row['num']);
+$fin_salarios['total'] = floatval($row['total']);
+
+// Totales
+$fin_total_gastos = $fin_mat_prod['total'] + $fin_gastos_op['total'] + $fin_salarios['total'];
+$fin_balance      = $fin_ingresos['total'] - $fin_total_gastos;
+$fin_margen       = $fin_ingresos['total'] > 0
+    ? round(($fin_balance / $fin_ingresos['total']) * 100, 1)
+    : 0;
+
+// ─── Serie diaria: ingresos vs gastos ───────────────────────
+$fin_serie = [];
+
+$stmt = $conexion->prepare("
+    SELECT DATE(fecha_pago) AS dia, COALESCE(SUM(monto), 0) AS total
+    FROM pagos_recibidos
+    WHERE deleted_at IS NULL
+      AND (nota IS NULL OR nota <> 'Migración histórica')
+      AND DATE(fecha_pago) BETWEEN ? AND ?
+    GROUP BY DATE(fecha_pago)
+");
+$stmt->bind_param('ss', $fecha_inicio, $fecha_fin);
+$stmt->execute();
+$res = $stmt->get_result();
+while ($row = $res->fetch_assoc()) {
+    $d = $row['dia'];
+    if (!isset($fin_serie[$d])) $fin_serie[$d] = ['ingresos' => 0, 'gastos' => 0];
+    $fin_serie[$d]['ingresos'] += floatval($row['total']);
+}
+$stmt->close();
+
+$stmt = $conexion->prepare("
+    SELECT DATE(mc.fecha_compra) AS dia, COALESCE(SUM(mc.subtotal), 0) AS total
+    FROM material_compras mc
+    INNER JOIN inventario_materiales im ON im.id = mc.material_id
+    WHERE im.categoria_id NOT IN (14,15,16,17,18,19)
+      AND DATE(mc.fecha_compra) BETWEEN ? AND ?
+    GROUP BY DATE(mc.fecha_compra)
+");
+$stmt->bind_param('ss', $fecha_inicio, $fecha_fin);
+$stmt->execute();
+$res = $stmt->get_result();
+while ($row = $res->fetch_assoc()) {
+    $d = $row['dia'];
+    if (!isset($fin_serie[$d])) $fin_serie[$d] = ['ingresos' => 0, 'gastos' => 0];
+    $fin_serie[$d]['gastos'] += floatval($row['total']);
+}
+$stmt->close();
+
+$stmt = $conexion->prepare("
+    SELECT fecha AS dia, COALESCE(SUM(monto), 0) AS total
+    FROM gastos_operativos
+    WHERE deleted_at IS NULL AND fecha BETWEEN ? AND ?
+    GROUP BY fecha
+");
+$stmt->bind_param('ss', $fecha_inicio, $fecha_fin);
+$stmt->execute();
+$res = $stmt->get_result();
+while ($row = $res->fetch_assoc()) {
+    $d = $row['dia'];
+    if (!isset($fin_serie[$d])) $fin_serie[$d] = ['ingresos' => 0, 'gastos' => 0];
+    $fin_serie[$d]['gastos'] += floatval($row['total']);
+}
+$stmt->close();
+
+$stmt = $conexion->prepare("
+    SELECT fecha_pago AS dia, COALESCE(SUM(monto_neto), 0) AS total
+    FROM empleado_pagos
+    WHERE fecha_pago BETWEEN ? AND ?
+    GROUP BY fecha_pago
+");
+$stmt->bind_param('ss', $fecha_inicio, $fecha_fin);
+$stmt->execute();
+$res = $stmt->get_result();
+while ($row = $res->fetch_assoc()) {
+    $d = $row['dia'];
+    if (!isset($fin_serie[$d])) $fin_serie[$d] = ['ingresos' => 0, 'gastos' => 0];
+    $fin_serie[$d]['gastos'] += floatval($row['total']);
+}
+$stmt->close();
+
+ksort($fin_serie);
+$fin_labels    = array_keys($fin_serie);
+$fin_data_ing  = array_column($fin_serie, 'ingresos');
+$fin_data_gas  = array_column($fin_serie, 'gastos');
+
 // ─── Datos para gráficos (JSON) ─────────────────────────────
 $grafico_ventas_dias = json_encode([
     'labels' => array_column($ventas_por_dia, 'label'),
@@ -253,7 +399,7 @@ $grafico_gasto_categorias = json_encode([
 
 // ─── Sección activa (tabs) ──────────────────────────────────
 $seccion = $_GET['seccion'] ?? 'ventas';
-if (!in_array($seccion, ['ventas', 'inventario', 'compras', 'produccion', 'ingresos'], true)) $seccion = 'ventas';
+if (!in_array($seccion, ['ventas', 'inventario', 'compras', 'produccion', 'ingresos', 'finanzas'], true)) $seccion = 'ventas';
 // ─── KPIs de PRODUCCIÓN ─────────────────────────────────────
 $kpi_produccion = ['piezas' => 0, 'tareas' => 0, 'armadores' => 0, 'promedio' => 0];
 
@@ -432,6 +578,7 @@ $stmt->close();
         'compras'    => ['Compras',      'fa-money-bill-wave','bg-emerald-600 text-white'],
         'produccion' => ['Producción',   'fa-industry',       'bg-purple-600 text-white'],
         'ingresos'   => ['Ingresos',    'fa-hand-holding-dollar','bg-amber-600 text-white'],
+        'finanzas'   => ['Finanzas',    'fa-scale-balanced',   'bg-slate-900 text-white'],
     ];
     foreach ($tabs as $slug => $t):
         $activo = ($seccion === $slug);
@@ -786,6 +933,82 @@ $stmt->close();
     </div>
 
 <?php endif; ?>
+<?php if ($seccion === 'finanzas'): ?>
+
+    <!-- KPIs Finanzas -->
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
+        <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+            <div class="flex items-center justify-between mb-2">
+                <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Ingresos</span>
+                <i class="fa-solid fa-arrow-trend-up text-emerald-500"></i>
+            </div>
+            <div class="text-2xl font-black text-emerald-600 num">$<?= formatoMoneda($fin_ingresos['total']) ?></div>
+            <div class="text-[10px] text-slate-400 mt-1"><?= number_format($fin_ingresos['num']) ?> pago<?= $fin_ingresos['num'] === 1 ? '' : 's' ?></div>
+        </div>
+        <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+            <div class="flex items-center justify-between mb-2">
+                <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Gastos totales</span>
+                <i class="fa-solid fa-arrow-trend-down text-rose-500"></i>
+            </div>
+            <div class="text-2xl font-black text-rose-600 num">$<?= formatoMoneda($fin_total_gastos) ?></div>
+            <div class="text-[10px] text-slate-400 mt-1"><?= number_format($fin_mat_prod['num'] + $fin_gastos_op['num'] + $fin_salarios['num']) ?> movimientos</div>
+        </div>
+        <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+            <div class="flex items-center justify-between mb-2">
+                <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Balance</span>
+                <i class="fa-solid fa-scale-balanced <?= $fin_balance >= 0 ? 'text-emerald-500' : 'text-rose-500' ?>"></i>
+            </div>
+            <div class="text-2xl font-black <?= $fin_balance >= 0 ? 'text-emerald-600' : 'text-rose-600' ?> num">$<?= formatoMoneda($fin_balance) ?></div>
+        </div>
+        <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+            <div class="flex items-center justify-between mb-2">
+                <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Margen</span>
+                <i class="fa-solid fa-percent text-indigo-500"></i>
+            </div>
+            <div class="text-2xl font-black <?= $fin_margen >= 0 ? 'text-emerald-600' : 'text-rose-600' ?> num"><?= number_format($fin_margen, 1) ?>%</div>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 mb-5">
+        <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+            <h3 class="font-black text-slate-900 text-sm mb-4">Desglose de gastos</h3>
+            <div class="space-y-3">
+                <div class="flex items-center justify-between pb-2 border-b border-slate-100">
+                    <span class="text-xs text-slate-600">Materiales de produccion</span>
+                    <span class="text-sm font-black text-slate-800 num">$<?= formatoMoneda($fin_mat_prod['total']) ?></span>
+                </div>
+                <div class="flex items-center justify-between pb-2 border-b border-slate-100">
+                    <span class="text-xs text-slate-600">Gastos operativos</span>
+                    <span class="text-sm font-black text-slate-800 num">$<?= formatoMoneda($fin_gastos_op['total']) ?></span>
+                </div>
+                <div class="flex items-center justify-between pb-2 border-b border-slate-100">
+                    <span class="text-xs text-slate-600">Salarios pagados</span>
+                    <span class="text-sm font-black text-slate-800 num">$<?= formatoMoneda($fin_salarios['total']) ?></span>
+                </div>
+                <div class="flex items-center justify-between pt-2">
+                    <span class="text-xs font-bold text-rose-600 uppercase tracking-wider">Total gastos</span>
+                    <span class="text-base font-black text-rose-600 num">$<?= formatoMoneda($fin_total_gastos) ?></span>
+                </div>
+            </div>
+        </div>
+
+        <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+            <h3 class="font-black text-slate-900 text-sm mb-4">Ingresos vs Gastos por dia</h3>
+            <?php if (empty($fin_serie)): ?>
+                <div class="text-center text-slate-400 py-12">
+                    <i class="fa-solid fa-chart-column text-3xl mb-2 block"></i>
+                    <p class="text-xs">Sin movimientos en este periodo</p>
+                </div>
+            <?php else: ?>
+                <div style="height: 320px; position: relative;">
+                    <canvas id="grafico-finanzas-serie"></canvas>
+                </div>
+            <?php endif; ?>
+        </div>
+    </div>
+
+<?php endif; ?>
+
 <!-- Chart.js CDN -->
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 
@@ -964,4 +1187,46 @@ $stmt->close();
         <?php endif; ?>
 
     <?php endif; ?>
+    <?php if ($seccion === 'finanzas'): ?>
+        const canvasFin = document.getElementById('grafico-finanzas-serie');
+        const dataFin = {
+            labels: <?= json_encode($fin_labels, JSON_UNESCAPED_UNICODE) ?>,
+            ingresos: <?= json_encode($fin_data_ing, JSON_UNESCAPED_UNICODE) ?>,
+            gastos: <?= json_encode($fin_data_gas, JSON_UNESCAPED_UNICODE) ?>
+        };
+        if (canvasFin && dataFin.labels.length > 0) {
+            new Chart(canvasFin, {
+                type: 'bar',
+                data: {
+                    labels: dataFin.labels,
+                    datasets: [
+                        { label: 'Ingresos', data: dataFin.ingresos, backgroundColor: '#10b981', borderRadius: 4 },
+                        { label: 'Gastos',   data: dataFin.gastos,   backgroundColor: '#ef4444', borderRadius: 4 }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: { padding: 12, boxWidth: 12, boxHeight: 12, font: { size: 10, weight: '600' } }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: (ctx) => ctx.dataset.label + ': $' + Number(ctx.parsed.y).toLocaleString('es-MX')
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: { callback: (v) => '$' + Number(v).toLocaleString('es-MX') }
+                        }
+                    }
+                }
+            });
+        }
+    <?php endif; ?>
+
 </script>
