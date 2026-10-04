@@ -71,6 +71,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         header('Location: index.php?modulo=gastos_operativos&ok=1');
         exit;
     }
+
+    if ($accion === 'crear_categoria') {
+        $nombre_cat = trim($_POST['nombre_categoria'] ?? '');
+        if ($nombre_cat !== '') {
+            $check = $conexion->prepare("SELECT id FROM gastos_operativos_categorias WHERE LOWER(nombre) = LOWER(?) AND deleted_at IS NULL");
+            $check->bind_param('s', $nombre_cat);
+            $check->execute();
+            if ($check->get_result()->num_rows === 0) {
+                $ins = $conexion->prepare("INSERT INTO gastos_operativos_categorias (nombre) VALUES (?)");
+                $ins->bind_param('s', $nombre_cat);
+                $ins->execute();
+                $ins->close();
+            }
+            $check->close();
+        }
+        header('Location: index.php?modulo=gastos_operativos&ok=1');
+        exit;
+    }
 }
 
 // ─── Filtros ────────────────────────────────────────────────
@@ -223,9 +241,14 @@ if (!function_exists('formatoMoneda')) {
             <span class="font-bold text-rose-600"><?= formatoMoneda($monto_filtrado) ?></span> filtrado<?= $total_registros === 1 ? '' : 's' ?>
         </p>
     </div>
-    <button onclick="abrirModalRegistrar()" class="inline-flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-red-600 to-orange-600 hover:from-red-700 hover:to-orange-700 text-white font-bold rounded-xl shadow-md text-sm transition">
-        <i class="fa-solid fa-plus"></i> Registrar gasto
-    </button>
+    <div class="flex flex-wrap gap-2">
+        <button type="button" onclick="abrirModalCategoria()" class="inline-flex items-center gap-2 px-4 py-2.5 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold rounded-xl shadow-sm text-sm transition">
+            <i class="fa-solid fa-tags"></i> Nueva categoría
+        </button>
+        <button onclick="abrirModalRegistrar()" class="inline-flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-red-600 to-orange-600 hover:from-red-700 hover:to-orange-700 text-white font-bold rounded-xl shadow-md text-sm transition">
+            <i class="fa-solid fa-plus"></i> Registrar gasto
+        </button>
+    </div>
 </div>
 
 <!-- ─── Filtros ───────────────────────────────────────────── -->
@@ -448,6 +471,30 @@ if (!function_exists('formatoMoneda')) {
     <input type="hidden" name="id" id="delete-id">
 </form>
 
+<!-- ─── Modal Nueva Categoría ──────────────────────────────── -->
+<div id="modal-categoria" class="hidden fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full">
+        <form method="POST" action="index.php?modulo=gastos_operativos" class="p-6">
+            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf_token) ?>">
+            <input type="hidden" name="accion" value="crear_categoria">
+            <div class="flex items-center justify-between mb-5">
+                <h3 class="text-lg font-black text-slate-900">Nueva categoría de gasto</h3>
+                <button type="button" onclick="cerrarModal('modal-categoria')" class="text-slate-400 hover:text-slate-700">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            <div class="mb-4">
+                <label class="block text-xs font-bold text-slate-600 mb-1">Nombre de la categoría *</label>
+                <input type="text" name="nombre_categoria" required placeholder="Ej: Papelería" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-red-500 text-sm">
+                <p class="text-[11px] text-slate-400 mt-1">Si ya existe (sin importar mayúsculas), no se duplicará.</p>
+            </div>
+            <div class="flex justify-end gap-2">
+                <button type="button" onclick="cerrarModal('modal-categoria')" class="px-4 py-2 text-sm font-bold text-slate-600 hover:text-slate-800 transition">Cancelar</button>
+                <button type="submit" class="px-5 py-2.5 bg-gradient-to-r from-red-600 to-orange-600 hover:from-red-700 hover:to-orange-700 text-white font-bold rounded-xl shadow-md text-sm transition">Guardar categoría</button>
+            </div>
+        </form>
+    </div>
+</div>
 <script>
 function abrirModalRegistrar() {
     document.getElementById('modal-registrar').classList.remove('hidden');
@@ -472,10 +519,14 @@ function confirmarEliminar(id) {
         document.getElementById('form-eliminar').submit();
     }
 }
+function abrirModalCategoria() {
+    document.getElementById('modal-categoria').classList.remove('hidden');
+}
 document.addEventListener('keydown', function(e) {
     if (e.key === 'Escape') {
         document.getElementById('modal-registrar').classList.add('hidden');
         document.getElementById('modal-editar').classList.add('hidden');
+        document.getElementById('modal-categoria').classList.add('hidden');
     }
 });
 </script>
