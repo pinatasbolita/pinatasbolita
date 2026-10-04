@@ -21,6 +21,12 @@ if (!function_exists('formatoMoneda')) {
     }
 }
 
+if (!function_exists('formatoMonedaSinDecimales')) {
+    function formatoMonedaSinDecimales($valor) {
+        return '$' . number_format(floatval($valor), 0, '.', ',');
+    }
+}
+
 // ─── Filtros ────────────────────────────────────────────────
 $buscar      = trim($_GET['buscar'] ?? '');
 $fecha_desde = trim($_GET['fecha_desde'] ?? '');
@@ -180,21 +186,21 @@ $exito = $_GET['exito'] ?? '';
             <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Hoy</span>
             <i class="fa-solid fa-calendar-day text-emerald-500"></i>
         </div>
-        <div class="text-2xl font-black text-emerald-600 num">$<?= formatoMoneda($kpi['hoy']) ?></div>
+        <div class="text-2xl font-black text-emerald-600 num"><?= formatoMonedaSinDecimales($kpi['hoy']) ?></div>
     </div>
     <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
         <div class="flex items-center justify-between mb-2">
             <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Este mes</span>
             <i class="fa-solid fa-calendar-week text-indigo-500"></i>
         </div>
-        <div class="text-2xl font-black text-indigo-600 num">$<?= formatoMoneda($kpi['mes']) ?></div>
+        <div class="text-2xl font-black text-indigo-600 num"><?= formatoMonedaSinDecimales($kpi['mes']) ?></div>
     </div>
     <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
         <div class="flex items-center justify-between mb-2">
             <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Total</span>
             <i class="fa-solid fa-sack-dollar text-pink-500"></i>
         </div>
-        <div class="text-2xl font-black text-pink-600 num">$<?= formatoMoneda($kpi['total']) ?></div>
+        <div class="text-2xl font-black text-pink-600 num"><?= formatoMonedaSinDecimales($kpi['total']) ?></div>
     </div>
     <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
         <div class="flex items-center justify-between mb-2">
@@ -212,7 +218,7 @@ $exito = $_GET['exito'] ?? '';
         <p class="text-xs text-slate-500 mt-0.5">
             <?php if ($hay_filtros): ?>
                 <?= number_format($total_compras) ?> compra<?= $total_compras === 1 ? '' : 's' ?> ·
-                <span class="font-bold text-emerald-600">$<?= formatoMoneda($monto_filtrado) ?></span> filtrado<?= $total_compras === 1 ? '' : 's' ?>
+                <span class="font-bold text-emerald-600"><?= formatoMonedaSinDecimales($monto_filtrado) ?></span> filtrado<?= $total_compras === 1 ? '' : 's' ?>
             <?php else: ?>
                 <?= number_format($total_compras) ?> compra<?= $total_compras === 1 ? '' : 's' ?> registrada<?= $total_compras === 1 ? '' : 's' ?>
             <?php endif; ?>
@@ -364,10 +370,10 @@ $exito = $_GET['exito'] ?? '';
                                 <span class="text-[10px] text-slate-400 font-semibold"><?= htmlspecialchars($c['unidad']) ?></span>
                             </td>
                             <td class="px-3 py-3 text-right hidden sm:table-cell">
-                                <span class="text-slate-600 num">$<?= formatoMoneda($c['precio_unitario']) ?></span>
+                                <span class="text-slate-600 num"><?= formatoMonedaSinDecimales($c['precio_unitario']) ?></span>
                             </td>
                             <td class="px-3 py-3 text-right">
-                                <span class="font-extrabold text-emerald-600 num">$<?= formatoMoneda($c['subtotal']) ?></span>
+                                <span class="font-extrabold text-emerald-600 num"><?= formatoMonedaSinDecimales($c['subtotal']) ?></span>
                             </td>
                             <td class="px-3 py-3 text-center">
                                 <?php
@@ -430,7 +436,7 @@ $exito = $_GET['exito'] ?? '';
                             Total<?= $hay_filtros ? ' (filtrado)' : '' ?>:
                         </td>
                         <td class="px-3 py-3 text-right font-black text-emerald-700 num text-base">
-                            $<?= formatoMoneda($monto_filtrado) ?>
+                            <?= formatoMonedaSinDecimales($monto_filtrado) ?>
                         </td>
                         <td></td>
                         <td class="hidden lg:table-cell"></td>
