@@ -464,6 +464,36 @@ Roles: `superadmin`, `admin`, `inventario`, `armador`.
   - **Pendiente cosmético:**
     - 🔵 Renombrar la propiedad de Analytics: `inventario-pinatas-bolita` → `Piñatas Bolita Web`
 
+- **Features Producción + Ventas (Sesión 6, cont.):**
+
+  - **Botón "Registrar pago" en tabla de Ventas** (solo superadmin):
+    - Columna Acciones → nuevo botón 💵 (color púrpura)
+    - Al clic: va a `?modulo=pagos_clientes&nuevo=1&cliente_id=X&venta_id=Y&monto=Z&volver=ventas`
+    - El módulo Ingresos abre el modal "Registrar pago" con cliente/folio/monto precargados
+    - Al guardar: regresa a Ventas (parámetro `volver=ventas`)
+    - **Visible solo para superadmin** (`if ($rol_usuario === 'superadmin')`)
+    - Archivos: `ventas.php` (+5 líneas botón) + `pagos_clientes.php` (+30 JS auto-open + input hidden)
+
+  - **Filtro armadores inactivos en Producción:**
+    - Antes: Dayan (activo=0) aparecía en el Kanban por tener tareas históricas
+    - Ahora: `$where[] = "(u.activo = 1 OR u.id IS NULL)"` (1 línea en `produccion.php` línea ~61)
+    - Excluye armadores inactivos del Kanban, preserva registros en BD
+    - Reversible: si reactivas un armador (`activo=1`), reaparece con todo su histórico
+
+  - **Reporte "Producción" en módulo Reportes:**
+    - Nuevo tab púrpura: **Producción** (junto a Ventas/Inventario/Compras)
+    - KPIs: piezas producidas / tareas completadas / armadores activos / promedio por tarea
+    - Tabla: **Top 25 productos más producidos** (ranking + nombre + piezas + tareas)
+    - Rango de fechas respeta el filtro global de Reportes
+    - **Excluye productos de prueba** (Ajolote id=274, Burbuja id=188)
+    - Archivos: `reportes.php` (+54 queries PHP +74 HTML = 128 líneas)
+
+  - **Commits:** `f15ff79` (features admin_v2)
+
+  - **Pendientes relacionados:**
+    - 🔵 Palomita ✅ en folios con pago aplicado (visible para admin+superadmin)
+    - 🔵 Reporte de folios con pago (diseño pendiente con usuario)
+
 ## Backups
 
 **Ubicaciones conocidas:** `~/backups/`, `~/backups_admin_v2/`
