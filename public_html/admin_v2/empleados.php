@@ -76,6 +76,23 @@ $sql = "
        WHERE p.empleado_id = e.id AND p.semana_inicio = '$semana_actual_inicio'
          AND p.deleted_at IS NULL
        ORDER BY p.id DESC LIMIT 1) AS factor_semana_actual
+,
+      (SELECT a.tipo FROM empleado_ausencias a
+       WHERE a.empleado_id = e.id AND a.deleted_at IS NULL
+         AND NOT (a.fecha_fin < '$semana_actual_inicio' OR a.fecha_inicio > '$semana_actual_fin')
+       ORDER BY a.id DESC LIMIT 1) AS ausencia_tipo,
+      (SELECT a.porcentaje_pago FROM empleado_ausencias a
+       WHERE a.empleado_id = e.id AND a.deleted_at IS NULL
+         AND NOT (a.fecha_fin < '$semana_actual_inicio' OR a.fecha_inicio > '$semana_actual_fin')
+       ORDER BY a.id DESC LIMIT 1) AS ausencia_porcentaje,
+      (SELECT a.fecha_inicio FROM empleado_ausencias a
+       WHERE a.empleado_id = e.id AND a.deleted_at IS NULL
+         AND NOT (a.fecha_fin < '$semana_actual_inicio' OR a.fecha_inicio > '$semana_actual_fin')
+       ORDER BY a.id DESC LIMIT 1) AS ausencia_inicio,
+      (SELECT a.fecha_fin FROM empleado_ausencias a
+       WHERE a.empleado_id = e.id AND a.deleted_at IS NULL
+         AND NOT (a.fecha_fin < '$semana_actual_inicio' OR a.fecha_inicio > '$semana_actual_fin')
+       ORDER BY a.id DESC LIMIT 1) AS ausencia_fin
     FROM empleados e
     $where_sql
     ORDER BY (e.fecha_salida IS NULL OR e.fecha_salida = '') DESC, e.nombre ASC
@@ -366,13 +383,37 @@ $dias_es = [
                                 $factor_sem = isset($e['factor_semana_actual']) && $e['factor_semana_actual'] !== null 
                                     ? floatval($e['factor_semana_actual']) 
                                     : 1.00;
-                                $monto_esperado = round(($salario_sem / 7) * $dias_default * $factor_sem, 2);
+                                $factor_aus = 1.00;
+                                if (!empty($e['ausencia_tipo']) && $e['ausencia_porcentaje'] !== null) {
+                                    $factor_aus = floatval($e['ausencia_porcentaje']) / 100;
+                                }
+                                $monto_esperado = round(($salario_sem / 7) * $dias_default * $factor_sem * $factor_aus, 2);
                                 $pagado_total = $monto_pagado;
                                 $saldo = max(0, $monto_esperado - $pagado_total);
                                 $es_completo = ($pagado_total >= $monto_esperado - 0.01 && $pagado_total > 0);
                                 $es_parcial = ($pagado_total > 0 && !$es_completo);
                                 $es_sin_pago = ($pagado_total <= 0);
+
+                                $aus_tipo = $e['ausencia_tipo'] ?? null;
+                                $aus_pct  = $e['ausencia_porcentaje'] !== null ? floatval($e['ausencia_porcentaje']) : null;
+                                $aus_badge = null;
+                                if ($aus_tipo === 'vacaciones') {
+                                    $aus_badge = ['bg-blue-100 text-blue-700', 'fa-umbrella-beach', 'Vacaciones'];
+                                } elseif ($aus_tipo === 'permiso') {
+                                    $aus_badge = ['bg-slate-200 text-slate-700', 'fa-user-slash', 'Permiso sin goce'];
+                                } elseif ($aus_tipo === 'descanso') {
+                                    $aus_badge = ['bg-amber-100 text-amber-700', 'fa-mug-hot', 'Descanso' . ($aus_pct !== null && $aus_pct < 100 ? ' ' . intval($aus_pct) . '%' : '')];
+                                } elseif ($aus_tipo === 'otra') {
+                                    $aus_badge = ['bg-purple-100 text-purple-700', 'fa-circle-info', 'Otra' . ($aus_pct !== null ? ' ' . intval($aus_pct) . '%' : '')];
+                                }
                                 ?>
+                                <?php if ($aus_badge): ?>
+                                    <div class="mb-1">
+                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[9px] font-bold <?= $aus_badge[0] ?>" title="Ausencia activa: <?= htmlspecialchars($e['ausencia_inicio'] ?? '') ?> a <?= htmlspecialchars($e['ausencia_fin'] ?? '') ?>">
+                                            <i class="fa-solid <?= $aus_badge[1] ?>"></i> <?= $aus_badge[2] ?>
+                                        </span>
+                                    </div>
+                                <?php endif; ?>
                                 <?php if ($es_completo): ?>
                                     <div class="inline-flex flex-col items-center gap-0.5">
                                         <span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold bg-emerald-100 text-emerald-700">
@@ -394,6 +435,13 @@ $dias_es = [
                                                 class="mt-0.5 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-600 hover:text-slate-800 font-bold text-[9px] transition">
                                             <i class="fa-solid fa-plus"></i> Pago extra
                                         </button>
+                                    </div>
+                                <?php elseif ($monto_esperado <= 0.01): ?>
+                                    <div class="inline-flex flex-col items-center gap-0.5">
+                                        <span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold bg-slate-200 text-slate-600">
+                                            <i class="fa-solid fa-ban"></i> Sin pago
+                                        </span>
+                                        <span class="text-[10px] text-slate-500">No aplica esta semana</span>
                                     </div>
                                 <?php elseif ($es_parcial): ?>
                                     <div class="inline-flex flex-col items-center gap-0.5">
