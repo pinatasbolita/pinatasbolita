@@ -564,4 +564,37 @@ document.addEventListener('keydown', function(e) {
         document.getElementById('modal-editar').classList.add('hidden');
     }
 });
+
+// ─── Auto-open del modal con prellenado (desde ventas.php) ──
+(function() {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('nuevo') !== '1') return;
+
+    const cliente_id = params.get('cliente_id');
+    const venta_id   = params.get('venta_id');
+    const monto      = params.get('monto');
+
+    const modal = document.getElementById('modal-registrar');
+    if (!modal) return;
+
+    const selCliente = modal.querySelector('[name="cliente_id"]');
+    const inpMonto   = modal.querySelector('[name="monto"]');
+    const selVenta   = modal.querySelector('[name="venta_id"]');
+
+    if (selCliente && cliente_id) selCliente.value = cliente_id;
+    if (inpMonto   && monto)      inpMonto.value   = monto;
+    if (selVenta   && venta_id)   selVenta.value   = venta_id;
+
+    modal.classList.remove('hidden');
+
+    // Limpiar la URL (para que al recargar no se abra de nuevo)
+    if (window.history && window.history.replaceState) {
+        const url = new URL(window.location.href);
+        url.searchParams.delete('nuevo');
+        url.searchParams.delete('cliente_id');
+        url.searchParams.delete('venta_id');
+        url.searchParams.delete('monto');
+        window.history.replaceState({}, '', url.toString());
+    }
+})();
 </script>

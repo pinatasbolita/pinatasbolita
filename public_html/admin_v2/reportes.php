@@ -253,7 +253,63 @@ $grafico_gasto_categorias = json_encode([
 
 // ─── Sección activa (tabs) ──────────────────────────────────
 $seccion = $_GET['seccion'] ?? 'ventas';
-if (!in_array($seccion, ['ventas', 'inventario', 'compras'], true)) $seccion = 'ventas';
+if (!in_array($seccion, ['ventas', 'inventario', 'compras', 'produccion'], true)) $seccion = 'ventas';
+// ─── KPIs de PRODUCCIÓN ─────────────────────────────────────
+$kpi_produccion = ['piezas' => 0, 'tareas' => 0, 'armadores' => 0, 'promedio' => 0];
+
+$stmt = $conexion->prepare("
+    SELECT
+        COUNT(*) AS tareas,
+        COALESCE(SUM(cantidad), 0) AS piezas,
+        COUNT(DISTINCT usuario_id) AS armadores
+    FROM produccion_asignaciones
+    WHERE estatus = 'Completado'
+      AND deleted_at IS NULL
+      AND producto_id NOT IN (274, 188)
+      AND DATE(fecha_fin) BETWEEN ? AND ?
+");
+$stmt->bind_param('ss', $fecha_inicio, $fecha_fin);
+$stmt->execute();
+$row = $stmt->get_result()->fetch_assoc();
+$stmt->close();
+
+$kpi_produccion['tareas']    = intval($row['tareas']);
+$kpi_produccion['piezas']    = intval($row['piezas']);
+$kpi_produccion['armadores'] = intval($row['armadores']);
+$kpi_produccion['promedio']  = $kpi_produccion['tareas'] > 0 ? round($kpi_produccion['piezas'] / $kpi_produccion['tareas']) : 0;
+
+// ─── Top 25 productos más producidos ────────────────────────
+$top_producidos = [];
+$stmt = $conexion->prepare("
+    SELECT
+        p.id,
+        p.nombre,
+        p.img,
+        COUNT(pa.id) AS tareas,
+        COALESCE(SUM(pa.cantidad), 0) AS piezas
+    FROM produccion_asignaciones pa
+    INNER JOIN productos p ON p.id = pa.producto_id
+    WHERE pa.estatus = 'Completado'
+      AND pa.deleted_at IS NULL
+      AND DATE(pa.fecha_fin) BETWEEN ? AND ?
+      AND pa.producto_id NOT IN (274, 188)
+    GROUP BY p.id, p.nombre, p.img
+    ORDER BY piezas DESC, tareas DESC
+    LIMIT 25
+");
+$stmt->bind_param('ss', $fecha_inicio, $fecha_fin);
+$stmt->execute();
+$res = $stmt->get_result();
+while ($row = $res->fetch_assoc()) {
+    $top_producidos[] = [
+        'id'     => intval($row['id']),
+        'nombre' => $row['nombre'],
+        'img'    => $row['img'],
+        'tareas' => intval($row['tareas']),
+        'piezas' => intval($row['piezas']),
+    ];
+}
+$stmt->close();
 ?>
 
 <!-- Header -->
@@ -325,6 +381,7 @@ if (!in_array($seccion, ['ventas', 'inventario', 'compras'], true)) $seccion = '
         'ventas'     => ['Ventas',       'fa-cart-shopping',  'bg-pink-600 text-white'],
         'inventario' => ['Inventario',   'fa-boxes-stacked',  'bg-indigo-600 text-white'],
         'compras'    => ['Compras',      'fa-money-bill-wave','bg-emerald-600 text-white'],
+        'produccion' => ['Producción',   'fa-industry',       'bg-purple-600 text-white'],
     ];
     foreach ($tabs as $slug => $t):
         $activo = ($seccion === $slug);
@@ -543,6 +600,80 @@ if (!in_array($seccion, ['ventas', 'inventario', 'compras'], true)) $seccion = '
 
 <?php endif; ?>
 
+
+<?php if ($seccion === 'produccion'): ?>
+
+    <!-- KPIs de Producción -->
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
+        <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+            <div class="flex items-center justify-between mb-2">
+                <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Piezas producidas</span>
+                <i class="fa-solid fa-industry text-purple-500"></i>
+            </div>
+            <div class="text-2xl font-black text-purple-600 num"><?= number_format($kpi_produccion['piezas']) ?></div>
+        </div>
+        <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+            <div class="flex items-center justify-between mb-2">
+                <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Tareas completadas</span>
+                <i class="fa-solid fa-circle-check text-emerald-500"></i>
+            </div>
+            <div class="text-2xl font-black text-emerald-600 num"><?= number_format($kpi_produccion['tareas']) ?></div>
+        </div>
+        <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+            <div class="flex items-center justify-between mb-2">
+                <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Armadores activos</span>
+                <i class="fa-solid fa-users text-indigo-500"></i>
+            </div>
+            <div class="text-2xl font-black text-indigo-600 num"><?= number_format($kpi_produccion['armadores']) ?></div>
+        </div>
+        <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+            <div class="flex items-center justify-between mb-2">
+                <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Promedio por tarea</span>
+                <i class="fa-solid fa-chart-simple text-amber-500"></i>
+            </div>
+            <div class="text-2xl font-black text-amber-600 num"><?= number_format($kpi_produccion['promedio']) ?></div>
+        </div>
+    </div>
+
+    <!-- Top 25 productos más producidos -->
+    <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 mb-5">
+        <h3 class="font-black text-slate-900 text-sm mb-4">🏭 Top 25 productos más producidos</h3>
+        <?php if (empty($top_producidos)): ?>
+            <div class="text-center text-slate-400 py-12">
+                <i class="fa-solid fa-industry text-3xl mb-2 block"></i>
+                <p class="text-xs">Sin producción completada en este período</p>
+            </div>
+        <?php else: ?>
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm">
+                    <thead class="border-b border-slate-200">
+                        <tr>
+                            <th class="text-left py-2 px-3 text-[10px] font-bold text-slate-500 uppercase tracking-wider w-12">#</th>
+                            <th class="text-left py-2 px-3 text-[10px] font-bold text-slate-500 uppercase tracking-wider">Producto</th>
+                            <th class="text-right py-2 px-3 text-[10px] font-bold text-slate-500 uppercase tracking-wider">Piezas</th>
+                            <th class="text-right py-2 px-3 text-[10px] font-bold text-slate-500 uppercase tracking-wider">Tareas</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        <?php foreach ($top_producidos as $i => $p): ?>
+                            <tr class="hover:bg-slate-50 transition">
+                                <td class="py-2 px-3">
+                                    <span class="w-6 h-6 rounded-full <?= $i === 0 ? 'bg-amber-100 text-amber-700' : ($i === 1 ? 'bg-slate-200 text-slate-600' : ($i === 2 ? 'bg-orange-100 text-orange-700' : 'bg-slate-50 text-slate-400')) ?> text-[10px] font-black inline-flex items-center justify-center">
+                                        <?= $i + 1 ?>
+                                    </span>
+                                </td>
+                                <td class="py-2 px-3 text-xs font-bold text-slate-800"><?= htmlspecialchars($p['nombre']) ?></td>
+                                <td class="py-2 px-3 text-right text-xs font-black text-purple-600 num"><?= number_format($p['piezas']) ?></td>
+                                <td class="py-2 px-3 text-right text-xs text-slate-500 num"><?= number_format($p['tareas']) ?></td>
+                            </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+        <?php endif; ?>
+    </div>
+
+<?php endif; ?>
 <!-- Chart.js CDN -->
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 

@@ -418,6 +418,13 @@ $error = $_GET['error'] ?? '';
                                             title="Agregar personajes">
                                         <i class="fa-solid fa-plus text-xs"></i>
                                     </button>
+                                    <?php if ($rol_usuario === 'superadmin'): ?>
+                                    <a href="index.php?modulo=pagos_clientes&nuevo=1&cliente_id=<?= intval($v['cliente_id']) ?>&venta_id=<?= intval($v['id']) ?>&monto=<?= urlencode($v['precio_de_venta']) ?>&volver=ventas"
+                                       class="inline-flex w-9 h-9 items-center justify-center rounded-lg bg-slate-100 hover:bg-purple-100 text-slate-600 hover:text-purple-600 transition shrink-0"
+                                       title="Registrar pago">
+                                        <i class="fa-solid fa-money-bill-wave text-xs"></i>
+                                    </a>
+                                    <?php endif; ?>
                                     <button type="button"
                                             onclick='eliminarFolioDesdeTabla(<?= intval($v["id"]) ?>, <?= htmlspecialchars(json_encode($v["folio_venta"]), ENT_QUOTES) ?>)'
                                             class="inline-flex w-9 h-9 items-center justify-center rounded-lg bg-slate-100 hover:bg-red-100 text-slate-600 hover:text-red-600 transition shrink-0"

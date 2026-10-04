@@ -58,6 +58,7 @@ if ($fecha_f === 'hoy') {
 
 // Siempre excluir eliminadas (quedan solo en Auditoría)
 $where[] = "pa.deleted_at IS NULL";
+$where[] = "(u.activo = 1 OR u.id IS NULL)";
 
 $where_sql = 'WHERE ' . implode(' AND ', $where);
 
