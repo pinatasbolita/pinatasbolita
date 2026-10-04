@@ -93,7 +93,8 @@ if ($pagina > $total_paginas) {
 
 // ─── Query principal ────────────────────────────────────────
 $sql_ventas = "
-    SELECT v.*, c.nombre_negocio AS nombre_cliente, c.contacto AS contacto_cliente
+    SELECT v.*, c.nombre_negocio AS nombre_cliente, c.contacto AS contacto_cliente,
+           EXISTS(SELECT 1 FROM pagos_recibidos pr WHERE pr.venta_id = v.id AND pr.deleted_at IS NULL) AS tiene_pago
     FROM ventas v
     LEFT JOIN clientes c ON v.cliente_id = c.id
     $where_sql
@@ -386,7 +387,7 @@ $error = $_GET['error'] ?? '';
                                 <a href="../imprimir_remision.php?folio=<?= urlencode($v['folio_venta']) ?>&volver=admin_v2"
                                    target="_blank"
                                    class="font-bold text-pink-600 hover:underline num">
-                                    <?= htmlspecialchars(formatearFolio($v['folio_venta'])) ?>
+                                    <?= htmlspecialchars(formatearFolio($v['folio_venta'])) ?><?php if (!empty($v['tiene_pago'])): ?> <span title="Tiene pago registrado">✅</span><?php endif; ?>
                                 </a>
                             </td>
                             <td class="px-4 py-3 text-slate-600 num whitespace-nowrap">

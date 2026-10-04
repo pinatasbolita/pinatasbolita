@@ -52,7 +52,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $stmt->execute();
             $stmt->close();
         }
-        header('Location: index.php?modulo=pagos_clientes&ok=1');
+        $volver_post = trim($_POST['volver'] ?? '');
+        $destino = ($volver_post === 'ventas') ? 'index.php?modulo=ventas&ok=pago' : 'index.php?modulo=pagos_clientes&ok=1';
+        header('Location: ' . $destino);
         exit;
     }
 
@@ -155,7 +157,7 @@ $total_paginas = max(1, (int)ceil($total_pagos / $por_pagina));
 if ($pagina > $total_paginas) $pagina = $total_paginas;
 
 // ─── Query principal ────────────────────────────────────────
-$sql_main = "SELECT p.id, p.monto, p.fecha_pago, p.metodo_pago, p.referencia, p.nota,
+$sql_main = "SELECT p.id, p.cliente_id, p.monto, p.fecha_pago, p.metodo_pago, p.referencia, p.nota,
                     p.venta_id, p.usuario_id,
                     cl.nombre_negocio AS cliente_nombre,
                     v.folio_venta AS folio,
@@ -345,7 +347,7 @@ if (!function_exists('formatoMoneda')) {
                 <tbody class="divide-y divide-slate-100">
                     <?php foreach ($pagos as $p): ?>
                         <tr class="hover:bg-slate-50 transition">
-                            <td class="px-4 py-3 text-slate-600 num"><?= date('d/m/Y H:i', strtotime($p['fecha_pago'])) ?></td>
+                            <td class="px-4 py-3 text-slate-600 num"><?= date('d/m/Y', strtotime($p['fecha_pago'])) ?></td>
                             <td class="px-4 py-3 font-bold text-slate-800"><?= htmlspecialchars($p['cliente_nombre'] ?? '—') ?></td>
                             <td class="px-4 py-3 text-right font-extrabold text-emerald-600 num"><?= formatoMoneda($p['monto']) ?></td>
                             <td class="px-4 py-3">
@@ -401,6 +403,7 @@ if (!function_exists('formatoMoneda')) {
         <form method="POST" action="index.php?modulo=pagos_clientes" class="p-6">
             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf_token) ?>">
             <input type="hidden" name="accion" value="guardar">
+            <input type="hidden" name="volver" value="<?= htmlspecialchars($_GET['volver'] ?? '') ?>">
             <div class="flex items-center justify-between mb-5">
                 <h3 class="text-lg font-black text-slate-900">Registrar pago recibido</h3>
                 <button type="button" onclick="cerrarModal('modal-registrar')" class="text-slate-400 hover:text-slate-700">
@@ -467,6 +470,7 @@ if (!function_exists('formatoMoneda')) {
         <form method="POST" action="index.php?modulo=pagos_clientes" class="p-6">
             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf_token) ?>">
             <input type="hidden" name="accion" value="editar">
+            <input type="hidden" name="volver" value="<?= htmlspecialchars($_GET['volver'] ?? '') ?>">
             <input type="hidden" name="id" id="edit-id">
             <div class="flex items-center justify-between mb-5">
                 <h3 class="text-lg font-black text-slate-900">Editar pago</h3>
@@ -531,6 +535,7 @@ if (!function_exists('formatoMoneda')) {
 <form id="form-eliminar" method="POST" action="index.php?modulo=pagos_clientes" class="hidden">
     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf_token) ?>">
     <input type="hidden" name="accion" value="eliminar">
+            <input type="hidden" name="volver" value="<?= htmlspecialchars($_GET['volver'] ?? '') ?>">
     <input type="hidden" name="id" id="delete-id">
 </form>
 

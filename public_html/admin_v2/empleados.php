@@ -293,6 +293,7 @@ $dias_es = [
             </thead>
             <tbody class="divide-y divide-slate-100">
                 <?php if ($empleados && $empleados->num_rows > 0): ?>
+                <?php $separador_mostrado = false; ?>
                     <?php while ($e = $empleados->fetch_assoc()):
                         $nombre_completo = trim($e['nombre'] . ' ' . $e['apellido_paterno'] . ' ' . ($e['apellido_materno'] ?? ''));
                         $inicial_1 = mb_strtoupper(mb_substr($e['nombre'], 0, 1));
@@ -306,6 +307,10 @@ $dias_es = [
                         $num_pagos = intval($e['num_pagos'] ?? 0);
                         $total_hist = floatval($e['total_pagado_historico'] ?? 0);
                         $es_activo = empty($e['fecha_salida']);
+                        if (!$es_activo && !$separador_mostrado && $estado !== 'inactivos') {
+                            $separador_mostrado = true;
+                            echo '<tr><td colspan="6" class="bg-slate-100 px-4 py-3 border-t-2 border-slate-300"><div class="flex items-center gap-2 text-slate-700 text-xs font-black uppercase tracking-wider"><i class="fa-solid fa-user-slash text-red-500"></i> Dados de baja</div></td></tr>';
+                        }
                     ?>
                         <tr class="hover:bg-slate-50 transition <?= !$es_activo ? 'opacity-60' : '' ?>">
                             <td class="px-4 py-3">
