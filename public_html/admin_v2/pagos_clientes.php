@@ -227,28 +227,28 @@ if (!function_exists('formatoMoneda')) {
             <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Hoy</span>
             <i class="fa-solid fa-calendar-day text-emerald-500"></i>
         </div>
-        <div class="text-2xl font-black text-emerald-600 num"><?= formatoMoneda($kpi['hoy']) ?></div>
+        <div class="text-xl md:text-2xl font-black text-emerald-600 num">$<?= formatoMoneda($kpi['hoy']) ?></div>
     </div>
     <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
         <div class="flex items-center justify-between mb-2">
             <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Este mes</span>
             <i class="fa-solid fa-calendar-week text-indigo-500"></i>
         </div>
-        <div class="text-2xl font-black text-indigo-600 num"><?= formatoMoneda($kpi['mes']) ?></div>
+        <div class="text-xl md:text-2xl font-black text-indigo-600 num">$<?= formatoMoneda($kpi['mes']) ?></div>
     </div>
     <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
         <div class="flex items-center justify-between mb-2">
             <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Este año</span>
             <i class="fa-solid fa-calendar text-pink-500"></i>
         </div>
-        <div class="text-2xl font-black text-pink-600 num"><?= formatoMoneda($kpi['anio']) ?></div>
+        <div class="text-xl md:text-2xl font-black text-pink-600 num">$<?= formatoMoneda($kpi['anio']) ?></div>
     </div>
     <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
         <div class="flex items-center justify-between mb-2">
             <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Pagos</span>
             <i class="fa-solid fa-receipt text-slate-500"></i>
         </div>
-        <div class="text-2xl font-black text-slate-900 num"><?= number_format($kpi['num_pagos']) ?></div>
+        <div class="text-xl md:text-2xl font-black text-slate-900 num"><?= number_format($kpi['num_pagos']) ?></div>
     </div>
 </div>
 
@@ -258,7 +258,7 @@ if (!function_exists('formatoMoneda')) {
         <h2 class="text-xl font-black text-slate-900">Ingresos</h2>
         <p class="text-xs text-slate-500 mt-1">
             <?= number_format($total_pagos) ?> pago<?= $total_pagos === 1 ? '' : 's' ?> ·
-            <span class="font-bold text-emerald-600"><?= formatoMoneda($monto_filtrado) ?></span> filtrado<?= $total_pagos === 1 ? '' : 's' ?>
+            <span class="font-bold text-emerald-600">$<?= formatoMoneda($monto_filtrado) ?></span> filtrado<?= $total_pagos === 1 ? '' : 's' ?>
         </p>
     </div>
     <button onclick="abrirModalRegistrar()" class="inline-flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-pink-500 to-purple-600 hover:from-pink-600 hover:to-purple-700 text-white font-bold rounded-xl shadow-md text-sm transition">
@@ -349,7 +349,7 @@ if (!function_exists('formatoMoneda')) {
                         <tr class="hover:bg-slate-50 transition">
                             <td class="px-4 py-3 text-slate-600 num"><?= date('d/m/Y', strtotime($p['fecha_pago'])) ?></td>
                             <td class="px-4 py-3 font-bold text-slate-800"><?= htmlspecialchars($p['cliente_nombre'] ?? '—') ?></td>
-                            <td class="px-4 py-3 text-right font-extrabold text-emerald-600 num"><?= formatoMoneda($p['monto']) ?></td>
+                            <td class="px-4 py-3 text-right font-extrabold text-emerald-600 num">$<?= formatoMoneda($p['monto']) ?></td>
                             <td class="px-4 py-3">
                                 <span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600"><?= ucfirst($p['metodo_pago']) ?></span>
                             </td>
@@ -410,6 +410,13 @@ if (!function_exists('formatoMoneda')) {
                     <i class="fa-solid fa-xmark text-lg"></i>
                 </button>
             </div>
+            <div class="bg-amber-50 border border-amber-200 rounded-xl p-3 mb-4 text-xs flex items-start gap-2">
+                <i class="fa-solid fa-circle-info text-amber-600 mt-0.5"></i>
+                <div class="text-amber-800">
+                    <strong>Esto registra un NUEVO pago.</strong> El folio acumula pagos parciales.
+                    Si necesitas corregir un pago existente, cierra este modal y usa el <i class="fa-solid fa-pen"></i> en la lista.
+                </div>
+            </div>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div class="md:col-span-2">
                     <label class="block text-xs font-bold text-slate-600 mb-1">Cliente *</label>
@@ -443,7 +450,7 @@ if (!function_exists('formatoMoneda')) {
                     <select name="venta_id" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-500 text-sm">
                         <option value="0">— Sin folio —</option>
                         <?php foreach ($lista_ventas as $v): ?>
-                            <option value="<?= $v['id'] ?>"><?= htmlspecialchars($v['folio_venta']) ?> · <?= htmlspecialchars($v['nombre_negocio'] ?? '—') ?> (<?= formatoMoneda($v['precio_de_venta']) ?>)</option>
+                            <option value="<?= $v['id'] ?>"><?= htmlspecialchars($v['folio_venta']) ?> · <?= htmlspecialchars($v['nombre_negocio'] ?? '—') ?> ($<?= formatoMoneda($v['precio_de_venta']) ?>)</option>
                         <?php endforeach; ?>
                     </select>
                 </div>
@@ -477,6 +484,13 @@ if (!function_exists('formatoMoneda')) {
                 <button type="button" onclick="cerrarModal('modal-editar')" class="text-slate-400 hover:text-slate-700">
                     <i class="fa-solid fa-xmark text-lg"></i>
                 </button>
+            </div>
+            <div class="bg-blue-50 border border-blue-200 rounded-xl p-3 mb-4 text-xs flex items-start gap-2">
+                <i class="fa-solid fa-circle-info text-blue-600 mt-0.5"></i>
+                <div class="text-blue-800">
+                    <strong>Esto CORRIGE el pago existente.</strong> No crea un registro nuevo.
+                    Si el cliente hizo un pago adicional, cierra este modal y usa <i class="fa-solid fa-money-bill"></i>.
+                </div>
             </div>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div class="md:col-span-2">

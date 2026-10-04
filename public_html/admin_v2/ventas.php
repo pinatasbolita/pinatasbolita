@@ -94,7 +94,11 @@ if ($pagina > $total_paginas) {
 // ─── Query principal ────────────────────────────────────────
 $sql_ventas = "
     SELECT v.*, c.nombre_negocio AS nombre_cliente, c.contacto AS contacto_cliente,
-           EXISTS(SELECT 1 FROM pagos_recibidos pr WHERE pr.venta_id = v.id AND pr.deleted_at IS NULL) AS tiene_pago
+           EXISTS(SELECT 1 FROM pagos_recibidos pr WHERE pr.venta_id = v.id AND pr.deleted_at IS NULL) AS tiene_pago,
+           (SELECT COALESCE(SUM(pr.monto), 0) FROM pagos_recibidos pr 
+            WHERE pr.venta_id = v.id AND pr.deleted_at IS NULL) AS total_cobrado,
+           (SELECT COUNT(*) FROM pagos_recibidos pr 
+            WHERE pr.venta_id = v.id AND pr.deleted_at IS NULL) AS num_pagos
     FROM ventas v
     LEFT JOIN clientes c ON v.cliente_id = c.id
     $where_sql
@@ -197,7 +201,7 @@ $error = $_GET['error'] ?? '';
             <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Ventas hoy</span>
             <i class="fa-solid fa-receipt text-emerald-500"></i>
         </div>
-        <div class="text-2xl font-black text-slate-900 num"><?= intval($kpi['hoy']['total_hoy']) ?></div>
+        <div class="text-xl md:text-2xl font-black text-slate-900 num"><?= intval($kpi['hoy']['total_hoy']) ?></div>
         <div class="text-xs text-slate-500 font-semibold mt-1">venta<?= intval($kpi['hoy']['total_hoy']) === 1 ? '' : 's' ?> hoy</div>
         <div class="mt-4 pt-4 border-t border-slate-100 space-y-3 text-base">
             <div>
@@ -229,7 +233,7 @@ $error = $_GET['error'] ?? '';
             <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Piezas hoy</span>
             <i class="fa-solid fa-box text-pink-500"></i>
         </div>
-        <div class="text-2xl font-black text-slate-900 num"><?= number_format(intval($kpi['hoy']['piezas_hoy'])) ?></div>
+        <div class="text-xl md:text-2xl font-black text-slate-900 num"><?= number_format(intval($kpi['hoy']['piezas_hoy'])) ?></div>
         <div class="text-xs text-slate-500 font-semibold mt-1">piezas vendidas</div>
         <div class="mt-4 pt-4 border-t border-slate-100 space-y-3 text-base">
             <div>
@@ -261,7 +265,7 @@ $error = $_GET['error'] ?? '';
             <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Monto hoy</span>
             <i class="fa-solid fa-dollar-sign text-indigo-500"></i>
         </div>
-        <div class="text-2xl font-black text-slate-900 num">$<?= formatoMoneda($kpi['hoy']['monto_hoy']) ?></div>
+        <div class="text-xl md:text-2xl font-black text-slate-900 num">$<?= formatoMoneda($kpi['hoy']['monto_hoy']) ?></div>
         <div class="text-xs text-slate-500 font-semibold mt-1">facturado hoy</div>
         <div class="mt-4 pt-4 border-t border-slate-100 space-y-3 text-base">
             <div>
@@ -370,6 +374,7 @@ $error = $_GET['error'] ?? '';
                     <th class="px-4 py-3">Fecha</th>
                     <th class="px-4 py-3 text-center">Piezas</th>
                     <th class="px-4 py-3 text-right">Total</th>
+                    <th class="px-4 py-3 text-center">Cobrado</th>
                     <th class="px-2 sm:px-4 py-3 text-right">Acciones</th>
                 </tr>
             </thead>
@@ -387,7 +392,7 @@ $error = $_GET['error'] ?? '';
                                 <a href="../imprimir_remision.php?folio=<?= urlencode($v['folio_venta']) ?>&volver=admin_v2"
                                    target="_blank"
                                    class="font-bold text-pink-600 hover:underline num">
-                                    <?= htmlspecialchars(formatearFolio($v['folio_venta'])) ?><?php if (!empty($v['tiene_pago'])): ?> <span title="Tiene pago registrado">✅</span><?php endif; ?>
+                                    <?= htmlspecialchars(formatearFolio($v['folio_venta'])) ?>
                                 </a>
                             </td>
                             <td class="px-4 py-3 text-slate-600 num whitespace-nowrap">
@@ -398,6 +403,41 @@ $error = $_GET['error'] ?? '';
                             </td>
                             <td class="px-4 py-3 text-right font-extrabold text-emerald-600 num">
                                 $<?= formatoMoneda($v['precio_de_venta']) ?>
+                            </td>
+                            <td class="px-4 py-3 text-center">
+                                <?php
+                                $vt_total   = floatval($v['precio_de_venta']);
+                                $vt_cobrado = floatval($v['total_cobrado'] ?? 0);
+                                $vt_saldo   = max(0, $vt_total - $vt_cobrado);
+                                if ($vt_cobrado >= $vt_total - 0.01 && $vt_cobrado > 0) {
+                                    // Pagado completo
+                                    $vt_clase = 'bg-emerald-100 text-emerald-700';
+                                    $vt_icono = 'fa-circle-check';
+                                    $vt_label = 'Pagado';
+                                } elseif ($vt_cobrado > 0) {
+                                    // Pago parcial
+                                    $vt_clase = 'bg-amber-100 text-amber-700';
+                                    $vt_icono = 'fa-hourglass-half';
+                                    $vt_label = 'Parcial';
+                                } else {
+                                    // Sin pago
+                                    $vt_clase = 'bg-rose-100 text-rose-700';
+                                    $vt_icono = 'fa-circle-exclamation';
+                                    $vt_label = 'Sin pago';
+                                }
+                                ?>
+                                <span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold <?= $vt_clase ?>">
+                                    <i class="fa-solid <?= $vt_icono ?>"></i> <?= $vt_label ?>
+                                </span>
+                                <?php if ($vt_cobrado > 0 && $vt_saldo > 0.01): ?>
+                                    <div class="text-[10px] text-amber-600 font-semibold mt-0.5 num">
+                                        Falta $<?= formatoMoneda($vt_saldo) ?>
+                                    </div>
+                                <?php elseif ($vt_cobrado > 0): ?>
+                                    <div class="text-[10px] text-emerald-600 font-semibold mt-0.5 num">
+                                        $<?= formatoMoneda($vt_cobrado) ?>
+                                    </div>
+                                <?php endif; ?>
                             </td>
                             <td class="px-2 sm:px-4 py-3 text-right">
                                 <div class="flex justify-end items-center gap-1.5 sm:gap-2">
@@ -732,7 +772,7 @@ $error = $_GET['error'] ?? '';
                 </div>
                 <div class="text-right">
                     <div class="text-xs font-bold text-slate-500 uppercase tracking-wider">Total del folio</div>
-                    <div class="text-2xl font-black text-pink-600 num">$<span id="detalle-total">0</span></div>
+                    <div class="text-xl md:text-2xl font-black text-pink-600 num">$<span id="detalle-total">0</span></div>
                 </div>
             </div>
             <div class="flex items-center justify-end">
