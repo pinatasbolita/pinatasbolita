@@ -824,6 +824,100 @@ Roles: `superadmin`, `admin`, `inventario`, `armador`.
 - 88a0d19 fix doble signo de pesos + sin decimales
 - 2936933 boton editar compras + endpoint + excluir operativos
 
+### Sesión 9 — 4 oct 2026 (continuación)
+
+**Tema:** Columna Cobrado por folio + ajuste de cuenta Caromelocos
+
+#### 1. Indicador visual "Cobrado" por folio en Ventas
+
+**Motivación:** ver de un vistazo qué folios están cobrados, cuáles parciales y cuáles sin pago.
+
+**Cambios en ventas.php:**
+- Query principal: 2 subqueries nuevas por folio
+  - total_cobrado (SUM de pagos activos)
+  - num_pagos (COUNT)
+- Columna nueva "Cobrado" en tabla con badge de 3 estados:
+  - 🟢 Pagado (verde) — cuando cobrado >= total - 0.01
+  - 🟡 Parcial (ámbar) — 0 < cobrado < total, con "Falta $X"
+  - 🔴 Sin pago (rojo) — cobrado = 0
+- Removido el ✅ redundante del folio (ahora el estado es la columna dedicada)
+
+**Commit:** a746e7e
+
+#### 2. Avisos UX en modales de pagos
+
+**Motivación:** clarificar los 2 flujos distintos que antes se confundían.
+
+**En modal Registrar (💵):**
+- Aviso ámbar: "Esto registra un NUEVO pago. El folio acumula pagos parciales. Si necesitas corregir un pago existente, usa el ✏️ en la lista."
+
+**En modal Editar (✏️):**
+- Aviso azul: "Esto CORRIGE el pago existente. No crea un registro nuevo. Si el cliente hizo un pago adicional, usa 💵."
+
+**Regla de negocio confirmada:**
+- 💵 = INSERT siempre (permite múltiples pagos por folio)
+- ✏️ = UPDATE (corrige un pago existente)
+- Ambos procesos separados por diseño
+
+#### 3. Limpieza de datos y ajuste de cuentas
+
+**Mundo Bolita (id=11):**
+- Se eliminaron 6 pagos de prueba (id 48-53, $0.01 c/u) de las pruebas del botón aplicar pago
+- Se eliminaron 4 pagos de "Migración histórica" ($13,200) que eran ficticios
+- Backup: ~/backups/db_pagos_pre_cleanup_20261004_132526/
+- Backup: ~/backups/db_mundo_cleanup_20261004_132819/
+
+**Caromelocos (id=5):**
+- Se eliminaron 2 pagos mal asignados:
+  - id=7 ($600) — pago real pero mal asociado
+  - id=33 ($5,400) — migración histórica ficticia
+- Se agregó 1 pago parcial de $5,300 al folio PB-20260918005810 (id=54)
+  - Fecha: 28/09/2026 (lunes de esa semana)
+  - Método: transferencia
+  - Nota: "Pago parcial — ajuste de cuenta"
+- Estado final: folio 🟡 Parcial ($5,300/$5,400 — falta $100)
+- Saldo total cliente: **$19,300** ✅ (cuadra con la cuenta real)
+- Backups: ~/backups/db_carome_cleanup_20261004_134202/, ~/backups/db_pago_parcial_carome_20261004_135559/
+
+#### 4. Test end-to-end del flujo de pagos
+
+**Objetivo:** verificar que registrar un pago adicional funciona y se puede reversar.
+
+**Pasos:**
+1. Pago de prueba de $100 al folio PB-20260918005810 (nota "PRUEBA REVERSIBLE")
+2. Folio pasó de 🟡 Parcial a 🟢 Pagado ✅
+3. Soft-delete del pago → folio volvió a 🟡 Parcial ✅
+4. Confirmado: el sistema acumula y reversa correctamente
+
+**Bug menor encontrado durante el test:** mi script de reversión borró por error también el pago legítimo (id=54). Corregido restaurando manualmente el pago. Lección: al hacer tests de reversión, filtrar por id específico, no por fecha de creación.
+
+#### 5. Estado del sistema al cierre
+
+- 12 módulos en admin_v2
+- Columna Cobrado funcional en Ventas
+- 2 modales de pago con avisos UX claros
+- Caromelocos cuadrado a $19,300 real
+- Mundo Bolita sin pagos ficticios
+- 1 commit nuevo (a746e7e)
+
+#### 6. Pendientes para próxima sesión
+
+**Análisis de cuentas de clientes (continuar):**
+- Somos Fiesta ($50,460) — revisar folios
+- Gallery Fiesta ($28,335) — solo debe folio PB-20261003135954
+- Pippo´s Party ($27,540) — verificar si está pagado
+- Navifiesta ($20,520) — revisar folios pendientes
+- ~30 pagos de "Migración histórica" restantes por revisar cliente por cliente
+
+**Documentar:**
+- Este mismo documento (PROYECTO.md)
+
+**Críticos de seguridad pendientes:**
+- Rotar password MySQL + migrar a .env
+- Rotar hashes bcrypt del dump SQL
+- Force HTTPS en cPanel
+- Verificar Google Search Console
+
 ## Backups
 
 **Ubicaciones conocidas:** `~/backups/`, `~/backups_admin_v2/`
