@@ -918,6 +918,131 @@ Roles: `superadmin`, `admin`, `inventario`, `armador`.
 - Force HTTPS en cPanel
 - Verificar Google Search Console
 
+### Sesión 10 — 4 oct 2026 (extensión)
+
+**Tema:** Reportes (Por Cliente histórico + tab Gastos) + análisis cuentas clientes
+
+#### 1. Reportes — Tab "Por Cliente" (nuevo)
+
+**Motivación:** ver el estado de cuenta real de cada cliente (quién debe, cuánto, hace cuánto).
+
+**Query histórico (sin filtro de fecha):**
+- Ventas totales históricas del cliente
+- Pagos activos (incluye "Migración histórica" porque es pago real)
+- Saldo = ventas - pagos
+
+**KPIs:**
+- Ventas del período
+- Cobrado del período (sin migración)
+- Saldo pendiente
+- % Cobrado
+
+**Tabla:** cliente, tipo, # ventas, ventas $, # pagos, pagos $, saldo, % cobrado
+**Gráfico:** Top 10 clientes ventas vs cobrado (barras dobles)
+
+**Nota:** se cambió a histórico porque el filtro de fecha mostraba saldos irreales (Pippo's Party aparecía debiendo $27,540 cuando ya había pagado).
+
+**Commit:** 5a93fb7
+
+#### 2. Reportes — Tab "Gastos" (nuevo)
+
+**Motivación:** ver todos los egresos en un solo lugar (nómina + compras + operativos).
+
+**Fuentes:**
+- **Nómina:** empleado_pagos (monto_neto, sin deleted)
+- **Compras:** material_compras excluyendo categorías operativas (14-19)
+- **Gastos operativos:** gastos_operativos (con categoría)
+
+**KPIs (4 cards):**
+- Nómina (púrpura)
+- Compras (verde)
+- Gastos operativos (rosa)
+- **Total gastos** (borde negro destacado)
+
+**Gráfico:** barras apiladas por día (3 colores: púrpura/verde/rosa)
+
+**3 tablas top:**
+- Top 15 empleados con más nómina
+- Compras por categoría
+- Gastos operativos por categoría
+
+**Commit:** 5a93fb7
+
+#### 3. Fix tabs activos con inline styles
+
+**Bug:** los tabs "Por Cliente" y "Gastos" desaparecían al activarse.
+
+**Causa:** las clases `bg-cyan-700` y `bg-rose-700` NO estaban compiladas en `tailwind.css` → fondo transparente + texto blanco = invisible.
+
+**Fix:** cambiar a inline styles generados por PHP:
+```php
+$colores_inline = [
+    "ventas"      => "background:#db2777;color:white",
+    "inventario"  => "background:#4f46e5;color:white",
+    "compras"     => "background:#059669;color:white",
+    "produccion"  => "background:#9333ea;color:white",
+    "ingresos"    => "background:#d97706;color:white",
+    "finanzas"    => "background:#0f172a;color:white",
+    "por_cliente" => "background:#1e293b;color:white",
+    "gastos"      => "background:#f43f5e;color:white",
+];
+];
+
+**Ventaja:** ya no depende de que Tailwind compile las clases.
+
+**Commit:** 5a93fb7
+
+#### 4. Análisis de cuentas de clientes
+
+**Piñatas Sedi (id=1):**
+- Pago duplicado $6,300 en folio PB-20260930195015
+- Borrado el pago id=2 (soft-delete)
+- Saldo final: $0
+
+**Caromelocos (id=5):**
+- Borrados 2 pagos mal asignados ($6,000)
+- Agregado pago parcial $5,300 al folio PB-20260918005810 (id=54)
+- Folio queda parcial ($5,300 / $5,400)
+- Saldo total cliente: $19,300
+
+**Mundo Bolita (id=11):**
+- Borrados 4 pagos ficticios ($13,200) de "Migración histórica"
+- Cliente no ha pagado nada realmente
+- Saldo: $16,200
+
+**Pippo´s Party (id=10):**
+- Verificado: 1 venta ($27,540) y 1 pago ($27,540 migración)
+- Saldo real: $0
+- No se modificó nada
+
+
+#### 5. Backups de esta sesión
+
+- ~/backups/db_sedi_cleanup_20261004_141150/
+- ~/backups/db_carome_cleanup_20261004_134202/
+- ~/backups/db_pago_parcial_carome_20261004_135559/
+- ~/backups/db_mundo_cleanup_20261004_132819/
+- ~/backups/db_test_reversible_20261004_135630/
+- ~/backups/reportes_pre_gastos_*.php
+- ~/backups/reportes_pre_inline_*.php
+- ~/backups/reportes_pre_sed_*.php
+
+**Commit de la sesión:** 5a93fb7
+
+#### 6. Pendientes para próxima sesión
+
+**Continuar análisis de cuentas:**
+- Somos Fiesta ($50,460) — revisar folios pendientes
+- Gallery Fiesta ($28,335) — solo debe folio PB-20261003135954
+- Navifiesta ($20,520) — revisar folios
+- ~28 pagos de "Migración histórica" restantes
+
+**Críticos de seguridad:**
+- Rotar password MySQL + migrar a .env
+- Rotar hashes bcrypt del dump SQL
+- Force HTTPS en cPanel
+- Verificar Google Search Console
+
 ## Backups
 
 **Ubicaciones conocidas:** `~/backups/`, `~/backups_admin_v2/`
