@@ -546,6 +546,113 @@ Roles: `superadmin`, `admin`, `inventario`, `armador`.
 
   - **Commit:** `7e3b674` (4 files changed, 129 insertions, 6 deletions)
 
+### Sesión 7 — 3 oct 2026
+
+**Tema:** Módulo Gastos Operativos + estandarización de formatoMoneda + limpieza de Materiales
+
+#### 1. Módulo Gastos Operativos (nuevo)
+
+**Motivación:** separar gastos operativos (renta, luz, gasolina, etc.) de los materiales de producción. Los gastos operativos se registraban como "materiales" y contaminaban el módulo de Materiales.
+
+**Tablas nuevas:**
+- `gastos_operativos_categorias` (id, nombre, timestamps, deleted_at)
+- `gastos_operativos` (id, categoria_id, concepto, monto, fecha, proveedor, referencia, nota, usuario_id, timestamps, deleted_at)
+
+**Migración:**
+- 6 categorías operativas migradas desde `categorias_materiales` (ids 14-19: Gasolina, Telefonía, Tag Pase, Flete, Estacionamiento, Propinas)
+- 7 registros históricos migrados desde `material_compras` ($4,013.99)
+- +13 categorías nuevas (Renta, Luz/CFE, Agua, Internet, IMSS/Seguro, Contabilidad, Impuestos, Publicidad, Mantenimiento, Limpieza, Herramientas, Comisiones bancarias, Otros operativos)
+- **Total final: 19 categorías operativas**
+
+**Módulo `gastos_operativos.php` (~530 líneas):**
+- KPIs: total mes, total año, # registros, # categorías usadas
+- Filtros: búsqueda, fecha desde/hasta, categoría
+- Tabla con paginación
+- Modal registrar / Modal editar / Form eliminar (soft delete)
+- Botón "Nueva categoría" con anti-duplicados (case-insensitive)
+- Modal crear categoría
+
+**Integración:**
+- `roles.php`: `'gastos_operativos' => ['superadmin', 'admin']`
+- `header.php`: entrada en `$menu_analisis` con ícono `fa-receipt` + título mapeado "Gastos Operativos"
+- `index.php`: `elseif ($modulo === 'gastos_operativos')` + include
+
+**Commit:** `40bf752` (4 files changed, 486 insertions)
+
+#### 2. Fix gradiente de botones (rose→red)
+
+**Problema:** los 3 botones del módulo (Registrar, Guardar gasto, Guardar cambios) usaban `from-rose-500 to-pink-600` que **no estaban compilados en Tailwind** → gradiente lavado/plano.
+
+**Fix:** `from-red-600 to-orange-600` (ambas clases compiladas).
+
+**Commit:** `86f72ba`
+
+#### 3. Botón "Nueva categoría" + handler
+
+- Modal simple: input nombre + guardar
+- Handler POST `crear_categoria` con check anti-duplicados (LOWER comparison)
+- Escape cierra el modal
+- **Commit:** `15fc022` (junto con el fix de formatoMoneda)
+
+#### 4. Estandarización de formatoMoneda (con $)
+
+**Hallazgo:** el helper formatoMoneda estaba definido en 9 archivos distintos, cada uno con if (!function_exists). Como index.php se ejecuta primero, define el helper global, los demas se saltan.
+
+**Bug:** el helper de index.php (linea 162) NO tenia $ en las 2 ramas del return. Ademas, las 2 ramas eran identicas (codigo redundante).
+
+**Efecto:** TODOS los modulos del admin mostraban montos sin $ (Ventas, Ingresos, Gastos Op., Reportes, Empleados).
+
+**Fix en index.php:** las 2 ramas ahora retornan con $, y la segunda con 2 decimales.
+
+**Resultado:** todos los modulos estandarizados con $. Los enteros sin decimales ($4,014), los decimales con 2 ($1,234.56).
+
+**Commit:** 15fc022
+
+#### 5. Limpieza de Materiales (soft-delete de operativos)
+
+**Problema:** tras migrar los gastos operativos a su propia tabla, las 6 categorias operativas y sus 6 materiales seguian visibles en el modulo Materiales, contaminando el dropdown y la lista.
+
+**Solucion - soft-delete:**
+
+| Tabla | IDs | Registros |
+|-------|-----|-----------|
+| categorias_materiales | 14-19 | Gasolina, Telefonia, Tag Pase, Flete, Estacionamiento, Propinas |
+| inventario_materiales | 102, 105, 106, 108, 109, 110 | Gasolina, Telcel, Tag Pase, Flete, Estacionamiento, Propina |
+
+**Backup:** ~/backups/db_pre_soft_delete_operativos_20261003_205357/
+
+**Resultado:**
+- Materiales: 109 a 103 activos
+- Categorias: 19 a 12 activas
+- Historico de material_compras intacto (JOIN no filtra por deleted_at)
+- Cero cambios de codigo (solo BD)
+
+**Rollback disponible:** UPDATE categorias_materiales SET deleted_at = NULL WHERE id IN (14,15,16,17,18,19); UPDATE inventario_materiales SET deleted_at = NULL WHERE id IN (102,105,106,108,109,110);
+
+#### 6. Estado final del sistema
+
+- OK Modulo Gastos Operativos funcional (19 categorias, 7 registros, $4,013.99)
+- OK Boton "Nueva categoria" con anti-duplicados
+- OK 3 botones con gradiente visible (red-600 a orange-600)
+- OK formatoMoneda estandarizado con $ en TODOS los modulos
+- OK Materiales limpio (solo produccion)
+- OK Historico contable intacto (material_compras + pagos_recibidos)
+- OK 3 commits: 40bf752, 86f72ba, 15fc022
+
+#### 7. Pendientes para proxima sesion
+
+- Fase D.1: Reporte Finanzas (ingresos vs gastos) en Reportes - nuevo tab con KPIs, desglose (Materiales prod / Gastos op / Salarios) y grafico de barras
+- Fase D.2: Documentar decisiones del modulo Gastos Op. en MAPA.md
+- Criticos Sesion 7 originales: rotar password MySQL, rotar hashes bcrypt del dump, activar Force HTTPS en cPanel, verificar Google Search Console
+
+#### 8. Backups de esta sesion
+
+- ~/backups/db_gastos_op_20261003_195920/ (pre-creacion de tablas)
+- ~/backups/db_pre_soft_delete_operativos_20261003_205357/ (pre-soft-delete)
+- ~/backups/gastos_op_pre_nueva_cat_20261003_204033.php
+- ~/backups/gastos_op_pre_boton_20261003_202512.php
+- ~/backups/gastos_op_pre_sin_signo_20261003_205044.php
+- ~/backups/index_pre_fix_moneda_20261003_205056.php
 ## Backups
 
 **Ubicaciones conocidas:** `~/backups/`, `~/backups_admin_v2/`
