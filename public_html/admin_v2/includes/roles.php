@@ -15,6 +15,7 @@ return [
     'empleados'     => ['superadmin'],
     'reportes'      => ['superadmin', 'admin', 'inventario'],
     'compras'       => ['superadmin', 'admin'],
+    'gastos_operativos' => ['superadmin', 'admin'],
     'auditoria'     => ['superadmin'],
     'configuracion' => ['superadmin'],
     'usuarios'      => ['superadmin'],

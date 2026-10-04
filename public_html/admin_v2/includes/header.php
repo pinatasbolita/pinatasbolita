@@ -47,6 +47,7 @@ $menu_items = [
 $menu_analisis = [
     ['reportes',      'Reportes',      'fa-chart-line',     $roles_map['reportes']],
     ['compras',       'Compras',       'fa-money-bill-wave', $roles_map['compras']],
+    ['gastos_operativos','Gastos Op.','fa-receipt',        $roles_map['gastos_operativos']],
     ['auditoria',     'Auditoría',     'fa-history',        $roles_map['auditoria']],
     ['configuracion', 'Configuración', 'fa-gear',           $roles_map['configuracion']],
 ];
@@ -90,7 +91,7 @@ $menu_analisis = [
                     <i class="fa-solid fa-bars"></i>
                 </button>
                 <h1 class="text-base lg:text-lg font-bold text-slate-900 capitalize">
-                    <?= htmlspecialchars(['inicio' => 'Panel de control', 'pagos_clientes' => 'Ingresos'][$modulo] ?? $modulo) ?>
+                    <?= htmlspecialchars(['inicio' => 'Panel de control', 'pagos_clientes' => 'Ingresos', 'gastos_operativos' => 'Gastos Operativos'][$modulo] ?? $modulo) ?>
                 </h1>
             </div>
 

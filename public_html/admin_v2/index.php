@@ -350,6 +350,8 @@ include __DIR__ . '/includes/header.php';
     <?php include __DIR__ . '/pagos_clientes.php'; ?>
 <?php elseif ($modulo === 'compras'): ?>
     <?php include __DIR__ . '/compras.php'; ?>
+<?php elseif ($modulo === 'gastos_operativos'): ?>
+    <?php include __DIR__ . '/gastos_operativos.php'; ?>
 <?php elseif ($modulo === 'configuracion'): ?>
     <?php include __DIR__ . '/configuracion.php'; ?>
 <?php elseif ($modulo === 'materiales'): ?>
