@@ -653,6 +653,38 @@ Roles: `superadmin`, `admin`, `inventario`, `armador`.
 - ~/backups/gastos_op_pre_boton_20261003_202512.php
 - ~/backups/gastos_op_pre_sin_signo_20261003_205044.php
 - ~/backups/index_pre_fix_moneda_20261003_205056.php
+
+#### 9. Reporte Finanzas (agregado despues del commit inicial)
+
+**Motivacion:** el usuario queria ver ingresos vs gastos en un solo reporte para saber si el negocio es rentable en el periodo.
+
+**Decisiones tomadas:**
+- Ingresos = cash-flow real (solo pagos_recibidos, excluye migracion historica)
+- Gastos = materiales de produccion + gastos operativos + salarios
+- Salarios por fecha_pago (no semana_inicio)
+
+**Nuevo tab en Reportes:** "Finanzas" (6to tab)
+
+**Contenido:**
+- KPIs (4 cards): Ingresos | Gastos totales | Balance | Margen
+- Desglose de gastos: Materiales produccion + Gastos operativos + Salarios = Total
+- Grafico de barras: Ingresos (verde) vs Gastos (rojo) por dia
+
+**Exclusiones criticas:**
+- Migracion historica (160,390 de septiembre) NO cuenta como ingreso del periodo
+  - Filtro: `(nota IS NULL OR nota <> 'Migracion historica')`
+- Los 7 registros historicos de gastos operativos en material_compras (categorias 14-19) NO cuentan como materiales de produccion
+  - Filtro: `categoria_id NOT IN (14,15,16,17,18,19)`
+
+**Archivo:** reportes.php (967 a 1232 lineas, +265)
+
+**Commit:** 58de740
+
+#### 10. Backups adicionales (post-commit dff2cb5)
+
+- ~/backups/reportes_pre_finanzas_20261003_211150.php (antes del tab Finanzas)
+- ~/backups/mapa_pre_update_modulos_20261003_2XXXX.md (antes de actualizar MAPA.md)
+
 ## Backups
 
 **Ubicaciones conocidas:** `~/backups/`, `~/backups_admin_v2/`

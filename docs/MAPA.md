@@ -100,20 +100,22 @@ Estos archivos son del admin clásico v1. **Ninguno está incluido desde admin_v
 | `includes/header.php` | Layout: menú lateral, logo, nombre de usuario, breadcrumbs |
 | `includes/footer.php` | JS UX: CMDK (Ctrl+K), preservar scroll, reloj, tachecito |
 
-### 4.3 Módulos vista (10)
+### 4.3 Módulos vista (12)
 
 | Módulo | Tamaño | Roles permitidos |
 |---|---|---|
-| `ventas.php` | 1171 líneas | superadmin, admin |
-| `inventario.php` | 711 líneas | superadmin, admin, inventario |
-| `materiales.php` | 1017 líneas | superadmin, admin, inventario |
-| `produccion.php` | 1230 líneas | superadmin, admin, armador |
-| `clientes.php` | 571 líneas | superadmin, admin |
-| `empleados.php` | 1169 líneas | superadmin |
-| `reportes.php` | 727 líneas | superadmin, admin, inventario |
-| `compras.php` | 472 líneas | superadmin, admin |
-| `auditoria.php` | 513 líneas | superadmin |
-| `configuracion.php` | 1445 líneas | superadmin |
+| `ventas.php` | 1230 líneas | superadmin, admin |
+| `inventario.php` | 712 líneas | superadmin, admin, inventario |
+| `materiales.php` | 1115 líneas | superadmin, admin, inventario |
+| `produccion.php` | 1330 líneas | superadmin, admin, armador |
+| `clientes.php` | 572 líneas | superadmin, admin |
+| `pagos_clientes.php` | 605 líneas | superadmin, admin |
+| `empleados.php` | 1175 líneas | superadmin |
+| `reportes.php` | 1232 líneas | superadmin, admin, inventario |
+| `compras.php` | 473 líneas | superadmin, admin |
+| `gastos_operativos.php` | 532 líneas | superadmin, admin |
+| `auditoria.php` | 514 líneas | superadmin |
+| `configuracion.php` | 1442 líneas | superadmin |
 
 ### 4.4 Endpoints AJAX/POST/CSV
 
