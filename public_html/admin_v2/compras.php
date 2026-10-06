@@ -417,7 +417,7 @@ $exito = $_GET['exito'] ?? '';
                             </td>
                             <td class="px-3 py-3 text-center">
                                 <button type="button"
-                                        onclick='abrirModalEditarCompra(<?= htmlspecialchars(json_encode(["id" => $c["id"], "nombre_material" => $c["nombre_material"], "cantidad" => $c["cantidad"], "unidad" => $c["unidad"], "precio_unitario" => $c["precio_unitario"], "proveedor" => $c["proveedor"], "nota" => $c["nota"], "tipo_documento" => $c["tipo_documento"], "folio_documento" => $c["folio_documento"]], JSON_HEX_APOS | JSON_HEX_QUOT), ENT_QUOTES) ?>)'
+                                        onclick='abrirModalEditarCompra(<?= htmlspecialchars(json_encode(["id" => $c["id"], "nombre_material" => $c["nombre_material"], "cantidad" => $c["cantidad"], "unidad" => $c["unidad"], "precio_unitario" => $c["precio_unitario"], "proveedor" => $c["proveedor"], "proveedor_id" => $c["proveedor_id"], "nota" => $c["nota"], "tipo_documento" => $c["tipo_documento"], "folio_documento" => $c["folio_documento"], "fecha_compra" => $c["fecha_compra"]], JSON_HEX_APOS | JSON_HEX_QUOT), ENT_QUOTES) ?>)'
                                         class="text-slate-400 hover:text-pink-600 transition"
                                         title="Editar compra">
                                     <i class="fa-solid fa-pen"></i>
@@ -539,11 +539,15 @@ $exito = $_GET['exito'] ?? '';
                     <input type="number" id="edit-precio" step="0.01" min="0" required class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-500 text-sm">
                 </div>
                 <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1">Fecha de compra *</label>
+                    <input type="datetime-local" id="edit-fecha-compra" required class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-500 text-sm">
+                </div>
+                <div>
                     <label class="block text-xs font-bold text-slate-600 mb-1">Proveedor</label>
                     <select id="edit-proveedor" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-500 text-sm">
-                        <option value="">-- Sin proveedor --</option>
+                        <option value="0">-- Sin proveedor --</option>
                         <?php foreach ($lista_proveedores as $p): ?>
-                            <option value="<?= htmlspecialchars($p['nombre']) ?>"><?= htmlspecialchars($p['nombre']) ?></option>
+                            <option value="<?= intval($p['id']) ?>"><?= htmlspecialchars($p['nombre']) ?></option>
                         <?php endforeach; ?>
                     </select>
                 </div>
@@ -604,10 +608,14 @@ function abrirModalEditarCompra(data) {
     document.getElementById('edit-cantidad').value        = data.cantidad;
     document.getElementById('edit-unidad').value          = data.unidad;
     document.getElementById('edit-precio').value          = data.precio_unitario;
-    document.getElementById('edit-proveedor').value       = data.proveedor || '';
+    document.getElementById('edit-proveedor').value       = data.proveedor_id || 0;
     document.getElementById('edit-tipo-doc').value        = data.tipo_documento || 'ninguno';
     document.getElementById('edit-folio').value           = data.folio_documento || '';
     document.getElementById('edit-nota').value            = data.nota || '';
+    // Prellenar fecha (convertir 'YYYY-MM-DD HH:MM:SS' a 'YYYY-MM-DDTHH:MM')
+    if (data.fecha_compra) {
+        document.getElementById('edit-fecha-compra').value = data.fecha_compra.replace(' ', 'T').substring(0, 16);
+    }
     document.getElementById('edit-mensaje').classList.add('hidden');
     document.getElementById('modal-editar-compra').classList.remove('hidden');
 }
@@ -620,9 +628,10 @@ document.getElementById('form-editar-compra').addEventListener('submit', async f
     fd.append('csrf_token', '<?= $csrf_token ?>');
     fd.append('compra_id', document.getElementById('edit-compra-id').value);
     fd.append('cantidad', document.getElementById('edit-cantidad').value);
+    fd.append('fecha_compra', document.getElementById('edit-fecha-compra').value.replace('T', ' ') + ':00');
     fd.append('unidad', document.getElementById('edit-unidad').value);
     fd.append('precio_unitario', document.getElementById('edit-precio').value);
-    fd.append('proveedor', document.getElementById('edit-proveedor').value);
+    fd.append('proveedor_id', document.getElementById('edit-proveedor').value);
     fd.append('nota', document.getElementById('edit-nota').value);
     fd.append('tipo_documento', document.getElementById('edit-tipo-doc').value);
     fd.append('folio_documento', document.getElementById('edit-folio').value);

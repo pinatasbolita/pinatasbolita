@@ -32,8 +32,18 @@ $compra_id       = intval($_POST['compra_id'] ?? 0);
 $cantidad        = floatval($_POST['cantidad'] ?? 0);
 $unidad          = trim($_POST['unidad'] ?? 'pieza');
 $precio_unitario = floatval($_POST['precio_unitario'] ?? 0);
-$proveedor       = trim($_POST['proveedor'] ?? '');
+$proveedor_id    = intval($_POST['proveedor_id'] ?? 0);
+$proveedor = null;
+if ($proveedor_id > 0) {
+    $stmt_pv = $conexion->prepare("SELECT nombre FROM proveedores WHERE id = ? AND deleted_at IS NULL");
+    $stmt_pv->bind_param('i', $proveedor_id);
+    $stmt_pv->execute();
+    $row_pv = $stmt_pv->get_result()->fetch_assoc();
+    $stmt_pv->close();
+    if ($row_pv) { $proveedor = $row_pv['nombre']; } else { $proveedor_id = 0; }
+}
 $nota            = trim($_POST['nota'] ?? '');
+$fecha_compra    = trim($_POST['fecha_compra'] ?? '');
 $tipo_documento    = trim($_POST['tipo_documento'] ?? 'ninguno');
 $folio_documento   = trim($_POST['folio_documento'] ?? '');
 $fecha_documento   = trim($_POST['fecha_documento'] ?? '');
@@ -81,125 +91,17 @@ try {
     $stmt = $conexion->prepare("
         UPDATE material_compras
         SET cantidad = ?, unidad = ?, precio_unitario = ?, subtotal = ?,
-            proveedor = ?, nota = ?,
-            tipo_documento = ?, folio_documento = ?, fecha_documento = ?, monto_documento = ?
+            proveedor = ?, proveedor_id = ?, nota = ?,
+            tipo_documento = ?, folio_documento = ?, fecha_documento = ?, monto_documento = ?,
+            fecha_compra = ?
         WHERE id = ?
     ");
     $stmt->bind_param(
-        'dsdsssssssi',
+        'dsdssssssssii',
         $cantidad, $unidad, $precio_unitario, $subtotal,
-        $proveedor, $nota,
+        $proveedor, $proveedor_id, $nota,
         $tipo_documento, $folio_documento, $fecha_documento, $monto_documento,
-        $compra_id
-    );
-    $stmt->execute();
-    $stmt->close();
-
-    // 3. Ajustar inventario_materiales
-    //    - cantidad_estimada += delta
-    //    - si esta es la compra mas reciente del material → actualizar precio_ultimo
-    $stmt = $conexion->prepare("SELECT id FROM material_compras WHERE material_id = ? ORDER BY fecha_compra DESC, id DESC LIMIT 1");
-    $stmt->bind_param('i', $material_id);
-    $stmt->execute();
-    $ultima = $stmt->get_result()->fetch_assoc();
-    $stmt->close();
-
-    $es_ultima = ($ultima && intval($ultima['id']) === $compra_id);
-
-    if ($es_ultima) {
-        $stmt = $conexion->prepare("
-            UPDATE inventario_materiales
-            SET cantidad_estimada = COALESCE(cantidad_estimada, 0) + ?,
-                precio_ultimo = ?,
-                unidad = ?
-            WHERE id = ?
-        ");
-        $stmt->bind_param('ddsi', $delta_cant, $precio_unitario, $unidad, $material_id);
-    } else {
-        $stmt = $conexion->prepare("
-            UPDATE inventario_materiales
-            SET cantidad_estimada = COALESCE(cantidad_estimada, 0) + ?
-            WHERE id = ?
-        ");
-        $stmt->bind_param('di', $delta_cant, $material_id);
-    }
-    $stmt->execute();
-    $stmt->close();
-
-    // 4. Auditoria
-    $detalle_antes = [
-        'cantidad'        => $cant_orig,
-        'unidad'          => $orig['unidad'],
-        'precio_unitario' => floatval($orig['precio_unitario']),
-        'subtotal'        => floatval($orig['subtotal']),
-        'proveedor'       => $orig['proveedor'],
-        'nota'            => $orig['nota'],
-        'tipo_documento'  => $orig['tipo_documento'],
-        'folio_documento' => $orig['folio_documento'],
-    ];
-    $detalle_nuevo = [
-        'cantidad'        => $cantidad,
-        'unidad'          => $unidad,
-        'precio_unitario' => $precio_unitario,
-        'subtotal'        => $subtotal,
-        'proveedor'       => $proveedor,
-        'nota'            => $nota,
-        'tipo_documento'  => $tipo_documento,
-        'folio_documento' => $folio_documento,
-    ];
-    registrar_auditoria($conexion, 'material_compras', $compra_id, 'UPDATE', $detalle_antes, $detalle_nuevo);
-
-    $conexion->commit();
-    $conexion->close();
-
-    echo json_encode([
-        'ok'        => true,
-        'compra_id' => $compra_id,
-        'subtotal'  => $subtotal,
-        'delta'     => $delta_cant,
-    ]);
-
-} catch (Exception $e) {
-    $conexion->rollback();
-    error_log('Error editar_compra: ' . $e->getMessage());
-    http_response_code(500);
-    echo json_encode(['error' => 'Error al editar la compra']);
-}
-
-$conexion->begin_transaction();
-
-try {
-    // 1. Leer compra original + verificar que existe
-    $stmt = $conexion->prepare("SELECT * FROM material_compras WHERE id = ?");
-    $stmt->bind_param('i', $compra_id);
-    $stmt->execute();
-    $orig = $stmt->get_result()->fetch_assoc();
-    $stmt->close();
-
-    if (!$orig) {
-        $conexion->rollback();
-        http_response_code(404);
-        echo json_encode(['error' => 'Compra no encontrada']);
-        exit;
-    }
-
-    $material_id  = intval($orig['material_id']);
-    $cant_orig    = floatval($orig['cantidad']);
-    $delta_cant   = $cantidad - $cant_orig;
-
-    // 2. UPDATE en material_compras
-    $stmt = $conexion->prepare("
-        UPDATE material_compras
-        SET cantidad = ?, unidad = ?, precio_unitario = ?, subtotal = ?,
-            proveedor = ?, nota = ?,
-            tipo_documento = ?, folio_documento = ?, fecha_documento = ?, monto_documento = ?
-        WHERE id = ?
-    ");
-    $stmt->bind_param(
-        'dsdsssssssi',
-        $cantidad, $unidad, $precio_unitario, $subtotal,
-        $proveedor, $nota,
-        $tipo_documento, $folio_documento, $fecha_documento, $monto_documento,
+        $fecha_compra,
         $compra_id
     );
     $stmt->execute();
