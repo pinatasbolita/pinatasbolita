@@ -1162,6 +1162,118 @@ Motivo: el usuario indicó que no usa el campo `cantidad_estimada` como inventar
 - Force HTTPS en cPanel
 - Verificar Google Search Console
 
+### Sesión 12 — 6 oct 2026
+
+**Tema:** Formato de impresión tipo ticket 58mm para impresora térmica
+
+#### 1. Motivación
+
+El usuario tiene una impresora térmica POS58 (5.8 cm de ancho) y necesita imprimir la nota de remisión en ese formato, además del formato carta actual.
+
+#### 2. Solución implementada
+
+**Mismo archivo, dos formatos:**
+
+| URL | Formato | Uso |
+|-----|---------|-----|
+| `imprimir_remision.php?folio=X` | Carta (default) | Impresora normal |
+| `imprimir_remision.php?folio=X&formato=ticket` | Ticket 58mm | Impresora térmica |
+
+**Cambios en `imprimir_remision.php`:**
+- Nueva variable `$formato` detectada al inicio (`carta` o `ticket`)
+- CSS condicional con clase `body.ticket-mode` (ancho 58mm, fuente monoespaciada Courier, todo en negro)
+- HTML condicional: `if ($formato === 'ticket')` muestra layout compacto
+- El formato carta queda intacto con su diseño original
+
+**Estructura del ticket:**
+- Logo PNG (`Logo Icono PB.png`, 18mm, filtro grayscale)
+- Título PIÑATAS BOLITA + subtítulo + URL
+- Info: folio, fecha, impresión
+- Cliente
+- Tabla productos: Cant / Producto / Subtotal
+- Total piezas + Total a pagar
+- Nota sobre IVA
+- Firmas: Entregó / Recibió
+- Leyenda "Mercancía revisada y entregada en buenas condiciones"
+
+**Cambios en `ventas.php`:**
+- Mini botón 🧾 junto al folio en la tabla (abre ticket en nueva pestaña)
+- Botón 🧾 grande en la barra de acciones (junto al 🖨️ de remisión)
+- Tooltips diferenciados: "Imprimir remisión (carta)" vs "Imprimir ticket (58mm)"
+
+#### 3. Detalles técnicos
+
+**Impresora:**
+- Modelo: POS58
+- IP: 10.0.0.6
+- Chrome la detecta automáticamente como "POS58 10.0.0.6"
+- Al imprimir, el usuario elige esa impresora
+
+**Logo:**
+- Archivo: `Logo Icono PB.png` (4 KB)
+- Tamaño: 18mm
+- Filtro CSS: `grayscale(100%) contrast(1.5)` (bueno para B/N térmica)
+
+**CSS ticket:**
+- `body.ticket-mode` — ancho 58mm
+- `@page size: 58mm auto` (al imprimir)
+- `font-family: 'Courier New', monospace`
+- Fuente 11px base, 10px tabla
+- `hr` con `border-top: 1px dashed #000`
+
+#### 4. Bug encontrado en el proceso
+
+**CRLF (Windows line endings):**
+- El archivo tenía `\r\n` en lugar de `\n`
+- Los anchors de los scripts PHP no coincidían al principio
+- Solución: incluir `\r\n` en los anchors o usar anclas simples
+
+#### 5. Estado del sistema
+
+- Formato carta: sigue funcionando como antes
+- Formato ticket: nuevo, funcional
+- Botones: visibles en ventas.php en 2 ubicaciones
+- Commit: c80c98e
+
+#### 6. Pendiente de pruebas
+
+**No se ha probado aún en impresora física.** El usuario lo hará más tarde.
+Posibles ajustes pendientes:
+- Tamaño de fuente
+- Espaciado
+- Cortes de línea
+- Velocidad de impresión
+
+#### 7. Backups de la sesión
+
+- ~/backups/imprimir_remision_pre_ticket_*.php
+- ~/backups/imprimir_remision_pre_ticket_css_*.php
+- ~/backups/imprimir_remision_pre_ticket_html_*.php
+- ~/backups/imprimir_remision_pre_logo_ticket_*.php
+- ~/backups/imprimir_remision_pre_logo_18_*.php
+- ~/backups/ventas_pre_btn_ticket_*.php
+
+**Commit:** c80c98e
+
+#### 8. Pendientes para próxima sesión
+
+**Probar impresión física** del ticket en la POS58.
+
+**Continuar análisis de cuentas:**
+- Somos Fiesta ($50,460)
+- Gallery Fiesta ($28,335)
+- Navifiesta ($20,520)
+- ~28 pagos de "Migración histórica" restantes
+
+**Filtro de proveedores en compras:**
+- Cambiar de `DISTINCT proveedor` a tabla `proveedores`
+
+**Críticos de seguridad:**
+- Rotar password MySQL + migrar a .env
+- Rotar hashes bcrypt
+- Force HTTPS en cPanel
+- Verificar Google Search Console
+
 ## Backups
 
 **Ubicaciones conocidas:** `~/backups/`, `~/backups_admin_v2/`
