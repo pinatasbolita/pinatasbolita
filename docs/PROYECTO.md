@@ -1043,6 +1043,125 @@ $colores_inline = [
 - Force HTTPS en cPanel
 - Verificar Google Search Console
 
+### Sesión 11 — 5 oct 2026
+
+**Tema:** Botones eliminar (Materiales + Compras) + Dropdown proveedores + Fixes
+
+#### 1. Materiales — Botón eliminar (soft-delete)
+
+**Motivación:** poder dar de baja materiales que pierden vigencia sin perder el histórico de compras.
+
+**Cambios:**
+- Nuevo endpoint `eliminar_material.php`
+- Botón 🗑️ en cada fila de materiales (junto al lápiz)
+- Confirmación antes de borrar
+- Al borrar: `deleted_at = NOW()` (soft-delete)
+- Las compras históricas del material siguen visibles (JOIN usa LEFT JOIN)
+- Cambios en queries: filtro `deleted_at IS NULL` en la lista principal
+
+**Commit:** 7fa1b65
+
+
+#### 2. Compras — Botón eliminar (soft-delete + reverso inventario)
+
+**Cambios en BD:**
+- `ALTER TABLE material_compras ADD COLUMN deleted_at DATETIME`
+
+**Endpoints nuevos:**
+- `eliminar_compra.php` — soft-delete + revertir `cantidad_estimada` del material
+
+**Cambios en compras.php:**
+- Botón 🗑️ en cada fila (junto al lápiz)
+- Confirmación con datos de la compra
+- Al borrar: `deleted_at = NOW()` + resta `cantidad` de `inventario_materiales.cantidad_estimada`
+- Todas las queries (5 en compras.php + 8 en reportes.php) filtran `deleted_at IS NULL`
+
+**Commit:** 7bcc231
+
+#### 3. Compras — Dropdown de proveedores
+
+**Motivación:** el modal Editar tenía input de texto libre. Los proveedores ya están en la tabla `proveedores` (se gestionan en Configuración).
+
+**Cambios en compras.php:**
+- Query `$lista_proveedores` (activos)
+- Modal Editar: `<input>` → `<select>` con los 20 proveedores
+- Value del option = `$p['id']` (proveedor_id)
+
+**Cambios en editar_compra.php:**
+- Recibe `proveedor_id` del POST
+- Resuelve el nombre desde `proveedores`
+- UPDATE incluye `proveedor_id` + `proveedor` (denormalizado)
+
+**Commit:** a1d8f28
+
+
+#### 4. Compras — Campo Fecha editable en modal
+
+**Motivación:** hubo un registro con fecha futura (06/10) que no se podía corregir.
+
+**Cambios en compras.php:**
+- Nuevo input `datetime-local` en modal Editar (`edit-fecha-compra`)
+- Se prellena con la fecha de la compra
+- Se envía en el POST
+
+**Cambios en editar_compra.php:**
+- Recibe `fecha_compra` del POST y actualiza el registro
+
+**Commit:** a1d8f28
+
+#### 5. Fixes de datos
+
+**Material "Rosa" (id=96) mal categorizado:**
+- Estaba en Fieltro (categoría 7)
+- Movido a Fomi (categoría 6)
+- Afectaba la compra id=1 ($575, proveedor "Fomi La Loba")
+- Backup: `~/backups/db_fix_rosa96_20261005_221211/`
+
+**Compra id=45 con fecha futura:**
+- `fecha_compra` era 2026-10-06 (futuro)
+- Corregida a 2026-10-05 (fecha del created_at)
+- Backup: `~/backups/db_fix_fecha45_20261005_221941/`
+
+#### 6. Fix archivo editar_compra.php duplicado
+
+**Bug:** el archivo tenía 282 líneas (2 bloques de la misma lógica). Eso causaba posible doble ejecución.
+
+**Fix:** truncado a 170 líneas (solo el primer bloque).
+- 1 sola `begin_transaction`
+- 1 solo `UPDATE material_compras`
+- Sintaxis OK
+
+**Commit:** a1d8f28
+
+#### 7. Ajustes UX
+
+**Mensaje al eliminar compra:**
+- Antes: "Compra eliminada. Se restaron X del inventario."
+- Después: "Compra eliminada correctamente. El registro ya no aparecerá en listados ni reportes."
+
+Motivo: el usuario indicó que no usa el campo `cantidad_estimada` como inventario real. Aunque el sistema sí lo revierte internamente, el mensaje ahora es más preciso.
+
+**Commit:** 0099641
+
+
+#### 8. Pendientes para próxima sesión
+
+**Continuar análisis de cuentas:**
+- Somos Fiesta ($50,460) — revisar folios pendientes
+- Gallery Fiesta ($28,335) — solo debe folio PB-20261003135954
+- Navifiesta ($20,520) — revisar folios
+- ~28 pagos de "Migración histórica" restantes
+
+**Filtro de proveedores en compras:**
+- Actualmente usa `SELECT DISTINCT proveedor FROM material_compras`
+- Cambiar a tabla `proveedores` para que aparezcan TODOS los activos
+
+**Críticos de seguridad:**
+- Rotar password MySQL + migrar a .env
+- Rotar hashes bcrypt del dump SQL
+- Force HTTPS en cPanel
+- Verificar Google Search Console
+
 ## Backups
 
 **Ubicaciones conocidas:** `~/backups/`, `~/backups_admin_v2/`
