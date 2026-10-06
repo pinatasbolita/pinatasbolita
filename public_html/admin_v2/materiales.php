@@ -176,28 +176,28 @@ $error = $_GET['error'] ?? '';
             <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Materiales</span>
             <i class="fa-solid fa-cubes-stacked text-pink-500"></i>
         </div>
-        <div class="text-2xl font-black text-slate-900 num"><?= number_format($kpi['total']) ?></div>
+        <div class="text-xl md:text-2xl font-black text-slate-900 num"><?= number_format($kpi['total']) ?></div>
     </div>
     <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
         <div class="flex items-center justify-between mb-2">
             <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Críticos</span>
             <i class="fa-solid fa-triangle-exclamation text-orange-500"></i>
         </div>
-        <div class="text-2xl font-black text-orange-600 num"><?= number_format($kpi['critico']) ?></div>
+        <div class="text-xl md:text-2xl font-black text-orange-600 num"><?= number_format($kpi['critico']) ?></div>
     </div>
     <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
         <div class="flex items-center justify-between mb-2">
             <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Urgentes</span>
             <i class="fa-solid fa-fire text-red-500"></i>
         </div>
-        <div class="text-2xl font-black text-red-600 num"><?= number_format($kpi['urgentes']) ?></div>
+        <div class="text-xl md:text-2xl font-black text-red-600 num"><?= number_format($kpi['urgentes']) ?></div>
     </div>
     <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
         <div class="flex items-center justify-between mb-2">
             <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Por comprar</span>
             <i class="fa-solid fa-cart-shopping text-indigo-500"></i>
         </div>
-        <div class="text-2xl font-black text-indigo-600 num"><?= number_format($kpi['comprar']) ?></div>
+        <div class="text-xl md:text-2xl font-black text-indigo-600 num"><?= number_format($kpi['comprar']) ?></div>
     </div>
 </div>
 
@@ -530,6 +530,12 @@ function imprimirReporteMat() {
                                         <span class="w-6 h-6 inline-flex items-center justify-center rounded-md bg-slate-50 hover:bg-blue-100 text-slate-400 hover:text-blue-600 text-[9px] transition">
                                             <i class="fa-solid fa-pen"></i>
                                         </span>
+                                        <button type="button"
+                                                onclick="event.stopPropagation(); confirmarEliminarMaterial(<?= intval($m['id']) ?>, '<?= htmlspecialchars(addslashes($m['nombre_material'])) ?>')"
+                                                class="w-6 h-6 inline-flex items-center justify-center rounded-md bg-slate-50 hover:bg-red-100 text-slate-400 hover:text-red-600 text-[9px] transition"
+                                                title="Eliminar material">
+                                            <i class="fa-solid fa-trash"></i>
+                                        </button>
                                     </div>
                                 </div>
                             </div>
@@ -820,7 +826,7 @@ function imprimirReporteMat() {
             <div class="border-t border-slate-200 p-4 shrink-0 bg-slate-50">
                 <div class="flex justify-between items-center mb-3">
                     <span class="text-xs font-bold text-slate-500 uppercase tracking-wider">Subtotal</span>
-                    <span class="text-2xl font-black text-emerald-600 num">$<span id="compra-subtotal">0.00</span></span>
+                    <span class="text-xl md:text-2xl font-black text-emerald-600 num">$<span id="compra-subtotal">0.00</span></span>
                 </div>
                 <div class="flex gap-2">
                     <button type="button" onclick="cerrarModalCompra()"
@@ -955,6 +961,24 @@ function imprimirReporteMat() {
     function cerrarModalMaterial() {
         document.getElementById('modal-material').classList.add('hidden');
         document.body.style.overflow = '';
+    }
+
+    // ─── Eliminar material ──────────────────────────────────────
+    function confirmarEliminarMaterial(id, nombre) {
+        if (!confirm('¿Eliminar el material "' + nombre + '"?\n\nSe ocultará de la lista pero las compras históricas se conservan.')) return;
+        var fd = new FormData();
+        fd.append('id', id);
+        fetch('eliminar_material.php', { method: 'POST', body: fd })
+            .then(r => r.json())
+            .then(data => {
+                if (data.ok) {
+                    alert('Material eliminado.' + (data.compras_historicas > 0 ? '\n\nSe conservan ' + data.compras_historicas + ' compras históricas.' : ''));
+                    location.reload();
+                } else {
+                    alert('Error: ' + (data.error || 'desconocido'));
+                }
+            })
+            .catch(() => alert('Error de conexión'));
     }
 
     // ─── Toggle urgente/comprar vía AJAX ───────────────────
