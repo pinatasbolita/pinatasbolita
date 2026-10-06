@@ -70,6 +70,8 @@ try {
 
 date_default_timezone_set('America/Mexico_City');
 $fecha_impresion = date('d/m/Y H:i');
+$formato = trim($_GET['formato'] ?? 'carta');
+if (!in_array($formato, ['carta', 'ticket'], true)) $formato = 'carta';
 ?>
 <!DOCTYPE html>
 <html lang="es-MX">
@@ -131,10 +133,177 @@ $fecha_impresion = date('d/m/Y H:i');
                 width: auto !important;
             }
         }
+        /* ═══ FORMATO TICKET 58mm ═══ */
+        body.ticket-mode {
+            font-family: 'Courier New', monospace;
+            width: 58mm;
+            max-width: 58mm;
+            margin: 0 auto;
+            padding: 0;
+            background: #fff;
+            color: #000;
+            font-size: 11px;
+            line-height: 1.15;
+        }
+        body.ticket-mode .no-print {
+            display: none !important;
+        }
+        body.ticket-mode .ticket-container {
+            width: 54mm;
+            padding: 1mm 2mm;
+            margin: 0 auto;
+        }
+        body.ticket-mode .ticket-center { text-align: center; }
+        body.ticket-mode .ticket-right { text-align: right; }
+        body.ticket-mode .ticket-title { font-size: 12px; font-weight: bold; }
+        body.ticket-mode .ticket-sub { font-size: 10px; }
+        body.ticket-mode .ticket-hr {
+            border: none;
+            border-top: 1px dashed #000;
+            margin: 2mm 0;
+        }
+        body.ticket-mode table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 10px;
+        }
+        body.ticket-mode th {
+            text-align: left;
+            font-size: 9px;
+            border-bottom: 1px solid #000;
+            padding: 1mm 0;
+        }
+        body.ticket-mode td {
+            padding: 0.5mm 0;
+            vertical-align: top;
+        }
+        body.ticket-mode .ticket-total {
+            font-size: 12px;
+            font-weight: bold;
+        }
+        @media print {
+            body.ticket-mode {
+                width: 58mm !important;
+                max-width: 58mm !important;
+            }
+            body.ticket-mode .ticket-container {
+                width: 54mm !important;
+                padding: 0 !important;
+            }
+            body.ticket-mode @page {
+                size: 58mm auto;
+                margin: 0;
+            }
+        }
     </style>
 </head>
-<body class="p-2 sm:p-4 flex flex-col items-center min-h-screen">
+<body class="<?= $formato === 'ticket' ? 'ticket-mode' : 'p-2 sm:p-4 flex flex-col items-center min-h-screen' ?>">
 
+    <?php if ($formato === 'ticket'): ?>
+    <!-- ═══ FORMATO TICKET 58mm ═══ -->
+    <div class="ticket-container">
+
+        <!-- Header -->
+        <div class="ticket-center">
+            <img src="https://pinatasbolita.com/Logo%20Icono%20PB.png" alt="Piñatas Bolita" style="width: 18mm; max-width: 18mm; height: auto; display: block; margin: 0 auto 1mm auto; filter: grayscale(100%) contrast(1.5);">
+            <div class="ticket-title">PIÑATAS BOLITA</div>
+            <div class="ticket-sub">Piñatas Artesanales Mexicanas</div>
+            <div class="ticket-sub">www.pinatasbolita.com</div>
+        </div>
+
+        <hr class="ticket-hr">
+
+        <!-- Info venta -->
+        <div>
+            <div><b>Folio:</b> <?= htmlspecialchars($v['folio_venta']) ?></div>
+            <div><b>Fecha:</b> <?= date('d/m/Y H:i', strtotime($v['fecha_venta'])) ?></div>
+            <div><b>Impresión:</b> <?= $fecha_impresion ?></div>
+        </div>
+
+        <hr class="ticket-hr">
+
+        <!-- Cliente -->
+        <div>
+            <div><b>Cliente:</b></div>
+            <div><?= htmlspecialchars($nombre_cliente_completo) ?></div>
+        </div>
+
+        <hr class="ticket-hr">
+
+        <!-- Productos -->
+        <table>
+            <thead>
+                <tr>
+                    <th style="width: 8mm;">Cant</th>
+                    <th>Producto</th>
+                    <th style="width: 15mm; text-align: right;">Subtot</th>
+                </tr>
+            </thead>
+            <tbody>
+                <?php 
+                $res_det->data_seek(0);
+                while ($item = $res_det->fetch_assoc()): ?>
+                    <tr>
+                        <td><?= intval($item['cantidad']) ?></td>
+                        <td><?= htmlspecialchars(mb_strimwidth($item['nombre'], 0, 18, '…')) ?></td>
+                        <td style="text-align: right;">$<?= formatoMoneda($item['subtotal']) ?></td>
+                    </tr>
+                <?php endwhile; ?>
+            </tbody>
+        </table>
+
+        <hr class="ticket-hr">
+
+        <!-- Totales -->
+        <div>
+            <div style="display: flex; justify-content: space-between;">
+                <span>Total piezas:</span>
+                <span><b><?= $v['total_piezas'] ?></b></span>
+            </div>
+            <div style="display: flex; justify-content: space-between; margin-top: 1mm;" class="ticket-total">
+                <span>TOTAL:</span>
+                <span>$<?= formatoMoneda($v['precio_de_venta']) ?></span>
+            </div>
+        </div>
+
+        <hr class="ticket-hr">
+
+        <!-- Nota -->
+        <div class="ticket-sub ticket-center">
+            Si requiere factura, se deberá<br>
+            agregar el IVA correspondiente.
+        </div>
+        <div class="ticket-sub ticket-center" style="margin-top: 2mm;">
+            ¡Gracias por su preferencia!
+        </div>
+
+        <hr class="ticket-hr">
+
+        <!-- Firmas -->
+        <div class="ticket-sub" style="margin-top: 4mm;">
+            <div style="display: flex; justify-content: space-between;">
+                <div style="width: 45%; border-top: 1px solid #000; text-align: center; padding-top: 1mm;">Entregó</div>
+                <div style="width: 45%; border-top: 1px solid #000; text-align: center; padding-top: 1mm;">Recibió</div>
+            </div>
+        </div>
+
+        <div class="ticket-sub ticket-center" style="margin-top: 3mm;">
+            Mercancía revisada y entregada<br>en buenas condiciones.
+        </div>
+
+        <br>
+        <div class="ticket-center">
+            <button onclick="window.print()" class="no-print" style="padding: 4px 12px; background: #D90D98; color: white; border: none; border-radius: 4px; font-weight: bold; margin: 4px;">
+                Imprimir ticket
+            </button>
+            <a href="<?= htmlspecialchars($url_volver) ?>" class="no-print" style="padding: 4px 12px; background: #eee; color: #333; border-radius: 4px; text-decoration: none; font-size: 11px;">
+                ← Volver
+            </a>
+        </div>
+
+    </div>
+
+    <?php else: ?>
     <!-- BARRA DE ACCIÓN (Se oculta al imprimir) -->
     <div class="no-print mb-4 flex gap-4 w-full max-w-2xl justify-between items-center bg-slate-100 p-3 rounded-2xl border border-slate-200">
         <a href="<?= htmlspecialchars($url_volver) ?>" class="px-4 py-1 bg-white border border-slate-300 text-slate-700 font-bold rounded-xl text-sm hover:bg-slate-50 transition shadow-sm">
@@ -232,6 +401,8 @@ $fecha_impresion = date('d/m/Y H:i');
         </div>
 
     </div>
+
+<?php endif; ?>
 
 </body>
 </html>

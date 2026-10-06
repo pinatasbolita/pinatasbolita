@@ -394,6 +394,12 @@ $error = $_GET['error'] ?? '';
                                    class="font-bold text-pink-600 hover:underline num">
                                     <?= htmlspecialchars(formatearFolio($v['folio_venta'])) ?>
                                 </a>
+                                <a href="../imprimir_remision.php?folio=<?= urlencode($v['folio_venta']) ?>&formato=ticket&volver=admin_v2"
+                                   target="_blank"
+                                   class="ml-1 inline-flex items-center justify-center w-5 h-5 rounded bg-slate-100 hover:bg-amber-100 text-slate-500 hover:text-amber-700 text-[10px] transition"
+                                   title="Imprimir ticket">
+                                    <i class="fa-solid fa-receipt"></i>
+                                </a>
                             </td>
                             <td class="px-4 py-3 text-slate-600 num whitespace-nowrap">
                                 <?= date('d/m/Y', strtotime($v['fecha_venta'])) ?>
@@ -450,8 +456,14 @@ $error = $_GET['error'] ?? '';
                                     <a href="../imprimir_remision.php?folio=<?= urlencode($v['folio_venta']) ?>&volver=admin_v2"
                                        target="_blank"
                                        class="inline-flex w-9 h-9 items-center justify-center rounded-lg bg-slate-100 hover:bg-slate-800 text-slate-600 hover:text-white transition shrink-0"
-                                       title="Imprimir remisión">
+                                       title="Imprimir remisión (carta)">
                                         <i class="fa-solid fa-print text-xs"></i>
+                                    </a>
+                                    <a href="../imprimir_remision.php?folio=<?= urlencode($v['folio_venta']) ?>&formato=ticket&volver=admin_v2"
+                                       target="_blank"
+                                       class="inline-flex w-9 h-9 items-center justify-center rounded-lg bg-slate-100 hover:bg-amber-200 text-slate-600 hover:text-amber-800 transition shrink-0"
+                                       title="Imprimir ticket (58mm)">
+                                        <i class="fa-solid fa-receipt text-xs"></i>
                                     </a>
                                     <button type="button"
                                             onclick='abrirCarrito(<?= htmlspecialchars(json_encode($v["folio_venta"]), ENT_QUOTES) ?>)'
