@@ -41,7 +41,7 @@ $por_pagina = 30;
 $offset     = ($pagina - 1) * $por_pagina;
 
 // ─── WHERE dinámico ─────────────────────────────────────────
-$where  = ["(m.categoria_id IS NULL OR m.categoria_id NOT IN (14,15,16,17,18,19))"];
+$where  = ["(m.categoria_id IS NULL OR m.categoria_id NOT IN (14,15,16,17,18,19))", "c.deleted_at IS NULL"];
 $params = [];
 $types  = '';
 
@@ -134,13 +134,13 @@ $stmt->close();
 // ─── KPIs globales (sin filtros) ────────────────────────────
 $kpi = ['hoy' => 0, 'mes' => 0, 'total' => 0, 'num_compras' => 0];
 
-$r = $conexion->query("SELECT COALESCE(SUM(mc.subtotal), 0) AS v FROM material_compras mc INNER JOIN inventario_materiales im ON im.id = mc.material_id WHERE im.categoria_id NOT IN (14,15,16,17,18,19) AND DATE(mc.fecha_compra) = CURDATE()");
+$r = $conexion->query("SELECT COALESCE(SUM(mc.subtotal), 0) AS v FROM material_compras mc INNER JOIN inventario_materiales im ON im.id = mc.material_id WHERE mc.deleted_at IS NULL AND im.categoria_id NOT IN (14,15,16,17,18,19) AND DATE(mc.fecha_compra) = CURDATE()");
 if ($r) $kpi['hoy'] = floatval($r->fetch_assoc()['v']);
 
-$r = $conexion->query("SELECT COALESCE(SUM(mc.subtotal), 0) AS v FROM material_compras mc INNER JOIN inventario_materiales im ON im.id = mc.material_id WHERE im.categoria_id NOT IN (14,15,16,17,18,19) AND YEAR(mc.fecha_compra) = YEAR(CURDATE()) AND MONTH(mc.fecha_compra) = MONTH(CURDATE())");
+$r = $conexion->query("SELECT COALESCE(SUM(mc.subtotal), 0) AS v FROM material_compras mc INNER JOIN inventario_materiales im ON im.id = mc.material_id WHERE mc.deleted_at IS NULL AND im.categoria_id NOT IN (14,15,16,17,18,19) AND YEAR(mc.fecha_compra) = YEAR(CURDATE()) AND MONTH(mc.fecha_compra) = MONTH(CURDATE())");
 if ($r) $kpi['mes'] = floatval($r->fetch_assoc()['v']);
 
-$r = $conexion->query("SELECT COALESCE(SUM(mc.subtotal), 0) AS v, COUNT(*) AS n FROM material_compras mc INNER JOIN inventario_materiales im ON im.id = mc.material_id WHERE im.categoria_id NOT IN (14,15,16,17,18,19)");
+$r = $conexion->query("SELECT COALESCE(SUM(mc.subtotal), 0) AS v, COUNT(*) AS n FROM material_compras mc INNER JOIN inventario_materiales im ON im.id = mc.material_id WHERE mc.deleted_at IS NULL AND im.categoria_id NOT IN (14,15,16,17,18,19)");
 if ($r) {
     $row = $r->fetch_assoc();
     $kpi['total'] = floatval($row['v']);
@@ -154,8 +154,13 @@ if ($r) { while ($c = $r->fetch_assoc()) $cats_list[] = $c; }
 
 // ─── Proveedores distintos (últimos 20) ─────────────────────
 $proveedores = [];
-$r = $conexion->query("SELECT DISTINCT proveedor FROM material_compras WHERE proveedor IS NOT NULL AND proveedor != '' ORDER BY id DESC LIMIT 20");
+$r = $conexion->query("SELECT DISTINCT proveedor FROM material_compras WHERE deleted_at IS NULL AND proveedor IS NOT NULL AND proveedor != '' ORDER BY id DESC LIMIT 20");
 if ($r) { while ($p = $r->fetch_assoc()) $proveedores[] = $p['proveedor']; }
+
+// ─── Proveedores activos (para dropdown) ───────────────────
+$lista_proveedores = [];
+$r = $conexion->query("SELECT id, nombre FROM proveedores WHERE deleted_at IS NULL AND activo = 1 ORDER BY nombre ASC");
+if ($r) { while ($p = $r->fetch_assoc()) $lista_proveedores[] = $p; }
 
 // ─── URL helper para paginación ─────────────────────────────
 $query_base = array_filter([
@@ -186,28 +191,28 @@ $exito = $_GET['exito'] ?? '';
             <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Hoy</span>
             <i class="fa-solid fa-calendar-day text-emerald-500"></i>
         </div>
-        <div class="text-2xl font-black text-emerald-600 num"><?= formatoMonedaSinDecimales($kpi['hoy']) ?></div>
+        <div class="text-xl md:text-2xl font-black text-emerald-600 num"><?= formatoMonedaSinDecimales($kpi['hoy']) ?></div>
     </div>
     <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
         <div class="flex items-center justify-between mb-2">
             <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Este mes</span>
             <i class="fa-solid fa-calendar-week text-indigo-500"></i>
         </div>
-        <div class="text-2xl font-black text-indigo-600 num"><?= formatoMonedaSinDecimales($kpi['mes']) ?></div>
+        <div class="text-xl md:text-2xl font-black text-indigo-600 num"><?= formatoMonedaSinDecimales($kpi['mes']) ?></div>
     </div>
     <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
         <div class="flex items-center justify-between mb-2">
             <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Total</span>
             <i class="fa-solid fa-sack-dollar text-pink-500"></i>
         </div>
-        <div class="text-2xl font-black text-pink-600 num"><?= formatoMonedaSinDecimales($kpi['total']) ?></div>
+        <div class="text-xl md:text-2xl font-black text-pink-600 num"><?= formatoMonedaSinDecimales($kpi['total']) ?></div>
     </div>
     <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
         <div class="flex items-center justify-between mb-2">
             <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Compras</span>
             <i class="fa-solid fa-receipt text-slate-500"></i>
         </div>
-        <div class="text-2xl font-black text-slate-900 num"><?= number_format($kpi['num_compras']) ?></div>
+        <div class="text-xl md:text-2xl font-black text-slate-900 num"><?= number_format($kpi['num_compras']) ?></div>
     </div>
 </div>
 
@@ -417,6 +422,12 @@ $exito = $_GET['exito'] ?? '';
                                         title="Editar compra">
                                     <i class="fa-solid fa-pen"></i>
                                 </button>
+                                <button type="button"
+                                        onclick="confirmarEliminarCompra(<?= intval($c['id']) ?>, '<?= htmlspecialchars(addslashes($c['nombre_material'] ?? 'material')) ?>', <?= floatval($c['cantidad']) ?>, '<?= htmlspecialchars(addslashes($c['unidad'] ?? '')) ?>')"
+                                        class="text-slate-400 hover:text-red-600 transition ml-2"
+                                        title="Eliminar compra">
+                                    <i class="fa-solid fa-trash"></i>
+                                </button>
                             </td>
                         </tr>
                     <?php endwhile; ?>
@@ -529,7 +540,12 @@ $exito = $_GET['exito'] ?? '';
                 </div>
                 <div>
                     <label class="block text-xs font-bold text-slate-600 mb-1">Proveedor</label>
-                    <input type="text" id="edit-proveedor" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-500 text-sm">
+                    <select id="edit-proveedor" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-500 text-sm">
+                        <option value="">-- Sin proveedor --</option>
+                        <?php foreach ($lista_proveedores as $p): ?>
+                            <option value="<?= htmlspecialchars($p['nombre']) ?>"><?= htmlspecialchars($p['nombre']) ?></option>
+                        <?php endforeach; ?>
+                    </select>
                 </div>
                 <div>
                     <label class="block text-xs font-bold text-slate-600 mb-1">Tipo documento</label>
@@ -560,6 +576,28 @@ $exito = $_GET['exito'] ?? '';
 </div>
 
 <script>
+// ─── Eliminar compra ────────────────────────────────────────
+function confirmarEliminarCompra(id, nombre, cantidad, unidad) {
+    var msg = '¿Eliminar la compra?\n\nMaterial: ' + nombre + '\nCantidad: ' + cantidad + ' ' + unidad + '\n\nSe restará del inventario y no aparecerá en reportes. La compra queda en la BD (soft-delete).';
+    if (!confirm(msg)) return;
+    
+    var fd = new FormData();
+    fd.append('csrf_token', '<?= $csrf_token ?>');
+    fd.append('id', id);
+    
+    fetch('eliminar_compra.php', { method: 'POST', body: fd })
+        .then(r => r.json())
+        .then(data => {
+            if (data.ok) {
+                alert('Compra eliminada.\n\nSe restaron ' + data.cantidad_revertida + ' del inventario.');
+                location.reload();
+            } else {
+                alert('Error: ' + (data.error || 'desconocido'));
+            }
+        })
+        .catch(() => alert('Error de conexión'));
+}
+
 function abrirModalEditarCompra(data) {
     document.getElementById('edit-compra-id').value       = data.id;
     document.getElementById('edit-material-nombre').value = data.nombre_material || 'Material eliminado';
