@@ -589,7 +589,7 @@ function confirmarEliminarCompra(id, nombre, cantidad, unidad) {
         .then(r => r.json())
         .then(data => {
             if (data.ok) {
-                alert('Compra eliminada.\n\nSe restaron ' + data.cantidad_revertida + ' del inventario.');
+                alert('Compra eliminada correctamente.\n\nEl registro ya no aparecerá en listados ni reportes.');
                 location.reload();
             } else {
                 alert('Error: ' + (data.error || 'desconocido'));
