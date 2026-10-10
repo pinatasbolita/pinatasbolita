@@ -1398,7 +1398,53 @@ Se usaron 2 IAs para auditar el código. Resultado:
 - b437c6b  hardening guard.php + refactor index.php
 - 176ad17  filtro de proveedores desde tabla maestra
 
-#### 9. Pendientes para próxima sesión
+#### 9. Hardening del login + rate limit en BD
+
+**Auditoría externa** (Claude + Gemini) del `login_admin.php` detectó 8 hallazgos. Todos corregidos.
+
+**Fixes aplicados:**
+
+| # | Fix | Commit |
+|---|-----|--------|
+| 1 | `session.use_strict_mode = 1` | f87cd08 |
+| 2 | Cookie `secure => true` fijo (no depender de `$_SERVER['HTTPS']`) | f87cd08 |
+| 3 | `SameSite` cambiado de `Lax` a `Strict` | f87cd08 |
+| 4 | Sanitizar email antes de loguearlo (previene grabar contraseñas) | f87cd08 |
+| 5 | `login_time` + `ultimo_acceso` en sesión | f87cd08 |
+| 6 | `error_log` enrutado a `~/logs/php_errors.log` (fuera de web root) | f87cd08 |
+| 7 | **Rate limit migrado de `$_SESSION` a BD** (tabla `login_intentos`) | 84c4bae |
+| 8 | **Logout migrado de GET a POST con CSRF** | 4f998b5 |
+| 9 | `is_string()` previene warnings con arrays | d002f90 |
+| 10 | Validación estricta `!== ''` en vez de `empty()` | d002f90 |
+
+**Vulnerabilidad principal corregida:**
+
+**Antes:** el rate limit estaba en `$_SESSION['login_intentos']`. Un atacante podía **borrar la cookie en cada intento** y obtener sesiones nuevas con contador en 0 → **fuerza bruta ilimitada**.
+
+**Ahora:** el conteo está en la tabla `login_intentos` (por IP + email). Los intentos se registran con `INSERT` y se cuentan con `SELECT` filtrado por los últimos 5 min. No hay forma de evadirlo desde el cliente.
+
+**Tabla `login_intentos` (ya existía en la BD):**
+```sql
+id          int(11)         PK
+ip          varchar(45)     — IP del intento
+email       varchar(100)    — email usado
+exitoso     tinyint(1)      — 0=fallo, 1=éxito
+intento_en  datetime        — timestamp
+```
+**Índices:** idx_ip_fecha, idx_email_fecha, idx_fecha
+
+**Lógica actual:**
+- Al POST: contar fallos por IP en últimos 5 min
+- Si mayor o igual a 5: mensaje de bloqueo
+- Si falla: INSERT exitoso=0
+- Si éxito: INSERT exitoso=1
+
+**Commits:**
+- f87cd08  strict_mode + cookie secure+Strict + sanitize email + login_time + error_log
+- 84c4bae  rate limit en BD (login_intentos)
+- 4f998b5  logout POST+CSRF
+- d002f90  is_string + validación estricta + fix mensaje bloqueo
+#### 10. Pendientes para próxima sesión
 
 **Seguridad pendiente:**
 - 2FA en login (baja prioridad)
