@@ -152,10 +152,10 @@ $cats_list = [];
 $r = $conexion->query("SELECT id, nombre FROM categorias_materiales WHERE deleted_at IS NULL ORDER BY nombre ASC");
 if ($r) { while ($c = $r->fetch_assoc()) $cats_list[] = $c; }
 
-// ─── Proveedores distintos (últimos 20) ─────────────────────
+// ─── Proveedores activos (para filtro) ──────────────────────
 $proveedores = [];
-$r = $conexion->query("SELECT DISTINCT proveedor FROM material_compras WHERE deleted_at IS NULL AND proveedor IS NOT NULL AND proveedor != '' ORDER BY id DESC LIMIT 20");
-if ($r) { while ($p = $r->fetch_assoc()) $proveedores[] = $p['proveedor']; }
+$r = $conexion->query("SELECT nombre FROM proveedores WHERE deleted_at IS NULL AND activo = 1 ORDER BY nombre ASC LIMIT 30");
+if ($r) { while ($p = $r->fetch_assoc()) $proveedores[] = $p['nombre']; }
 
 // ─── Proveedores activos (para dropdown) ───────────────────
 $lista_proveedores = [];
@@ -302,7 +302,7 @@ $exito = $_GET['exito'] ?? '';
 
     <?php if (!empty($proveedores)): ?>
         <div class="mt-3 text-xs">
-            <label class="block font-bold text-slate-600 mb-1">Proveedores recientes</label>
+            <label class="block font-bold text-slate-600 mb-1">Filtrar por proveedor</label>
             <div class="flex flex-wrap gap-1.5">
                 <a href="index.php?modulo=compras<?= $fecha_desde !== '' ? '&fecha_desde=' . urlencode($fecha_desde) : '' ?><?= $fecha_hasta !== '' ? '&fecha_hasta=' . urlencode($fecha_hasta) : '' ?>"
                    class="px-2.5 py-1 rounded-lg text-[10px] font-bold transition <?= $proveedor === '' ? 'bg-slate-800 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200' ?>">
