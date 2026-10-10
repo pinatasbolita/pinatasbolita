@@ -16,6 +16,18 @@ if (!$es_https && PHP_SAPI !== 'cli') {
 }
 
 require_once __DIR__ . '/../../conexion.php';
+// Helper: registrar eventos de seguridad
+function guard_log($evento, $extra = '') {
+    $ip = $_SERVER['REMOTE_ADDR'] ?? '?';
+    $ua = substr($_SERVER['HTTP_USER_AGENT'] ?? '?', 0, 100);
+    $mod = $GLOBALS['modulo'] ?? '?';
+    $uid = $_SESSION['admin_id'] ?? 0;
+    $rol = $_SESSION['admin_rol'] ?? '?';
+    $msg = sprintf('[GUARD] %s | mod=%s | uid=%d | rol=%s | ip=%s | ua=%s%s',
+        $evento, $mod, $uid, $rol, $ip, $ua, $extra ? ' | ' . $extra : '');
+    error_log($msg);
+}
+
 
 // Configuracion segura de sesion
 if (session_status() === PHP_SESSION_NONE) {
@@ -38,6 +50,7 @@ if (session_status() === PHP_SESSION_NONE) {
 $TIMEOUT = 3600;
 if (isset($_SESSION['ultimo_acceso']) && (time() - $_SESSION['ultimo_acceso']) > $TIMEOUT) {
     session_unset();
+    guard_log('sesion_expirada');
     session_destroy();
     header('Location: /login_admin.php?expirada=1');
     exit;
@@ -46,6 +59,7 @@ $_SESSION['ultimo_acceso'] = time();
 
 // Bloquear si no esta logueado
 if (!isset($_SESSION['admin_logueado']) || $_SESSION['admin_logueado'] !== true) {
+    guard_log('sin_sesion');
     header('Location: /login_admin.php');
     exit;
 }
@@ -74,6 +88,7 @@ if (!isset($_SESSION['ultimo_revalidado']) || (time() - $_SESSION['ultimo_revali
 
 // Rol SOLO desde sesion
 if (empty($_SESSION['admin_rol'])) {
+    guard_log('sesion_sin_rol');
     session_unset();
     session_destroy();
     header('Location: /login_admin.php?invalida=1');
@@ -89,6 +104,7 @@ header('Expires: 0');
 
 // Chequeo de rol OBLIGATORIO
 if (!isset($modulo)) {
+    guard_log('modulo_no_definido');
     http_response_code(500);
     error_log('guard.php: $modulo no definido. Script: ' . ($_SERVER['SCRIPT_NAME'] ?? '?'));
     die('Error interno del servidor.');
@@ -109,6 +125,6 @@ if (!in_array($rol_usuario, $permitidos, true)) {
        . '<p>No tienes permiso para acceder a <b>' . htmlspecialchars($modulo) . '</b>.</p>'
        . '<p><a href="/admin_v2/index.php?modulo=inicio">Volver al inicio</a></p>'
        . '</body></html>';
-    error_log('guard.php: acceso denegado. User=' . $rol_usuario . ' Modulo=' . $modulo . ' IP=' . ($_SERVER['REMOTE_ADDR'] ?? '?'));
+    guard_log('acceso_denegado');
     exit;
 }
