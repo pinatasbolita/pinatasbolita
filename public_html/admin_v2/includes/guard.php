@@ -39,26 +39,53 @@ $TIMEOUT = 3600;
 if (isset($_SESSION['ultimo_acceso']) && (time() - $_SESSION['ultimo_acceso']) > $TIMEOUT) {
     session_unset();
     session_destroy();
-    header('Location: ../login_admin.php?expirada=1');
+    header('Location: /login_admin.php?expirada=1');
     exit;
 }
 $_SESSION['ultimo_acceso'] = time();
 
 // Bloquear si no esta logueado
 if (!isset($_SESSION['admin_logueado']) || $_SESSION['admin_logueado'] !== true) {
-    header('Location: ../login_admin.php');
+    header('Location: /login_admin.php');
     exit;
+}
+
+// Revalidacion contra BD cada 5 minutos (detecta cambios de rol o bajas)
+$REVALIDAR_CADA = 300;
+if (!isset($_SESSION['ultimo_revalidado']) || (time() - $_SESSION['ultimo_revalidado']) > $REVALIDAR_CADA) {
+    if (!empty($_SESSION['admin_id'])) {
+        $stmt = $conexion->prepare('SELECT rol, activo FROM usuarios WHERE id = ? AND deleted_at IS NULL');
+        $stmt->bind_param('i', $_SESSION['admin_id']);
+        $stmt->execute();
+        $u = $stmt->get_result()->fetch_assoc();
+        $stmt->close();
+
+        if (!$u || !$u['activo']) {
+            session_unset();
+            session_destroy();
+            header('Location: /login_admin.php?desactivado=1');
+            exit;
+        }
+
+        $_SESSION['admin_rol'] = $u['rol'];
+    }
+    $_SESSION['ultimo_revalidado'] = time();
 }
 
 // Rol SOLO desde sesion
 if (empty($_SESSION['admin_rol'])) {
     session_unset();
     session_destroy();
-    header('Location: ../login_admin.php?invalida=1');
+    header('Location: /login_admin.php?invalida=1');
     exit;
 }
 $rol_usuario    = $_SESSION['admin_rol'];
 $nombre_usuario = $_SESSION['admin_nombre'] ?? 'Usuario';
+
+// Prevenir cacheo de paginas autenticadas
+header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+header('Pragma: no-cache');
+header('Expires: 0');
 
 // Chequeo de rol OBLIGATORIO
 if (!isset($modulo)) {
