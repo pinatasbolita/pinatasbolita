@@ -19,6 +19,14 @@ if (!in_array($rol_usuario, ['superadmin', 'admin', 'inventario', 'armador'], tr
     exit;
 }
 
+// CSRF
+if (!isset($_POST['csrf_token'], $_SESSION['csrf_token'])
+    || !hash_equals($_SESSION['csrf_token'], $_POST['csrf_token'])) {
+    http_response_code(403);
+    echo json_encode(['error' => 'CSRF invalido']);
+    exit;
+}
+
 $id    = intval($_POST['id'] ?? 0);
 $campo = $_POST['campo'] ?? '';
 $valor = intval($_POST['valor'] ?? 0);

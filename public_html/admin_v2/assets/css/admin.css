@@ -26,3 +26,10 @@ body {
     transform: translateY(-2px);
     box-shadow: 0 10px 15px -3px rgba(0,0,0,0.06), 0 4px 6px -2px rgba(0,0,0,0.03);
 }
+
+/* Fix: los <i> dentro de botones con onclick no deben capturar el clic */
+button[onclick*='toggleMaterial'] i,
+button[onclick*='confirmarEliminarMaterial'] i,
+button[onclick*='abrirModalCompra'] i {
+    pointer-events: none;
+}

@@ -18,6 +18,14 @@ if (!in_array($rol_usuario, ['superadmin', 'admin'], true)) {
     exit;
 }
 
+// CSRF
+if (!isset($_POST['csrf_token'], $_SESSION['csrf_token'])
+    || !hash_equals($_SESSION['csrf_token'], $_POST['csrf_token'])) {
+    http_response_code(403);
+    echo json_encode(['error' => 'CSRF invalido']);
+    exit;
+}
+
 $id = intval($_POST['id'] ?? 0);
 if ($id <= 0) {
     http_response_code(400);

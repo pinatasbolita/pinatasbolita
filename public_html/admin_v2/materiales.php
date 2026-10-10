@@ -967,6 +967,7 @@ function imprimirReporteMat() {
     function confirmarEliminarMaterial(id, nombre) {
         if (!confirm('¿Eliminar el material "' + nombre + '"?\n\nSe ocultará de la lista pero las compras históricas se conservan.')) return;
         var fd = new FormData();
+        fd.append('csrf_token', '<?= $csrf_token ?>');
         fd.append('id', id);
         fetch('eliminar_material.php', { method: 'POST', body: fd })
             .then(r => r.json())
@@ -985,6 +986,7 @@ function imprimirReporteMat() {
     function toggleMaterial(id, campo, valorActual) {
         const nuevoValor = valorActual === 1 ? 0 : 1;
         const fd = new FormData();
+        fd.append('csrf_token', '<?= $csrf_token ?>');
         fd.append('id', id);
         fd.append('campo', campo);
         fd.append('valor', nuevoValor);
