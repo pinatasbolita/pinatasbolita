@@ -1,4 +1,5 @@
 <?php
+$modulo = 'produccion';
 require_once __DIR__ . '/includes/guard.php';
 
 // Reporte imprimible: productos con stock crítico (0-2)

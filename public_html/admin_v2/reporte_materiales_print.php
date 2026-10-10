@@ -1,4 +1,5 @@
 <?php
+$modulo = 'materiales';
 require_once __DIR__ . '/includes/guard.php';
 
 // Reporte imprimible: materiales para comprar (agotado / urgente / comprar)

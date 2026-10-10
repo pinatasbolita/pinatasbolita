@@ -1,36 +1,27 @@
 <?php
-session_start();
-
-if (!isset($_SESSION['admin_logueado']) || $_SESSION['admin_logueado'] !== true) {
-    header("Location: ../login_admin.php");
-    exit();
-}
-
-require_once __DIR__ . '/../conexion.php';
-
-$rol_usuario    = $_SESSION['admin_rol']    ?? 'armador';
-$nombre_usuario = $_SESSION['admin_nombre'] ?? 'Usuario';
-
 $modulo = $_GET['modulo'] ?? 'inicio';
 
-$roles_permitidos = require __DIR__ . '/includes/roles.php';
-
-if (!isset($roles_permitidos[$modulo]) || !in_array($rol_usuario, $roles_permitidos[$modulo], true)) {
-    header("Location: index.php?modulo=inicio");
-    exit();
-}
-
-// ─── Redirección: 'usuarios' → Configuración > Roles y Permisos ───
+// Redireccion especial: 'usuarios' -> Configuracion > Roles y Permisos
 if ($modulo === 'usuarios') {
-    header("Location: index.php?modulo=configuracion&seccion=roles_permisos");
+    header('Location: index.php?modulo=configuracion&seccion=roles_permisos');
     exit();
 }
 
-// ─── Armador: no debe ver KPIs de negocio. Redirigir inicio → produccion. ───
+// Todo lo demas lo maneja guard.php:
+// - HTTPS forzado
+// - Sesion con cookies seguras (HttpOnly + Strict)
+// - Timeout de inactividad (60 min)
+// - Usuario logueado
+// - Rol SOLO desde sesion
+// - $modulo contra roles.php (403 si no permite)
+require_once __DIR__ . '/includes/guard.php';
+
+// Armador: no debe ver KPIs de negocio. Redirigir inicio -> produccion.
 if ($modulo === 'inicio' && $rol_usuario === 'armador') {
-    header("Location: index.php?modulo=produccion");
+    header('Location: index.php?modulo=produccion');
     exit();
 }
+
 
 
 $kpis = [
@@ -159,11 +150,7 @@ if ($modulo === 'inicio') {
 }
 
 function formatoMoneda($valor) {
-    $v = floatval($valor);
-    if (abs($v - round($v)) < 0.001) {
-        return '$' . number_format($v, 0, '.', ',');
-    }
-    return '$' . number_format($v, 2, '.', ',');
+    return number_format(floatval($valor), 0, '.', ',');
 }
 
 include __DIR__ . '/includes/header.php';
@@ -172,7 +159,7 @@ include __DIR__ . '/includes/header.php';
 <?php if ($modulo === 'inicio'): ?>
 
     <div class="mb-6">
-        <h2 class="text-2xl font-black text-slate-900">
+        <h2 class="text-xl md:text-2xl font-black text-slate-900">
             <?php
             $hora = intval(date('H'));
             $saludo = $hora < 12 ? 'Buenos días' : ($hora < 19 ? 'Buenas tardes' : 'Buenas noches');
@@ -193,7 +180,7 @@ include __DIR__ . '/includes/header.php';
                 </div>
                 <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Ventas</span>
             </div>
-            <div class="text-2xl font-black text-slate-900 num">
+            <div class="text-xl md:text-2xl font-black text-slate-900 num">
                 $<?= formatoMoneda($kpis['ventas']['hoy']['total'] ?? 0) ?>
             </div>
             <div class="text-xs text-slate-500 font-semibold mt-1">
@@ -230,7 +217,7 @@ include __DIR__ . '/includes/header.php';
                 </div>
                 <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Piezas</span>
             </div>
-            <div class="text-2xl font-black text-slate-900 num"><?= number_format(intval($kpis['piezas']['hoy'] ?? 0)) ?></div>
+            <div class="text-xl md:text-2xl font-black text-slate-900 num"><?= number_format(intval($kpis['piezas']['hoy'] ?? 0)) ?></div>
             <div class="text-xs text-slate-500 font-semibold mt-1">vendidas hoy</div>
             <div class="mt-4 pt-4 border-t border-slate-100 space-y-3 text-base">
                 <div>
@@ -263,7 +250,7 @@ include __DIR__ . '/includes/header.php';
                 </div>
                 <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Semana</span>
             </div>
-            <div class="text-2xl font-black text-slate-900 num"><?= number_format(intval($kpis['produccion']['semana']['tareas'] ?? 0)) ?></div>
+            <div class="text-xl md:text-2xl font-black text-slate-900 num"><?= number_format(intval($kpis['produccion']['semana']['tareas'] ?? 0)) ?></div>
             <div class="text-xs text-slate-500 font-semibold mt-1">tareas esta semana</div>
             <div class="mt-4 pt-4 border-t border-slate-100 space-y-3 text-base">
                 <div>
@@ -316,7 +303,7 @@ include __DIR__ . '/includes/header.php';
                 </div>
                 <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Alerta</span>
             </div>
-            <div class="text-2xl font-black text-slate-900 num"><?= number_format(intval($kpis['stock_critico'] ?? 0)) ?></div>
+            <div class="text-xl md:text-2xl font-black text-slate-900 num"><?= number_format(intval($kpis['stock_critico'] ?? 0)) ?></div>
             <div class="text-xs text-slate-500 font-semibold mt-1">Productos con stock bajo</div>
             <div class="mt-4 pt-4 border-t border-slate-100 space-y-2 text-base">
                 <div class="flex justify-between items-center">

@@ -2,44 +2,86 @@
 /**
  * admin_v2/includes/guard.php
  * Guard de sesion + rol para modulos vista.
- * Se incluye al inicio de cada modulo.
+ * Endurecido (Sesion 13).
  */
+
+// Forzar HTTPS
+$es_https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+    || (($_SERVER['SERVER_PORT'] ?? null) == 443);
+
+if (!$es_https && PHP_SAPI !== 'cli') {
+    $destino = 'https://' . ($_SERVER['HTTP_HOST'] ?? 'pinatasbolita.com') . ($_SERVER['REQUEST_URI'] ?? '/');
+    header('Location: ' . $destino, true, 301);
+    exit;
+}
 
 require_once __DIR__ . '/../../conexion.php';
 
-
-// Iniciar sesion con cookie segura si aun no esta activa
+// Configuracion segura de sesion
 if (session_status() === PHP_SESSION_NONE) {
-    $es_https = (!empty($_SERVER["HTTPS"]) && $_SERVER["HTTPS"] !== "off")
-        || (($_SERVER["SERVER_PORT"] ?? null) == 443)
-        || (($_SERVER["HTTP_X_FORWARDED_PROTO"] ?? "") === "https");
+    ini_set('session.use_strict_mode', '1');
+    ini_set('session.use_only_cookies', '1');
+    ini_set('session.cookie_httponly', '1');
+
     session_set_cookie_params([
-        "lifetime" => 0,
-        "path"     => "/",
-        "domain"   => "",
-        "secure"   => $es_https,
-        "httponly" => true,
-        "samesite" => "Lax",
+        'lifetime' => 0,
+        'path'     => '/',
+        'domain'   => '',
+        'secure'   => true,
+        'httponly' => true,
+        'samesite' => 'Strict',
     ]);
     session_start();
 }
 
+// Timeout por inactividad: 60 minutos
+$TIMEOUT = 3600;
+if (isset($_SESSION['ultimo_acceso']) && (time() - $_SESSION['ultimo_acceso']) > $TIMEOUT) {
+    session_unset();
+    session_destroy();
+    header('Location: ../login_admin.php?expirada=1');
+    exit;
+}
+$_SESSION['ultimo_acceso'] = time();
+
 // Bloquear si no esta logueado
-if (!isset($_SESSION["admin_logueado"]) || $_SESSION["admin_logueado"] !== true) {
-    header("Location: ../login_admin.php");
+if (!isset($_SESSION['admin_logueado']) || $_SESSION['admin_logueado'] !== true) {
+    header('Location: ../login_admin.php');
     exit;
 }
 
-// Fallbacks por si $rol_usuario / $nombre_usuario no estan definidos
-$rol_usuario    = $rol_usuario    ?? $_SESSION["admin_rol"]    ?? "armador";
-$nombre_usuario = $nombre_usuario ?? $_SESSION["admin_nombre"] ?? "Usuario";
+// Rol SOLO desde sesion
+if (empty($_SESSION['admin_rol'])) {
+    session_unset();
+    session_destroy();
+    header('Location: ../login_admin.php?invalida=1');
+    exit;
+}
+$rol_usuario    = $_SESSION['admin_rol'];
+$nombre_usuario = $_SESSION['admin_nombre'] ?? 'Usuario';
 
-// Chequeo de rol contra la fuente unica de verdad
-if (isset($modulo)) {
-    $roles_map = require __DIR__ . "/roles.php";
-    $permitidos = $roles_map[$modulo] ?? [];
-    if (!in_array($rol_usuario, $permitidos, true)) {
-        header("Location: index.php?modulo=inicio");
-        exit;
-    }
+// Chequeo de rol OBLIGATORIO
+if (!isset($modulo)) {
+    http_response_code(500);
+    error_log('guard.php: $modulo no definido. Script: ' . ($_SERVER['SCRIPT_NAME'] ?? '?'));
+    die('Error interno del servidor.');
+}
+
+$roles_map  = require __DIR__ . '/roles.php';
+$permitidos = $roles_map[$modulo] ?? [];
+
+if (!in_array($rol_usuario, $permitidos, true)) {
+    http_response_code(403);
+    header('Content-Type: text/html; charset=UTF-8');
+    echo '<!DOCTYPE html><html lang="es-MX"><head><meta charset="UTF-8">'
+       . '<title>Acceso denegado</title>'
+       . '<style>body{font-family:system-ui,sans-serif;text-align:center;padding:60px 20px;color:#1e293b}'
+       . 'h1{color:#dc2626;font-size:26px}a{color:#db2777;font-weight:bold}</style>'
+       . '</head><body>'
+       . '<h1>403 - Acceso denegado</h1>'
+       . '<p>No tienes permiso para acceder a <b>' . htmlspecialchars($modulo) . '</b>.</p>'
+       . '<p><a href="/admin_v2/index.php?modulo=inicio">Volver al inicio</a></p>'
+       . '</body></html>';
+    error_log('guard.php: acceso denegado. User=' . $rol_usuario . ' Modulo=' . $modulo . ' IP=' . ($_SERVER['REMOTE_ADDR'] ?? '?'));
+    exit;
 }
