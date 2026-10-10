@@ -81,13 +81,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         || !hash_equals($_SESSION['csrf_login'], $_POST['csrf_token'])) {
         $error_mensaje = "Sesión expirada. Recarga la página e inténtalo de nuevo.";
     } elseif ($bloqueado_sesion) {
-        $restantes = $bloqueado_hasta - time();
-        $error_mensaje = "Demasiados intentos. Espera " . ceil($restantes / 60) . " minuto(s).";
+        $error_mensaje = "Demasiados intentos fallidos. Espera 5 minutos antes de reintentar.";
     } else {
-        $email_ingresado    = trim($_POST['email'] ?? '');
-        $password_ingresada = $_POST['password'] ?? '';
+        $email_raw    = $_POST['email'] ?? '';
+        $password_raw = $_POST['password'] ?? '';
+        $email_ingresado    = is_string($email_raw)    ? trim($email_raw) : '';
+        $password_ingresada = is_string($password_raw) ? $password_raw    : '';
 
-        if (!empty($email_ingresado) && !empty($password_ingresada)) {
+        if ($email_ingresado !== '' && $password_ingresada !== '') {
 
             // Anti timing attack
             $hash_dummy = '$2y$10$usesomesillystringfore7hnbRJHxXVLeakoG8K30oukPsA.ztMG';
