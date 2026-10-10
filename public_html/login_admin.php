@@ -1,12 +1,20 @@
 <?php
 // Configurar cookies de sesión seguras ANTES de session_start()
+// Configuracion segura de sesion
+ini_set('session.use_strict_mode', '1');
+ini_set('session.use_only_cookies', '1');
+ini_set('session.cookie_httponly', '1');
+
+// Enrutar error_log fuera del web root
+ini_set('error_log', '/home/pinatasb/logs/php_errors.log');
+
 session_set_cookie_params([
     'lifetime' => 0,
     'path'     => '/',
     'domain'   => '',
-    'secure'   => isset($_SERVER['HTTPS']),
+    'secure'   => true,
     'httponly' => true,
-    'samesite' => 'Lax',
+    'samesite' => 'Strict',
 ]);
 
 session_start();
@@ -104,6 +112,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $_SESSION['admin_id']       = $row['id'];
                 $_SESSION['admin_nombre']   = $row['nombre'];
                 $_SESSION['admin_rol']      = $row['rol'];
+                $_SESSION['login_time']     = time();
+                $_SESSION['ultimo_acceso']  = time();
 
                 $_SESSION['csrf_login'] = bin2hex(random_bytes(32));
 
@@ -115,9 +125,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $stmt->close();
 
             if (!$login_ok) {
+                $email_log = preg_replace('/[^a-zA-Z0-9@._-]/', '', substr($email_ingresado, 0, 254));
                 error_log(sprintf(
                     'Login fallido: email=%s ip=%s',
-                    $email_ingresado,
+                    $email_log,
                     $_SERVER['REMOTE_ADDR'] ?? 'desconocida'
                 ));
 
