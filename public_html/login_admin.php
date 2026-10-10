@@ -52,9 +52,17 @@ if (empty($_SESSION['csrf_login'])) {
 const MAX_INTENTOS = 5;
 const BLOQUEO_SEGUNDOS = 300;
 
-$intentos = $_SESSION['login_intentos'] ?? 0;
-$bloqueado_hasta = $_SESSION['login_bloqueado_hasta'] ?? 0;
-$bloqueado_sesion = $bloqueado_hasta > time();
+$ip_cliente = $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0';
+$bloqueado_sesion = false;
+$intentos = 0;
+if (isset($conexion) && $conexion) {
+    $stmt_rl = $conexion->prepare("SELECT COUNT(*) AS n FROM login_intentos WHERE exitoso = 0 AND intento_en > DATE_SUB(NOW(), INTERVAL 5 MINUTE) AND ip = ?");
+    $stmt_rl->bind_param('s', $ip_cliente);
+    $stmt_rl->execute();
+    $intentos = intval($stmt_rl->get_result()->fetch_assoc()['n']);
+    $stmt_rl->close();
+    $bloqueado_sesion = ($intentos >= 5);
+}
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
@@ -105,8 +113,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $stmt_up->close();
                 }
 
+                // Registrar login exitoso en BD
+                $stmt_ok = $conexion->prepare("INSERT INTO login_intentos (ip, email, exitoso) VALUES (?, ?, 1)");
+                $email_ok_db = substr($email_ingresado, 0, 100);
+                $stmt_ok->bind_param('ss', $ip_cliente, $email_ok_db);
+                $stmt_ok->execute();
+                $stmt_ok->close();
+
                 session_regenerate_id(true);
-                unset($_SESSION['login_intentos'], $_SESSION['login_bloqueado_hasta']);
+                // Rate limit migrado a BD
 
                 $_SESSION['admin_logueado'] = true;
                 $_SESSION['admin_id']       = $row['id'];
@@ -132,13 +147,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $_SERVER['REMOTE_ADDR'] ?? 'desconocida'
                 ));
 
-                $_SESSION['login_intentos'] = ($_SESSION['login_intentos'] ?? 0) + 1;
+                // Registrar intento fallido en BD
+                $stmt_log = $conexion->prepare("INSERT INTO login_intentos (ip, email, exitoso) VALUES (?, ?, 0)");
+                $email_log_db = substr($email_ingresado, 0, 100);
+                $stmt_log->bind_param('ss', $ip_cliente, $email_log_db);
+                $stmt_log->execute();
+                $stmt_log->close();
 
-                if ($_SESSION['login_intentos'] >= MAX_INTENTOS) {
-                    $_SESSION['login_bloqueado_hasta'] = time() + BLOQUEO_SEGUNDOS;
-                    $error_mensaje = "Demasiados intentos fallidos. Bloqueado por " . (BLOQUEO_SEGUNDOS / 60) . " minutos.";
+                // Recalcular intentos
+                $stmt_rl2 = $conexion->prepare("SELECT COUNT(*) AS n FROM login_intentos WHERE exitoso = 0 AND intento_en > DATE_SUB(NOW(), INTERVAL 5 MINUTE) AND ip = ?");
+                $stmt_rl2->bind_param('s', $ip_cliente);
+                $stmt_rl2->execute();
+                $intentos_ahora = intval($stmt_rl2->get_result()->fetch_assoc()['n']);
+                $stmt_rl2->close();
+
+                if ($intentos_ahora >= MAX_INTENTOS) {
+                    $error_mensaje = "Demasiados intentos fallidos. Bloqueado por 5 minutos.";
                 } else {
-                    $restantes = MAX_INTENTOS - $_SESSION['login_intentos'];
+                    $restantes = MAX_INTENTOS - $intentos_ahora;
                     $error_mensaje = "Credenciales incorrectas. Te quedan {$restantes} intento(s).";
                 }
             }
