@@ -23,27 +23,38 @@ require_once 'conexion.php';
 
 $error_mensaje = '';
 
-// ============================================================
-// CERRAR SESIÓN
-// ============================================================
-if (isset($_GET['logout'])) {
-    $_SESSION = [];
-    if (ini_get("session.use_cookies")) {
-        $params = session_get_cookie_params();
-        setcookie(session_name(), '', time() - 42000,
-            $params["path"], $params["domain"],
-            $params["secure"], $params["httponly"]);
-    }
-    session_destroy();
-    header("Location: login_admin.php");
-    exit();
-}
+// (bloque logout movido abajo, después del CSRF)
 
 // ============================================================
 // TOKEN CSRF
 // ============================================================
 if (empty($_SESSION['csrf_login'])) {
     $_SESSION['csrf_login'] = bin2hex(random_bytes(32));
+}
+
+// ============================================================
+// CERRAR SESIÓN (POST + CSRF)
+// ============================================================
+if ($_SERVER['REQUEST_METHOD'] === 'POST'
+    && isset($_POST['accion'])
+    && $_POST['accion'] === 'logout') {
+
+    // Validar CSRF
+    if (!isset($_POST['csrf_token']) || !hash_equals($_SESSION['csrf_login'], $_POST['csrf_token'])) {
+        http_response_code(403);
+        die('CSRF inválido.');
+    }
+
+    $_SESSION = [];
+    if (ini_get('session.use_cookies')) {
+        $params = session_get_cookie_params();
+        setcookie(session_name(), '', time() - 42000,
+            $params['path'], $params['domain'],
+            $params['secure'], $params['httponly']);
+    }
+    session_destroy();
+    header('Location: /login_admin.php');
+    exit();
 }
 
 // ============================================================

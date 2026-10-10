@@ -100,9 +100,13 @@ $menu_analisis = [
                     <div class="text-sm font-bold text-slate-800"><?= htmlspecialchars($nombre_usuario) ?></div>
                     <div class="text-[10px] text-slate-400 font-bold uppercase tracking-wider"><?= strtoupper($rol_usuario) ?></div>
                 </div>
-                <a href="../login_admin.php?logout=1" class="w-10 h-10 flex items-center justify-center rounded-xl bg-slate-100 hover:bg-red-100 text-slate-600 hover:text-red-600 transition" title="Salir">
-                    <i class="fa-solid fa-arrow-right-from-bracket"></i>
-                </a>
+                <form method="POST" action="../login_admin.php" class="inline m-0 p-0">
+                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_login'] ?? '') ?>">
+                    <input type="hidden" name="accion" value="logout">
+                    <button type="submit" class="w-10 h-10 flex items-center justify-center rounded-xl bg-slate-100 hover:bg-red-100 text-slate-600 hover:text-red-600 transition" title="Salir">
+                        <i class="fa-solid fa-arrow-right-from-bracket"></i>
+                    </button>
+                </form>
             </div>
         </header>
 
