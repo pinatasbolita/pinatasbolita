@@ -1274,6 +1274,141 @@ Posibles ajustes pendientes:
 - Force HTTPS en cPanel
 - Verificar Google Search Console
 
+### Sesión 13 — 10 oct 2026
+
+**Tema:** Rotación de credenciales + Migración a .env + Hardening de seguridad
+
+#### 1. Rotación de password MySQL + migración a .env
+
+**Motivación:** el password `Paulo2011#$` quedó expuesto en un chat anterior y en un archivo `.txt` accesible desde web.
+
+**Acciones:**
+- Nuevo password aplicado en cPanel
+- Nuevo archivo `~/config/.env` (fuera de public_html, fuera del repo)
+- `conexion.php` reescrito: lee del `.env` con parser manual (porque `parse_ini_file()` está deshabilitado en el server)
+- Cero passwords en código
+
+**Ubicación:**
+- `~/config/.env` (permisos 700 carpeta / 600 archivo)
+- `~/public_html/conexion.php` (sin passwords, lee del .env)
+
+**Commits:** config
+
+#### 2. Mover archivos sensibles fuera de public_html
+
+**Motivación:** 2 archivos `.txt` con info sensible eran accesibles desde web.
+
+**Acciones:**
+- Movidos a `~/docs_internos/`:
+  - `estado.txt` (25 bytes)
+  - `estado_1790405126.txt` (4.3 KB, contenía el password viejo)
+
+**Verificación:**
+- URLs devuelven 0 matches de `Paulo2011`
+- Ya no hay riesgo de exposición desde web
+
+
+#### 3. Hardening del guard.php (seguridad)
+
+**Auditoría con Claude + Gemini** detectó múltiples vulnerabilidades. Todas fueron corregidas:
+
+| # | Vulnerabilidad | Fix |
+|---|----------------|-----|
+| 1 | Session fixation | `session.use_strict_mode = 1` |
+| 2 | Cookie sin HttpOnly/Strict | `secure=true`, `HttpOnly`, `SameSite=Strict` |
+| 3 | Rol inyectable desde scope superior | Solo desde `$_SESSION` |
+| 4 | Chequeo de rol opcional | `$modulo` obligatorio |
+| 5 | Fail-open con `?? armador` | Falla cerrado |
+| 6 | Sin timeout de sesión | 60 min inactividad |
+| 7 | Redirect 302 con loop potencial | 403 con página amigable |
+| 8 | Sin HTTPS forzado en admin | Redirect 301 a HTTPS |
+| 9 | Rol no revalidado contra BD | Revalidación cada 5 min |
+| 10 | Sin Cache-Control en auth | `no-store, no-cache` |
+| 11 | Rutas relativas en redirects | Rutas absolutas |
+| 12 | Sin log de eventos de seguridad | `guard_log()` en 5 eventos |
+
+**Cambios:**
+- `guard.php`: 45 → 114 líneas
+- `index.php`: refactorizado (369 líneas, elimina duplicación con guard)
+- `reporte_critico_print.php` y `reporte_materiales_print.php`: agregado `$modulo`
+
+**Commits:** b437c6b, 5adcf49, 7d38269
+
+#### 4. CSRF en endpoints de materiales
+
+**Auditoría detectó 2 endpoints sin CSRF:**
+- `eliminar_material.php`
+- `toggle_material.php`
+
+**Fix:**
+- Ambos endpoints validan `csrf_token` contra `$_SESSION`
+- El JS de `materiales.php` envía el token en cada petición
+- Commit: 3222eda
+
+
+#### 5. Fix CSS pointer-events en botones con onclick
+
+**Bug:** los botones de toggle (🔥 urgente, 🛒 comprar) y eliminar (🗑️) no funcionaban al hacer clic. El clic caía sobre el `<i>` (ícono FontAwesome) y no burbujeaba correctamente al `<button>`.
+
+**Solución:**
+- Regla CSS en `admin.css`: `button[onclick*="toggleMaterial"] i { pointer-events: none; }`
+- Lo mismo para `confirmarEliminarMaterial` y `abrirModalCompra`
+- Commit: 3222eda
+
+#### 6. Filtro de proveedores desde tabla maestra
+
+**Antes:** `SELECT DISTINCT proveedor FROM material_compras` (solo proveedores con compras).
+**Después:** `SELECT nombre FROM proveedores WHERE activo=1` (todos los activos).
+
+**Commit:** 176ad17
+
+#### 7. Auditoría externa (Claude + Gemini)
+
+Se usaron 2 IAs para auditar el código. Resultado:
+- 12 vulnerabilidades detectadas y corregidas
+- 0 falsos positivos críticos
+- Ambas IAs coincidieron en los 3 hallazgos más importantes
+
+**Archivos auditados:**
+- `guard.php` (crítico)
+- `index.php`
+- Endpoints de materiales
+
+#### 8. Backups de la sesión
+
+- `~/backups/db_pre_rotacion_password_20261010_120449/` (12 CSV)
+- `~/backups/conexion_pre_env_20261010_122159.php`
+- `~/backups/guard_pre_hardening_20261010_125340.php`
+- `~/backups/guard_pre_swap_20261010_*.php`
+- `~/backups/guard_pre_reval_*.php`
+- `~/backups/guard_pre_log_*.php`
+- `~/backups/index_pre_guard_20261010_130559.php`
+- `~/backups/reporte_critico_pre_modulo_*.php`
+- `~/backups/reporte_materiales_pre_modulo_*.php`
+- `~/backups/eliminar_material_pre_csrf_*.php`
+- `~/backups/toggle_material_pre_csrf_*.php`
+- `~/backups/materiales_pre_csrf_js_*.php`
+- `~/backups/materiales_pre_css_pointer_*.php`
+- `~/backups/admin_css_pre_pointer_*.css`
+
+**Commits de la sesión:**
+- 3222eda  CSRF + fix CSS pointer-events
+- 7d38269  log de eventos de seguridad
+- 5adcf49  revalidación rol + Cache-Control + rutas absolutas
+- b437c6b  hardening guard.php + refactor index.php
+- 176ad17  filtro de proveedores desde tabla maestra
+
+#### 9. Pendientes para próxima sesión
+
+**Seguridad pendiente:**
+- 2FA en login (baja prioridad)
+- Verificar CSRF en endpoints restantes (auditoría)
+- Force HTTPS en cPanel (redirect global)
+
+**Funcionales:**
+- Prueba impresión del ticket 58mm (Sesión 12)
+- Reporte Finanzas (Fase D.1)
+
 ## Backups
 
 **Ubicaciones conocidas:** `~/backups/`, `~/backups_admin_v2/`
