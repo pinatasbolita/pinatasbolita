@@ -89,7 +89,26 @@ $menu_analisis = [
                     <i class="fa-solid fa-bars"></i>
                 </button>
                 <h1 class="text-xl lg:text-2xl font-black text-[#D90D98]">
-                    <?= htmlspecialchars(['inicio' => 'Panel de Control', 'pagos_clientes' => 'Ingresos', 'gastos_operativos' => 'Gastos Operativos'][$modulo] ?? $modulo) ?>
+                    <?php
+                    $titulos = [
+                        'inicio'            => 'Panel de Control',
+                        'ventas'            => 'Ventas',
+                        'inventario'        => 'Inventario',
+                        'materiales'        => 'Materiales',
+                        'produccion'        => 'Producción',
+                        'clientes'          => 'Clientes',
+                        'pagos_clientes'    => 'Ingresos',
+                        'empleados'         => 'Empleados',
+                        'reportes'          => 'Reportes',
+                        'compras'           => 'Compras',
+                        'gastos_operativos' => 'Gastos Operativos',
+                        'auditoria'         => 'Auditoría',
+                        'configuracion'     => 'Configuración',
+                        'distribuidores'    => 'Distribuidores',
+                        'armadores'         => 'Armadores',
+                    ];
+                    echo htmlspecialchars($titulos[$modulo] ?? ucfirst($modulo));
+                    ?>
                 </h1>
             </div>
 
