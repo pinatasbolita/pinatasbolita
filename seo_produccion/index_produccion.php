@@ -250,7 +250,7 @@ $conexion->close();
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
                 <div class="order-2 lg:order-1 flex justify-center">
-                    <img src="https://www.pinatasbolita.com/imagenes/Forongo2.jpg" alt="Detalle artesanal de piñata - Piñatas Bolita" width="500" height="450" loading="lazy" class="rounded-3xl shadow-2xl border-4 border-white object-cover w-full max-w-md h-auto lg:h-[450px]">
+                    <img src="https://www.pinatasbolita.com/imagenes/Forongo2.webp" alt="Detalle artesanal de piñata - Piñatas Bolita" width="500" height="450" loading="lazy" class="rounded-3xl shadow-2xl border-4 border-white object-cover w-full max-w-md h-auto lg:h-[450px]">
                 </div>
                 
                 <div class="order-1 lg:order-2 space-y-6">
