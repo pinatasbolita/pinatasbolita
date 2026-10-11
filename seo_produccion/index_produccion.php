@@ -147,12 +147,13 @@ $conexion->close();
     </script>
 
     <link rel="stylesheet" href="css/tailwind.css">
-    <link rel="icon" type="image/png" href="Logo Icono PB.png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="preload" as="image" href="https://www.pinatasbolita.com/imagenes/Lele.jpeg" fetchpriority="high">
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="preload" as="style" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" media="print" onload="this.media='all'">
+    <noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"></noscript>
     
     <style>
         body {
@@ -214,6 +215,7 @@ $conexion->close();
             <a href="#contacto" class="block text-[#D90D98] font-bold hover:text-[#6a0973] transition duration-200">Contacto</a>
         </div>
     </header>
+    <main>
 
     <!-- SECCIÓN INICIO -->
     <section id="inicio" class="relative overflow-hidden pt-12 pb-20 lg:pt-20">
@@ -379,10 +381,10 @@ $conexion->close();
                             <h3 class="text-2xl font-bold sm:text-3xl text-transparent bg-clip-text bg-gradient-to-r from-pink-600 via-purple-600 to-amber-500">Nuevos Lanzamientos</h3>
                         </div>
                         <div class="flex space-x-2">
-                            <button class="btn-prev w-10 h-10 rounded-full border border-pink-500/30 bg-white/60 hover:bg-white text-pink-600 flex items-center justify-center transition shadow-sm">
+                            <button aria-label="Anterior" class="btn-prev w-10 h-10 rounded-full border border-pink-500/30 bg-white/60 hover:bg-white text-pink-600 flex items-center justify-center transition shadow-sm">
                                 <i class="fa-solid fa-chevron-left"></i>
                             </button>
-                            <button class="btn-next w-10 h-10 rounded-full border border-pink-500/30 bg-white/60 hover:bg-white text-pink-600 flex items-center justify-center transition shadow-sm">
+                            <button aria-label="Siguiente" class="btn-next w-10 h-10 rounded-full border border-pink-500/30 bg-white/60 hover:bg-white text-pink-600 flex items-center justify-center transition shadow-sm">
                                 <i class="fa-solid fa-chevron-right"></i>
                             </button>
                         </div>
@@ -398,10 +400,10 @@ $conexion->close();
                             <h3 class="text-2xl font-bold sm:text-3xl text-transparent bg-clip-text bg-gradient-to-r from-pink-600 via-purple-600 to-amber-500">Piñatas que nos piden</h3>
                         </div>
                         <div class="flex space-x-2">
-                            <button class="btn-prev w-10 h-10 rounded-full border border-pink-500/30 bg-white/60 hover:bg-white text-pink-600 flex items-center justify-center transition shadow-sm">
+                            <button aria-label="Anterior" class="btn-prev w-10 h-10 rounded-full border border-pink-500/30 bg-white/60 hover:bg-white text-pink-600 flex items-center justify-center transition shadow-sm">
                                 <i class="fa-solid fa-chevron-left"></i>
                             </button>
-                            <button class="btn-next w-10 h-10 rounded-full border border-pink-500/30 bg-white/60 hover:bg-white text-pink-600 flex items-center justify-center transition shadow-sm">
+                            <button aria-label="Siguiente" class="btn-next w-10 h-10 rounded-full border border-pink-500/30 bg-white/60 hover:bg-white text-pink-600 flex items-center justify-center transition shadow-sm">
                                 <i class="fa-solid fa-chevron-right"></i>
                             </button>
                         </div>
@@ -417,10 +419,10 @@ $conexion->close();
                             <h3 class="text-2xl font-bold sm:text-3xl text-transparent bg-clip-text bg-gradient-to-r from-pink-600 via-purple-600 to-amber-500">Temporada: Fiestas Patrias</h3>
                         </div>
                         <div class="flex space-x-2">
-                            <button class="btn-prev w-10 h-10 rounded-full border border-pink-500/30 bg-white/60 hover:bg-white text-pink-600 flex items-center justify-center transition shadow-sm">
+                            <button aria-label="Anterior" class="btn-prev w-10 h-10 rounded-full border border-pink-500/30 bg-white/60 hover:bg-white text-pink-600 flex items-center justify-center transition shadow-sm">
                                 <i class="fa-solid fa-chevron-left"></i>
                             </button>
-                            <button class="btn-next w-10 h-10 rounded-full border border-pink-500/30 bg-white/60 hover:bg-white text-pink-600 flex items-center justify-center transition shadow-sm">
+                            <button aria-label="Siguiente" class="btn-next w-10 h-10 rounded-full border border-pink-500/30 bg-white/60 hover:bg-white text-pink-600 flex items-center justify-center transition shadow-sm">
                                 <i class="fa-solid fa-chevron-right"></i>
                             </button>
                         </div>
@@ -436,10 +438,10 @@ $conexion->close();
                             <h3 class="text-2xl font-bold sm:text-3xl text-transparent bg-clip-text bg-gradient-to-r from-pink-600 via-purple-600 to-amber-500">Día de Muertos y Halloween</h3>
                         </div>
                         <div class="flex space-x-2">
-                            <button class="btn-prev w-10 h-10 rounded-full border border-pink-500/30 bg-white/60 hover:bg-white text-pink-600 flex items-center justify-center transition shadow-sm">
+                            <button aria-label="Anterior" class="btn-prev w-10 h-10 rounded-full border border-pink-500/30 bg-white/60 hover:bg-white text-pink-600 flex items-center justify-center transition shadow-sm">
                                 <i class="fa-solid fa-chevron-left"></i>
                             </button>
-                            <button class="btn-next w-10 h-10 rounded-full border border-pink-500/30 bg-white/60 hover:bg-white text-pink-600 flex items-center justify-center transition shadow-sm">
+                            <button aria-label="Siguiente" class="btn-next w-10 h-10 rounded-full border border-pink-500/30 bg-white/60 hover:bg-white text-pink-600 flex items-center justify-center transition shadow-sm">
                                 <i class="fa-solid fa-chevron-right"></i>
                             </button>
                         </div>
@@ -455,10 +457,10 @@ $conexion->close();
                             <h3 class="text-2xl font-bold sm:text-3xl text-transparent bg-clip-text bg-gradient-to-r from-pink-600 via-purple-600 to-amber-500">Temporada: Navideñas</h3>
                         </div>
                         <div class="flex space-x-2">
-                            <button class="btn-prev w-10 h-10 rounded-full border border-pink-500/30 bg-white/60 hover:bg-white text-pink-600 flex items-center justify-center transition shadow-sm">
+                            <button aria-label="Anterior" class="btn-prev w-10 h-10 rounded-full border border-pink-500/30 bg-white/60 hover:bg-white text-pink-600 flex items-center justify-center transition shadow-sm">
                                 <i class="fa-solid fa-chevron-left"></i>
                             </button>
-                            <button class="btn-next w-10 h-10 rounded-full border border-pink-500/30 bg-white/60 hover:bg-white text-pink-600 flex items-center justify-center transition shadow-sm">
+                            <button aria-label="Siguiente" class="btn-next w-10 h-10 rounded-full border border-pink-500/30 bg-white/60 hover:bg-white text-pink-600 flex items-center justify-center transition shadow-sm">
                                 <i class="fa-solid fa-chevron-right"></i>
                             </button>
                         </div>
@@ -850,6 +852,7 @@ $conexion->close();
             </div>
         </div>
     </section>
+    </main>
 
     <!-- BOTÓN FLOTANTE DE WHATSAPP -->
     <a href="https://wa.me/525551017159?text=Hola,%20me%20interesa%20cotizar%20una%20piñata%20de%20su%20catálogo." 
