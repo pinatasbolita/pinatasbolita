@@ -80,23 +80,23 @@ $conexion->close();
     
     <!-- SEO PRINCIPAL Y POTENTE -->
     <title>Piñatas Bolita | Las Mejores Piñatas y Más Bonitas de México y USA</title>
-    <meta name="description" content="Piñatas artesanales de alta calidad en México. Venta al público y mayoreo para tiendas de fiestas y distribuidores. Cobertura en CDMX, Edomex, Querétaro, Puebla, Aguascalientes y USA.">
+    <meta name="description" content="Piñatas artesanales de alta calidad en México. Venta al público y mayoreo para tiendas de fiestas y distribuidores. Cobertura en CDMX, Monterrey, Guadalajara, Estado de México y toda la República Mexicana.">
     <meta name="keywords" content="piñatas bolita, mejores piñatas, piñatas bonitas, piñatas originales, piñatas artesanales, piñatas mexicanas, piñatas para fiestas, comprar piñatas, mayoreo de piñatas, distribuidores de piñatas, negocio de piñatas, piñatas cdmx, piñatas estado de méxico, piñatas querétaro, piñatas puebla, piñatas aguascalientes, piñatas en usa, artículos para fiestas infantiles">
     <meta name="author" content="Piñatas Bolita">
     <meta name="robots" content="index, follow">
     <link rel="canonical" href="https://pinatasbolita.com/">
 
     <!-- GEOLOCALIZACIÓN AVANZADA -->
-    <meta name="geo.region" content="MX-CMX; MX-MEX; MX-QUE; MX-PUE; MX-AGU; US">
-    <meta name="geo.placename" content="Ciudad de México, Estado de México, Querétaro, Puebla, Aguascalientes, Estados Unidos">
-    <meta name="geo.position" content="19.4326;-99.1332">
+    <meta name="geo.region" content="MX-CMX; MX-NLE; MX-JAL; MX-MEX">
+    <meta name="geo.placename" content="Ciudad de México, Monterrey, Guadalajara, Estado de México">
+    <meta name="geo.position" content="19.6464;-99.2097">
     <meta name="ICBM" content="19.4326, -99.1332">
 
     <!-- OPEN GRAPH / REDES SOCIALES Y WHATSAPP -->
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://pinatasbolita.com/">
     <meta property="og:title" content="Piñatas Bolita | Las Piñatas Más Bonitas y Al Mayoreo en México y USA">
-    <meta property="og:description" content="¿Buscas las mejores piñatas para tu evento o quieres ser distribuidor? Diseños únicos en CDMX, Edomex, Querétaro, Puebla, Aguascalientes y USA. ¡Potencia tu negocio con Piñatas Bolita!">
+    <meta property="og:description" content="¿Buscas las mejores piñatas para tu evento o quieres ser distribuidor? Diseños únicos en CDMX, Monterrey, Guadalajara, Estado de México y toda la República Mexicana. ¡Potencia tu negocio con Piñatas Bolita!">
     <meta property="og:image" content="https://www.pinatasbolita.com/imagenes/Lele1.jpg">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
@@ -623,7 +623,7 @@ $conexion->close();
                 <span class="inline-block px-4 py-1.5 bg-pink-600 text-white font-semibold text-xs rounded-full uppercase tracking-wider mb-3">Puntos de Venta</span>
                 <h2 class="text-3xl font-bold sm:text-4xl text-transparent bg-clip-text bg-gradient-to-r from-pink-600 via-purple-600 to-amber-500">¿Dónde Comprar Piñatas en México y USA?</h2>
                 <p class="text-lg text-[#6a0973] font-medium mt-4">
-                    Encuentra nuestras piñatas artesanales originales en CDMX, San Antonio, Los Ángeles, San Francisco, San Diego y toda la República Mexicana. Distribuidores autorizados y envíos a todo Estados Unidos.
+                    Encuentra nuestras piñatas artesanales originales en CDMX, Monterrey, Guadalajara, Estado de México y toda la República Mexicana. Distribuidores autorizados y envíos a todo México y Estados Unidos.
                 </p>
             </div>
 
