@@ -1999,6 +1999,46 @@ Correcciones detectadas (IA):
 #### 14. Commits adicionales
 
 
+
+#### 16. Extension — Fixes de coherencia y metadatos (cierre de sesion)
+
+**Fixes aplicados (detectados por auditoria IA):**
+
+1. **Metadatos geograficos corregidos:**
+   - `description`: ahora menciona CDMX, Monterrey, Guadalajara, Estado de Mexico
+   - `geo.region`: MX-CMX; MX-NLE; MX-JAL; MX-MEX
+   - `geo.placename`: Ciudad de Mexico, Monterrey, Guadalajara, Estado de Mexico
+   - `geo.position`: Cuautitlan Izcalli (19.6464,-99.2097) en vez de CDMX centro
+   - `og:description`: mismas ciudades reales
+
+2. **Texto "Donde comprar" (linea 626):**
+   - Quitadas: San Antonio, Los Angeles, San Francisco, San Diego
+     (no existen puntos de venta en esas ciudades)
+   - Agregadas: Monterrey, Guadalajara
+   - Fix typo: "laRepublica" -> "la Republica"
+
+3. **Party Day (BD id=3):**
+   - Telefono duplicado eliminado (era el mismo que WhatsApp)
+   - Se conserva solo WhatsApp: 55 1028 2028
+
+4. **Titulos del admin (header.php):**
+   - Antes: caia al slug crudo en minuscula ("ventas", "produccion")
+   - Despues: array completo con los 15 modulos capitalizados correctamente
+   - Bonus: fallback `ucfirst($modulo)` para modulos futuros
+
+**Verificaciones (puntos que se mantienen por diseno, NO son bugs):**
+
+- Mercado de Jamaica sin telefono: es un puesto en mercado, no tiene linea propia
+- Captcha de suma: se valida server-side en enviar.php (lineas 33-57), funciona
+- Archivos con espacios/acentos: pendiente de renombrar (trabajo mecanico)
+
+**Commits:**
+- `a7c8077` fix(seo): metadatos geograficos + ciudades reales + Party Day
+- `34f778d` fix(admin): titulos de modulo con capitalizacion correcta
+
+**Backup final:** `~/backups/sesion18_completo_*`
+
+
 ## Backups
 
 **Ubicaciones conocidas:** `~/backups/`, `~/backups_admin_v2/`
