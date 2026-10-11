@@ -1575,6 +1575,86 @@ a030c79  feat(distribuidores): admin CRUD + reorden + toggle + upload logo
 - Limpiar .bak viejos de header.php y footer.php (~15 archivos)
 - Sincronizar los 8 archivos del repo que difieren desde 4-5 oct (auditoria, clientes, configuracion, gastos_operativos, inventario, produccion, reportes, enviar.php)
 
+
+### Sesión 15 — 10 oct 2026 (continuación)
+
+**Tema:** Pack Full Finanzas — Reporte Finanzas Fase D.1 (completo)
+
+#### 1. Contexto
+
+El pendiente "Reporte Finanzas (Fase D.1)" venía de Sesión 7. El tab Finanzas base ya existía (KPIs, desglose, gráfico diario) pero faltaba profundidad analítica.
+
+**Pack elegido:** FULL — todas las mejoras del menú.
+
+#### 2. Backend (reportes.php, +242 líneas)
+
+Nuevos cálculos (insertados después de la línea ~391):
+
+- **Periodo anterior** (mismo tamaño) → para comparativas delta %
+- **Balance acumulado del año** (running total ene-<mes actual>)
+- **Nómina por empleado** (días, bruto, bonos, descuentos, neto)
+- **Gastos operativos por categoría** (con % del total)
+- **Top 8 proveedores** de materiales
+- **Tendencia 12 meses** (ingresos vs gastos por mes)
+- **Métodos de pago** (efectivo/transferencia/etc con %)
+- **Promedios diarios** (ingreso/día, gasto/día, balance/día)
+- **Top 5 mejores/peores días** por balance
+- **Punto de equilibrio** (gastos fijos / margen de contribución)
+
+#### 3. Frontend (tab Finanzas reescrito)
+
+- KPIs con flecha delta % vs periodo anterior
+- 4 KPIs secundarios: balance anual, ingreso/día, gasto/día, balance/día
+- Gráfico de tendencia 12 meses (Chart.js bar)
+- Tabla de nómina por empleado con totales al pie
+- Barras horizontales para gastos op y métodos de pago
+- Listas top 5 mejores/peores días
+- Card de punto de equilibrio (gastos fijos, ventas mín, sobrante)
+- Botones de exportar CSV e imprimir/PDF
+
+#### 4. Nuevo endpoint: exportar_finanzas_csv.php
+
+CSV con 5 secciones: Resumen / Ingresos detallados / Materiales / Gastos op / Nómina.
+
+- Autenticación standalone (patrón guardar_distribuidor.php, no usa guard.php)
+- BOM UTF-8 (Excel-friendly)
+- 215 líneas
+
+#### 5. Helper nuevo: formatoMonedaConSigno()
+
+Muestra negativos como `-$86,617` (signo antes del $), no `$-86,617`.
+Usado en: Balance, Balance acumulado, Sobrante punto de equilibrio.
+
+#### 6. Bugs encontrados y corregidos
+
+| Bug | Causa | Fix |
+|-----|-------|-----|
+| require guard.php falla | guard.php exige \$modulo definido | Patrón standalone con session_start + check manual |
+| bind_param on bool | Query usaba `c.nombre`/`c.apellido_paterno` (no existen) | Usar `c.nombre_negocio`/`c.nombre_responsable` |
+| bind_param on bool | Query usaba `im.nombre` (no existe) | Usar `im.nombre_material` |
+| Balance anual invisible | `bg-gradient-to-br` purgado del Tailwind compilado | Cambiar a `bg-slate-900` sólido |
+| JS de gráfico mal ubicado | sed insertó fuera del `<script>` | Reinsertar dentro del bloque `<script>` |
+
+#### 7. Commits de la sesión
+
+```
+8f04402  feat(reportes): pack full finanzas — comparativa, tendencia 12m, nomina, top dias, punto equilibrio, export CSV
+```
+
+#### 8. Pendientes para próxima sesión
+
+**Funcionales:**
+- Prueba impresión del ticket 58mm (Sesión 12)
+- Limpiar .bak viejos de header.php / footer.php (~15 archivos)
+- Sincronizar los 8 archivos del repo que difieren desde 4-5 oct (auditoria, clientes, configuracion, gastos_operativos, inventario, produccion, reportes*, enviar.php)
+
+**Seguridad:**
+- 2FA en login (TOTP)
+- Conexión lazy en conexion.php (perf)
+- Auditoría IA de pagar_semana.php, registrar_compra.php
+- Force HTTPS global en cPanel
+- Google Search Console
+
 ## Backups
 
 **Ubicaciones conocidas:** `~/backups/`, `~/backups_admin_v2/`
