@@ -35,6 +35,14 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
         $captcha_correcto = $_SESSION['captcha_soma'] ?? -999;
     }
 
+    // Verificar expiración (10 minutos)
+    $captcha_time_key = ($tipo_formulario === 'distribuidor') ? 'captcha_distribuidor_time' : 'captcha_soma_time';
+    $captcha_time = $_SESSION[$captcha_time_key] ?? 0;
+    if ((time() - $captcha_time) > 600) {
+        echo json_encode(["success" => false, "mensaje" => "La verificación de seguridad expiró. Recarga la página e inténtalo de nuevo."]);
+        exit;
+    }
+
     if ($respuesta_usuario !== $captcha_correcto) {
         $_SESSION['intentos_captcha'] = $intentos_captcha + 1;
         echo json_encode(["success" => false, "mensaje" => "La verificación de seguridad (CAPTCHA) es incorrecta."]);
@@ -43,6 +51,10 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
     // Captcha correcto: reiniciamos el contador de intentos
     $_SESSION['intentos_captcha'] = 0;
+
+    // Invalidar el captcha para evitar replay del mismo valor
+    unset($_SESSION['captcha_soma'], $_SESSION['captcha_soma_time']);
+    unset($_SESSION['captcha_distribuidor'], $_SESSION['captcha_distribuidor_time']);
 
     // Validar campos obligatorios
     if (empty($nombre) || empty($telefono) || empty($mensaje)) {
