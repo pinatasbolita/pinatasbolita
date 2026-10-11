@@ -1863,6 +1863,79 @@ cp ~/backups/.htaccess_staging_pre_webp_20261011_093149 ~/staging.pinatasbolita.
 - Regeneración: `for f in *.jpg; do convert "$f" -quality 90 -define webp:method=6 "$f.webp"; done`
 - Espacio en disco: 68 MB total (44 originales + 24 webp) sobre 6.4 TB libres
 
+
+### Sesión 18 — 11 oct 2026 (continuación)
+
+**Tema:** Sistema SEO completo + migración a producción + Google Search Console
+
+#### 1. Objetivo
+
+El sitio era un SPA con catálogo JS. Google no indexaba productos individuales. Los clientes no podían compartir un producto por WhatsApp con preview rico.
+
+#### 2. Arquitectura implementada
+
+URLs SEO-friendly SIN tocar la home actual:
+
+- /pinata/{slug} → pinata.php (página individual)
+- /catalogo → catalogo.php (grid HTML con 225 productos)
+- /categoria/{slug} → categoria.php (5 categorías)
+- /sitemap.xml → sitemap.php (232 URLs dinámicas)
+- /robots.txt (nuevo)
+
+#### 3. Features SEO
+
+- Title + description únicos por página
+- Canonical sin www (coincide con redirect)
+- Open Graph + Twitter Card
+- Schema.org Product + ItemList
+- Breadcrumbs automáticos
+- 404 personalizados
+- Favicon (4 versiones: ico, 180, 192, 512)
+- Sin precios (cotización WhatsApp)
+
+#### 4. Google Search Console
+
+- Propiedad verificada: https://pinatasbolita.com
+- Método: Archivo HTML (google0bea8c570de61334.html)
+- Sitemap enviado: sitemap.xml
+- 232 URLs en cola de indexación
+- Indexación manual solicitada: /catalogo
+
+#### 5. Impacto
+
+| Métrica | Antes | Después |
+|---------|-------|---------|
+| URLs indexables | 1 | 232 |
+| Peso por página | 147 KB | 17 KB |
+| Compartir WhatsApp | Genérico | Preview con imagen |
+| Búsquedas "piñata de X" | No aparece | Indexable |
+
+#### 6. Commits
+
+- 3ea0dc7 feat(seo): favicon + robots.txt + fixes
+- ef45be1 feat(seo): migrar paginas SEO a produccion
+- 4aba7db feat(seo): pagina de categoria individual
+- b823da9 feat(seo): paginas individuales + catalogo HTML + sitemap
+
+#### 7. Pendientes
+
+Corto plazo:
+- Monitorear indexación en Search Console (1-7 días)
+- Verificar rich snippets con Rich Results Test
+
+Mediano plazo:
+- Contenido fresco (blog)
+- Fotos reales + testimonios
+- Schema.org Review
+
+Correcciones detectadas (IA):
+- Mercado Jamaica sin teléfono
+- Party Day teléfono duplicado
+- Piñatas Sedi "Estado de México City" (error)
+- Verificar claim San Antonio / Los Ángeles
+- Renombrar archivos con espacios/acentos
+
+
 ## Backups
 
 **Ubicaciones conocidas:** `~/backups/`, `~/backups_admin_v2/`
