@@ -1655,6 +1655,70 @@ Usado en: Balance, Balance acumulado, Sobrante punto de equilibrio.
 - Force HTTPS global en cPanel
 - Google Search Console
 
+
+### Sesión 16 — 10 oct 2026 (cierre)
+
+**Tema:** Reporte de desempeño por armador
+
+#### 1. Contexto
+
+Solicitud del cliente: ver el desempeño individual de cada armador (tareas, piezas, cumplimiento, tiempos, alertas).
+
+Datos disponibles: tabla `produccion_asignaciones` (usuario_id, producto_id, cantidad, estatus, prioridad, fecha_asignacion, fecha_fin) + `usuarios` (rol=armador).
+
+Dataset actual: 3 armadores (Miguel, Ariel, Dayan) · 189 asignaciones · 1,353 piezas · 5 sep - 9 oct 2026.
+
+#### 2. Nuevo tab en Reportes
+
+- Slug: `armadores`
+- Icono: `fa-hammer`, color `bg-indigo-600`
+- Validador de \$seccion ampliado (antes caia a `ventas`)
+
+#### 3. Backend (+140 lineas)
+
+- **KPIs globales:** tareas completadas/total, piezas, dias promedio, % cumplimiento
+- **Ranking por armador:** tareas, completadas, pendientes, %, piezas, prom dias
+- **Tendencia 8 semanas:** piezas armadas por semana
+- **Pendientes viejas:** asignaciones con estatus Pendiente y >=7 dias sin cerrar
+- **Armadores inactivos:** usuarios rol=armador sin asignaciones en el periodo
+
+#### 4. Frontend
+
+- 4 KPIs con iconos y colores segun umbral (verde/ambar/rojo)
+- Tabla de ranking con barra visual de cumplimiento
+- Grafico de linea (tendencia 8 semanas)
+- Grafico de barras duales (piezas + tareas completadas)
+- 2 cards de alertas: pendientes viejas + armadores inactivos
+- Todo responsive (grid-cols-1 sm:grid-cols-2 lg:grid-cols-4)
+
+#### 5. Fixes durante la construccion
+
+- Validador de \$seccion no incluia armadores → caia siempre a ventas
+- HTML insertado sin `<?php if ...): ?>` de apertura → error sintaxis
+- HTML ubicado antes del bloque ventas → render incorrecto (arreglado con validador)
+- CRLF + heredoc corruptos → se cambio a `printf` linea por linea
+
+#### 6. Commits de la sesion
+
+```
+74934ed  feat(reportes): reporte de desempeño por armador — tab nuevo con KPIs, ranking, tendencia 8 semanas y alertas
+```
+
+#### 7. Pendientes para proxima sesion
+
+**Alta:**
+- Sincronizar los 8 archivos del repo que difieren desde 4-5 oct
+
+**Media:**
+- Prueba impresion ticket 58mm (Sesion 12)
+- Limpiar .bak viejos de admin_v2/includes/ (~15 archivos)
+
+**Baja:**
+- 2FA en login (TOTP)
+- Force HTTPS global en cPanel
+- Google Search Console
+- Gzip + cache headers (performance)
+
 ## Backups
 
 **Ubicaciones conocidas:** `~/backups/`, `~/backups_admin_v2/`
