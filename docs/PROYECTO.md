@@ -1936,6 +1936,69 @@ Correcciones detectadas (IA):
 - Renombrar archivos con espacios/acentos
 
 
+
+#### 11. Extension — Optimizaciones de rendimiento y accesibilidad
+
+**Font Awesome async (evitar bloqueo de render):**
+- Antes: `<link rel="stylesheet">` (bloqueaba)
+- Ahora: `preload` + `media="print" onload="this.media='all'"` + `<noscript>` fallback
+
+**Accesibilidad (88/100, +8 vs inicio del día):**
+- `aria-label="Anterior"` en 5 botones carrusel `btn-prev`
+- `aria-label="Siguiente"` en 5 botones carrusel `btn-next`
+- Envoltura `<main>...</main>` (landmark semántico)
+
+**Favicon (identidad en pestaña):**
+- favicon.ico (32x32) desde Logo Icono HD.png
+- apple-touch-icon.png (180x180) para iOS
+- icon-192.png + icon-512.png (PWA-ready)
+- En `<head>` de index.php + los 3 archivos SEO
+
+**LCP optimization (Forongo2 WebP):**
+- Forongo2.jpg (1.8 MB) → Forongo2.webp (244 KB) = **-86% peso**
+- Referencia actualizada en index.php
+- Lele.jpeg: se mantiene en JPEG (WebP resultaba 15% más grande)
+
+#### 12. Google Search Console
+
+**Propiedad verificada:**
+- Método: Archivo HTML
+- Archivo: `google0bea8c570de61334.html` en raíz
+- Propiedad: https://pinatasbolita.com
+
+**Sitemap enviado:**
+- URL: `/sitemap.xml`
+- 232 URLs en cola de indexación
+- Estado: Correcto
+
+**Indexación prioritaria solicitada:**
+- `/catalogo`
+- Google respondió: "La URL está disponible para Google"
+
+#### 13. Scores PageSpeed finales (11 oct 2026, 3:05 p.m.)
+
+| Categoría | Móvil | Desktop |
+|-----------|:-----:|:-------:|
+| Rendimiento | 68/100 | 92/100 |
+| Accesibilidad | 88/100 | 88/100 |
+| Prácticas recomendadas | 100/100 | 100/100 |
+| SEO | 92/100 | 92/100 |
+| Navegación agéntica | 1/4 | 0/4 (nueva, ignorar) |
+
+**Comparado con inicio del día:**
+- Accesibilidad: 80 → 88 (**+8 puntos**)
+- Desktop Rendimiento: 91 → 92 (+1)
+- Móvil Rendimiento: 66 → 68 (+2)
+
+**Pendiente optimización móvil (rendimientos decrecientes):**
+- Tailwind CSS sin purgar (~100 KB)
+- Catálogo JS carga 225 productos al inicio
+- Hero con 2 capas de blur decorativo
+- Google Fonts con 5 pesos (300-700)
+
+#### 14. Commits adicionales
+
+
 ## Backups
 
 **Ubicaciones conocidas:** `~/backups/`, `~/backups_admin_v2/`
