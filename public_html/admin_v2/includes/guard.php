@@ -16,6 +16,9 @@ if (!$es_https && PHP_SAPI !== 'cli') {
 }
 
 require_once __DIR__ . '/../../conexion.php';
+
+// Enrutar error_log fuera del web root
+ini_set('error_log', '/home/pinatasb/logs/php_errors.log');
 // Helper: registrar eventos de seguridad
 function guard_log($evento, $extra = '') {
     $ip = $_SERVER['REMOTE_ADDR'] ?? '?';
