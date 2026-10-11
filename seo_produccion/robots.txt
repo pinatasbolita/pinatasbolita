@@ -1,0 +1,16 @@
+# robots.txt — Piñatas Bolita
+# https://pinatasbolita.com
+
+User-agent: *
+Allow: /
+Disallow: /admin_v2/
+Disallow: /login_admin.php
+Disallow: /*.php$
+Allow: /pinata/
+Allow: /catalogo
+Allow: /categoria/
+Allow: /imagenes/
+Allow: /css/
+
+# Sitemap
+Sitemap: https://pinatasbolita.com/sitemap.xml

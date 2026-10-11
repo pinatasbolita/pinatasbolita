@@ -91,6 +91,9 @@ $url_canonical = $site_url . '/catalogo' . ($cat_filtro ? '?cat=' . urlencode($c
         body { font-family: 'Inter', sans-serif; }
         .gradient-text { background: linear-gradient(to right, #D90D98, #9333ea, #f59e0b); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
     </style>
+    <link rel="icon" href="/favicon.ico" sizes="any">
+    <link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 </head>
 <body class="bg-slate-50 text-slate-800">
 
