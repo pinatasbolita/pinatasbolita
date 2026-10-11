@@ -349,6 +349,8 @@ include __DIR__ . '/includes/header.php';
     <?php include __DIR__ . '/inventario.php'; ?>
 <?php elseif ($modulo === 'ventas'): ?>
     <?php include __DIR__ . '/ventas.php'; ?>
+<?php elseif ($modulo === 'distribuidores'): ?>
+    <?php include __DIR__ . '/distribuidores.php'; ?>
 <?php else: ?>
 
     <div class="bg-white p-12 rounded-2xl shadow-sm border border-slate-200 text-center max-w-2xl mx-auto">

@@ -18,5 +18,6 @@ return [
     'gastos_operativos' => ['superadmin', 'admin'],
     'auditoria'     => ['superadmin'],
     'configuracion' => ['superadmin'],
+    'distribuidores' => ['superadmin', 'admin'],
     'usuarios'      => ['superadmin'],
 ];

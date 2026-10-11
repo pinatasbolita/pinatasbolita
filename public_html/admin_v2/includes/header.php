@@ -50,6 +50,7 @@ $menu_analisis = [
     ['gastos_operativos','Gastos Op.','fa-receipt',        $roles_map['gastos_operativos']],
     ['auditoria',     'Auditoría',     'fa-history',        $roles_map['auditoria']],
     ['configuracion', 'Configuración', 'fa-gear',           $roles_map['configuracion']],
+    ['distribuidores','Distribuidores','fa-store',         $roles_map['distribuidores']],
 ];
 
             function pintarMenu($items, $modulo, $rol_usuario) {
