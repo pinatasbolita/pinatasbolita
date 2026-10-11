@@ -1719,6 +1719,101 @@ Dataset actual: 3 armadores (Miguel, Ariel, Dayan) · 189 asignaciones · 1,353 
 - Google Search Console
 - Gzip + cache headers (performance)
 
+
+### Sesión 17 — 11 oct 2026
+
+**Tema:** Migración PHP 7.4 → PHP 8.2 en producción
+
+#### 1. Motivación
+
+PHP 7.4 está EOL desde nov 2022 (3 años sin parches de seguridad).
+PHP 8.2 ofrece: parches activos + ~30-50% más rendimiento + tecnología actual.
+
+#### 2. Plan ejecutado (5 fases)
+
+| Fase | Acción | Resultado |
+|------|--------|-----------|
+| 0 | Backup total (código + imágenes + BD) | ✅ Punto de retorno garantizado |
+| 1 | Lint con PHP 8.2 CLI | ✅ 84 archivos, 0 errores |
+| 1.5 | Smoke test de conexión + queries | ✅ Idénticos 7.4 vs 8.2 |
+| 2 | Crear subdominio staging + PHP 8.2 | ✅ staging.pinatasbolita.com |
+| 3 | Prueba manual en staging | ✅ Navegación OK |
+| 4 | Migrar producción con rollback auto | ✅ PHP 8.2.34 activo |
+| 5 | Monitoreo post-migración | ✅ 0 errores/warnings/fatals |
+
+#### 3. Backups creados
+
+`~/backups/migration_php82_20261011_084014/`:
+- `codigo_pre_php82.tar.gz` (1.4 MB)
+- `imagenes_pre_php82.tar.gz` (40 MB)
+- `db_pre_php82.sql.gz` (82 KB, 26 tablas, 4681 líneas)
+- `estado_pre_migracion.txt` (config + comando rollback)
+
+También: `~/backups/.htaccess_pre_php82_20261011_091104`
+
+#### 4. Staging permanente
+
+- URL: https://staging.pinatasbolita.com
+- Documentroot: `/home/pinatasb/staging.pinatasbolita.com`
+- PHP: ea-php82
+- SSL auto-instalado (AutoSSL)
+- Imágenes via symlink → `~/public_html/imagenes` (no duplica espacio)
+- Uso: probar cambios antes de producción
+
+#### 5. Cambios en producción
+
+`~/public_html/.htaccess`:
+```
+# Antes
+AddHandler application/x-httpd-ea-php74 .php .php7 .phtml
+
+# Después
+AddHandler application/x-httpd-ea-php82 .php .php7 .phtml
+```
+
+cPanel userdata: `phpversion: ea-php74` → `phpversion: ea-php82`
+
+#### 6. Rollback (si fuera necesario)
+
+```bash
+sed -i 's/ea-php82/ea-php74/g' ~/public_html/.htaccess
+uapi LangPHP php_set_vhost_versions vhost=pinatasbolita.com version=ea-php74
+```
+
+Tiempo de rollback: ~30 segundos.
+
+#### 7. Verificación post-migración
+
+- Sitio público: HTTP 200 ✅
+- 11+ distribuidores visibles en /#donde-comprar ✅
+- Login admin: HTTP 200 ✅
+- Admin sin sesión: HTTP 302 (redirect correcto) ✅
+- Navegación completa por módulos: sin errores ✅
+- `~/logs/php_errors.log`: 0 líneas nuevas ✅
+- `admin_v2/error_log`: 0 líneas nuevas ✅
+
+#### 8. Lecciones aprendidas
+
+- **CageFS isolation:** `/tmp` de PHP CLI ≠ `/tmp` de bash → usar `~/tmp/`
+- **mariadb-dump:** requiere `-h` y `-u` explícitos + `MYSQL_PWD` para passwords con caracteres especiales
+- **tar** es mejor que rsync en este servidor (rsync no instalado)
+- **Subdominios cPanel:** `uapi SubDomain addsubdomain domain=sub.dom.com rootdomain=dom.com`
+- **PHP vhost:** `uapi LangPHP php_set_vhost_versions vhost=X version=ea-php82`
+
+#### 9. Pendientes para próxima sesión
+
+**Media:**
+- Prueba impresión ticket 58mm (Sesión 12)
+- Eliminar staging si no se usa (después de 1-2 semanas)
+
+**Baja:**
+- Gzip + cache headers (performance, ~15 min)
+- 2FA en login (TOTP)
+- Force HTTPS global en cPanel
+- Google Search Console
+- Conexión lazy (marginal, evaluado y pospuesto)
+- Auditoría IA de pagar_semana.php, registrar_compra.php
+
 ## Backups
 
 **Ubicaciones conocidas:** `~/backups/`, `~/backups_admin_v2/`
