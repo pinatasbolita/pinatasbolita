@@ -20,12 +20,9 @@ if (!isset($nombre_usuario)) $nombre_usuario = 'Usuario';
 
     <aside id="sidebar" class="fixed lg:static inset-y-0 left-0 z-40 w-64 bg-white border-r border-slate-200 flex flex-col transition-transform -translate-x-full lg:translate-x-0">
 
-        <div class="h-16 flex items-center gap-2 px-5 border-b border-slate-200">
-            <i class="fa-solid fa-box-open text-pink-600 text-xl"></i>
-            <div class="leading-tight">
-                <div class="font-black text-sm tracking-tight text-slate-900">Piñatas Bolita</div>
-                <div class="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Admin v2</div>
-            </div>
+        <div class="py-4 px-4 border-b border-slate-200 flex flex-col items-center gap-2">
+            <img src="../../Logo%20Bolita%20WEB.webp" alt="Piñatas Bolita" style="height: 60px; width: auto;">
+            <div class="text-[11px] text-[#D90D98] font-bold uppercase tracking-wider text-center leading-tight">Sistema de Administración</div>
         </div>
 
         <nav class="flex-1 overflow-y-auto py-3 px-3 space-y-1">
@@ -91,8 +88,8 @@ $menu_analisis = [
                 <button onclick="toggleSidebar()" class="lg:hidden text-slate-600 text-xl" aria-label="Menú">
                     <i class="fa-solid fa-bars"></i>
                 </button>
-                <h1 class="text-base lg:text-lg font-bold text-slate-900 capitalize">
-                    <?= htmlspecialchars(['inicio' => 'Panel de control', 'pagos_clientes' => 'Ingresos', 'gastos_operativos' => 'Gastos Operativos'][$modulo] ?? $modulo) ?>
+                <h1 class="text-xl lg:text-2xl font-black text-[#D90D98]">
+                    <?= htmlspecialchars(['inicio' => 'Panel de Control', 'pagos_clientes' => 'Ingresos', 'gastos_operativos' => 'Gastos Operativos'][$modulo] ?? $modulo) ?>
                 </h1>
             </div>
 
