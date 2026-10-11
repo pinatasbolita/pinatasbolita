@@ -34,3 +34,6 @@ repos/
 # Backups varios (no solo .bak)
 *.bk
 *.backup
+
+# WebP (derivados, regenerables desde .jpg/.png con convert)
+*.webp

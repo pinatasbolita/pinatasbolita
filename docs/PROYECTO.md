@@ -1814,6 +1814,55 @@ Tiempo de rollback: ~30 segundos.
 - Conexión lazy (marginal, evaluado y pospuesto)
 - Auditoría IA de pagar_semana.php, registrar_compra.php
 
+
+#### 10. Extension — Optimización WebP (misma sesión)
+
+**Objetivo:** Reducir el peso de las imágenes (44 MB) sin perder calidad visual.
+
+**Técnica:** Conversión masiva a WebP q=90 + regla .htaccess con fallback JPG.
+
+**Herramientas:** ImageMagick 6.9 (convert) con libwebp 1.2.0
+
+**Resultados:**
+
+| Métrica | Antes | Después (WebP) | Ahorro |
+|---------|-------|----------------|--------|
+| Total imágenes | 44 MB | 24 MB (.webp) | -46% |
+| Forongo2.jpg | 1.8 MB | 247 KB | -86% |
+| Grinch.png | 2.4 MB | 276 KB | -89% |
+
+**Archivos convertidos:** 280 (JPG + PNG → WebP)
+
+**Regla .htaccess (idéntica en staging y producción):**
+
+```apache
+# WebP automatico
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteCond %{HTTP_ACCEPT} image/webp
+    RewriteCond %{REQUEST_FILENAME}.webp -f
+    RewriteRule ^(.+)\.(jpe?g|png)$ $1.$2.webp [T=image/webp,L]
+</IfModule>
+```
+
+**Comportamiento:**
+- Navegador moderno (Chrome/Firefox/Safari 14+) → recibe WebP
+- Navegador viejo → recibe JPG/PNG original (compatibilidad 100%)
+- Si no existe versión .webp → sirve original
+- Cero cambios en HTML, código, BD
+
+**Rollback:**
+```bash
+cp ~/backups/.htaccess_prod_pre_webp_20261011_094021 ~/public_html/.htaccess
+cp ~/backups/.htaccess_staging_pre_webp_20261011_093149 ~/staging.pinatasbolita.com/.htaccess
+```
+
+**Notas:**
+- Los .webp están excluidos del repo (.gitignore) por ser derivados regenerables
+- Los .jpg/.png originales permanecen en disco (compatibilidad + fallback)
+- Regeneración: `for f in *.jpg; do convert "$f" -quality 90 -define webp:method=6 "$f.webp"; done`
+- Espacio en disco: 68 MB total (44 originales + 24 webp) sobre 6.4 TB libres
+
 ## Backups
 
 **Ubicaciones conocidas:** `~/backups/`, `~/backups_admin_v2/`
