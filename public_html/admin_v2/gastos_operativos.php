@@ -207,28 +207,28 @@ if (!function_exists('formatoMoneda')) {
             <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Este mes</span>
             <i class="fa-solid fa-calendar-week text-rose-500"></i>
         </div>
-        <div class="text-2xl font-black text-rose-600 num"><?= formatoMoneda($kpi['total_mes']) ?></div>
+        <div class="text-xl md:text-2xl font-black text-rose-600 num">$<?= formatoMoneda($kpi['total_mes']) ?></div>
     </div>
     <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
         <div class="flex items-center justify-between mb-2">
             <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Este año</span>
             <i class="fa-solid fa-calendar text-indigo-500"></i>
         </div>
-        <div class="text-2xl font-black text-indigo-600 num"><?= formatoMoneda($kpi['total_anio']) ?></div>
+        <div class="text-xl md:text-2xl font-black text-indigo-600 num">$<?= formatoMoneda($kpi['total_anio']) ?></div>
     </div>
     <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
         <div class="flex items-center justify-between mb-2">
             <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Registros</span>
             <i class="fa-solid fa-receipt text-emerald-500"></i>
         </div>
-        <div class="text-2xl font-black text-emerald-600 num"><?= number_format($kpi['num_total']) ?></div>
+        <div class="text-xl md:text-2xl font-black text-emerald-600 num"><?= number_format($kpi['num_total']) ?></div>
     </div>
     <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
         <div class="flex items-center justify-between mb-2">
             <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Categorías usadas</span>
             <i class="fa-solid fa-tags text-amber-500"></i>
         </div>
-        <div class="text-2xl font-black text-amber-600 num"><?= number_format($kpi['num_categorias']) ?></div>
+        <div class="text-xl md:text-2xl font-black text-amber-600 num"><?= number_format($kpi['num_categorias']) ?></div>
     </div>
 </div>
 
@@ -238,7 +238,7 @@ if (!function_exists('formatoMoneda')) {
         <h2 class="text-xl font-black text-slate-900">Gastos Operativos</h2>
         <p class="text-xs text-slate-500 mt-1">
             <?= number_format($total_registros) ?> registro<?= $total_registros === 1 ? '' : 's' ?> ·
-            <span class="font-bold text-rose-600"><?= formatoMoneda($monto_filtrado) ?></span> filtrado<?= $total_registros === 1 ? '' : 's' ?>
+            <span class="font-bold text-rose-600">$<?= formatoMoneda($monto_filtrado) ?></span> filtrado<?= $total_registros === 1 ? '' : 's' ?>
         </p>
     </div>
     <div class="flex flex-wrap gap-2">
@@ -320,7 +320,7 @@ if (!function_exists('formatoMoneda')) {
                                 <span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-700"><?= htmlspecialchars($g['categoria_nombre'] ?? '—') ?></span>
                             </td>
                             <td class="px-4 py-3 font-bold text-slate-800"><?= htmlspecialchars($g['concepto']) ?></td>
-                            <td class="px-4 py-3 text-right font-extrabold text-rose-600 num"><?= formatoMoneda($g['monto']) ?></td>
+                            <td class="px-4 py-3 text-right font-extrabold text-rose-600 num">$<?= formatoMoneda($g['monto']) ?></td>
                             <td class="px-4 py-3 text-slate-600 text-xs"><?= htmlspecialchars($g['proveedor'] ?? '—') ?></td>
                             <td class="px-4 py-3 text-slate-500 text-xs max-w-xs truncate" title="<?= htmlspecialchars($g['nota'] ?? '') ?>"><?= htmlspecialchars($g['nota'] ?? '') ?></td>
                             <td class="px-4 py-3 text-center">

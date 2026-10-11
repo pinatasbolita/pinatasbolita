@@ -179,28 +179,28 @@ $exito = $_GET['exito'] ?? '';
             <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Total eventos</span>
             <i class="fa-solid fa-list-check text-pink-500"></i>
         </div>
-        <div class="text-2xl font-black text-slate-900 num"><?= number_format($kpi['total']) ?></div>
+        <div class="text-xl md:text-2xl font-black text-slate-900 num"><?= number_format($kpi['total']) ?></div>
     </div>
     <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
         <div class="flex items-center justify-between mb-2">
             <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Hoy</span>
             <i class="fa-solid fa-calendar-day text-emerald-500"></i>
         </div>
-        <div class="text-2xl font-black text-emerald-600 num"><?= number_format($kpi['hoy']) ?></div>
+        <div class="text-xl md:text-2xl font-black text-emerald-600 num"><?= number_format($kpi['hoy']) ?></div>
     </div>
     <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
         <div class="flex items-center justify-between mb-2">
             <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Tablas afectadas</span>
             <i class="fa-solid fa-table text-indigo-500"></i>
         </div>
-        <div class="text-2xl font-black text-indigo-600 num"><?= number_format($kpi['tablas']) ?></div>
+        <div class="text-xl md:text-2xl font-black text-indigo-600 num"><?= number_format($kpi['tablas']) ?></div>
     </div>
     <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
         <div class="flex items-center justify-between mb-2">
             <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Usuarios activos</span>
             <i class="fa-solid fa-users text-amber-500"></i>
         </div>
-        <div class="text-2xl font-black text-amber-600 num"><?= number_format($kpi['usuarios']) ?></div>
+        <div class="text-xl md:text-2xl font-black text-amber-600 num"><?= number_format($kpi['usuarios']) ?></div>
     </div>
 </div>
 

@@ -345,7 +345,7 @@ foreach ($armadores_inactivos as $ai) $inactivos_ids[intval($ai['id'])] = $ai;
             <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Pendientes</span>
             <i class="fa-solid fa-clock text-amber-500"></i>
         </div>
-        <div class="text-2xl font-black text-slate-900 num"><?= number_format($kpi['pendientes']) ?></div>
+        <div class="text-xl md:text-2xl font-black text-slate-900 num"><?= number_format($kpi['pendientes']) ?></div>
         <div class="text-[10px] text-slate-400 font-semibold mt-1"><i class="fa-solid fa-cubes"></i> <?= number_format($kpi['piezas_pendientes'] ?? 0) ?> piezas</div>
     </div>
     <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
@@ -353,7 +353,7 @@ foreach ($armadores_inactivos as $ai) $inactivos_ids[intval($ai['id'])] = $ai;
             <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Urgentes</span>
             <i class="fa-solid fa-fire text-red-500"></i>
         </div>
-        <div class="text-2xl font-black text-red-600 num"><?= number_format($kpi['urgentes']) ?></div>
+        <div class="text-xl md:text-2xl font-black text-red-600 num"><?= number_format($kpi['urgentes']) ?></div>
         <div class="text-[10px] text-red-400 font-semibold mt-1"><i class="fa-solid fa-cubes"></i> <?= number_format($kpi['piezas_urgentes'] ?? 0) ?> piezas</div>
     </div>
     <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
@@ -361,7 +361,7 @@ foreach ($armadores_inactivos as $ai) $inactivos_ids[intval($ai['id'])] = $ai;
             <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Completadas esta semana</span>
             <i class="fa-solid fa-circle-check text-emerald-500"></i>
         </div>
-        <div class="text-2xl font-black text-emerald-600 num"><?= number_format($kpi['completadas_semana']) ?></div>
+        <div class="text-xl md:text-2xl font-black text-emerald-600 num"><?= number_format($kpi['completadas_semana']) ?></div>
         <div class="text-[10px] text-emerald-500 font-semibold mt-1"><i class="fa-solid fa-cubes"></i> <?= number_format($kpi['piezas_completadas_semana'] ?? 0) ?> piezas</div>
     </div>
     <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
@@ -369,7 +369,7 @@ foreach ($armadores_inactivos as $ai) $inactivos_ids[intval($ai['id'])] = $ai;
             <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Armadores activos</span>
             <i class="fa-solid fa-hammer text-indigo-500"></i>
         </div>
-        <div class="text-2xl font-black text-indigo-600 num"><?= number_format($kpi['armadores_activos']) ?></div>
+        <div class="text-xl md:text-2xl font-black text-indigo-600 num"><?= number_format($kpi['armadores_activos']) ?></div>
     </div>
 </div>
 
@@ -597,7 +597,7 @@ function imprimirReporteCritico() {
                 <div role="button" tabindex="0"
                      onclick="toggleGrupoProd('<?= $slug ?>', this)"
                      onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault(); toggleGrupoProd('<?= $slug ?>', this);}"
-                     class="acordeon-header cursor-pointer w-full flex items-center justify-between gap-3 px-4 py-4 hover:bg-slate-50 transition">
+                     class="acordeon-header cursor-pointer w-full flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 px-4 py-4 hover:bg-slate-50 transition">
 
                     <div class="flex items-center gap-3 min-w-0 flex-1">
                         <span class="acordeon-chevron w-7 h-7 flex items-center justify-center rounded-lg bg-indigo-50 text-indigo-700 transition-transform">
@@ -621,7 +621,7 @@ function imprimirReporteCritico() {
                         </div>
                     </div>
 
-                    <div class="flex flex-col sm:flex-row items-end sm:items-center gap-2 shrink-0">
+                    <div class="flex flex-wrap items-center justify-end gap-2 w-full sm:w-auto sm:shrink-0">
                         <?php if ($num_pend > 0): ?>
                             <div class="flex flex-col items-end">
                                 <div class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-100 text-amber-800 text-sm font-bold">
@@ -952,12 +952,12 @@ function imprimirReporteCritico() {
                     <div class="text-[10px] font-extrabold text-red-700 uppercase tracking-wider mb-1">Tareas a reasignar</div>
                     <div class="flex items-center gap-3 text-red-800">
                         <div>
-                            <div class="text-2xl font-black" id="reasig-tareas">0</div>
+                            <div class="text-xl md:text-2xl font-black" id="reasig-tareas">0</div>
                             <div class="text-[10px] font-bold uppercase">tareas</div>
                         </div>
                         <div class="text-red-300 text-xl">·</div>
                         <div>
-                            <div class="text-2xl font-black" id="reasig-piezas">0</div>
+                            <div class="text-xl md:text-2xl font-black" id="reasig-piezas">0</div>
                             <div class="text-[10px] font-bold uppercase">piezas</div>
                         </div>
                     </div>

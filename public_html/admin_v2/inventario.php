@@ -183,7 +183,7 @@ $error = $_GET['error'] ?? '';
             <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Disponibles</span>
             <i class="fa-solid fa-boxes-stacked text-emerald-500"></i>
         </div>
-        <div class="text-2xl font-black text-slate-900 num"><?= number_format($kpi['total']) ?></div>
+        <div class="text-xl md:text-2xl font-black text-slate-900 num"><?= number_format($kpi['total']) ?></div>
         <div class="text-xs text-slate-500 font-semibold mt-1">modelos activos</div>
         <div class="text-xs text-slate-400 font-semibold mt-0.5"><?= number_format($kpi['piezas']) ?> piezas disponibles</div>
         <div class="mt-4 pt-4 border-t border-slate-100 space-y-3 text-base">
@@ -216,7 +216,7 @@ $error = $_GET['error'] ?? '';
             <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Stock crítico</span>
             <i class="fa-solid fa-triangle-exclamation text-amber-500"></i>
         </div>
-        <div class="text-2xl font-black text-slate-900 num"><?= number_format($kpi['critico']) ?></div>
+        <div class="text-xl md:text-2xl font-black text-slate-900 num"><?= number_format($kpi['critico']) ?></div>
         <div class="text-xs text-slate-500 font-semibold mt-1">quedan 1 o 2</div>
         <div class="mt-4 pt-4 border-t border-slate-100 space-y-3 text-base">
             <div>
@@ -248,7 +248,7 @@ $error = $_GET['error'] ?? '';
             <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Sin stock</span>
             <i class="fa-solid fa-circle-xmark text-red-500"></i>
         </div>
-        <div class="text-2xl font-black text-slate-900 num"><?= number_format($kpi['sin']) ?></div>
+        <div class="text-xl md:text-2xl font-black text-slate-900 num"><?= number_format($kpi['sin']) ?></div>
         <div class="text-xs text-slate-500 font-semibold mt-1">modelos en cero</div>
         <div class="mt-4 pt-4 border-t border-slate-100 space-y-3 text-base">
             <div>
@@ -280,7 +280,7 @@ $error = $_GET['error'] ?? '';
             <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Valor inventario</span>
             <i class="fa-solid fa-dollar-sign text-emerald-500"></i>
         </div>
-        <div class="text-2xl font-black text-slate-900 num">$<?= formatoMoneda($kpi['valor']) ?></div>
+        <div class="text-xl md:text-2xl font-black text-slate-900 num">$<?= formatoMoneda($kpi['valor']) ?></div>
         <div class="text-xs text-slate-500 font-semibold mt-1">valor del stock</div>
         <div class="mt-4 pt-4 border-t border-slate-100 space-y-3 text-base">
             <div>
@@ -518,7 +518,7 @@ $error = $_GET['error'] ?? '';
 <?php endif; ?>
 
 <!-- Drawer: Nuevo/Editar producto -->
-<div id="modal-stock" class="hidden fixed inset-0 z-[70]"><div class="absolute inset-0 bg-slate-900/50" onclick="cerrarModalStock()"></div><div class="absolute inset-0 flex items-center justify-center p-4 pointer-events-none"><div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm pointer-events-auto"><div class="h-14 px-5 border-b border-slate-200 flex items-center justify-between"><div><h3 class="font-black text-slate-900 text-base"><i class="fa-solid fa-pen text-emerald-600"></i> Actualizar stock</h3><p class="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Edicion rapida</p></div><button onclick="cerrarModalStock()" class="w-9 h-9 rounded-lg bg-slate-100 hover:bg-red-100 text-slate-600"><i class="fa-solid fa-xmark"></i></button></div><form class="p-5 space-y-4" onsubmit="return guardarStock(event)"><input type="hidden" id="stock-producto-id"><div class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs"><div class="font-bold text-slate-800 text-sm" id="stock-producto-nombre">-</div><div class="text-slate-500 mt-1">Stock actual: <strong id="stock-producto-actual">0</strong> piezas</div></div><div><label class="block font-bold text-slate-700 text-xs mb-1">Nueva cantidad *</label><input type="number" id="stock-producto-nueva" min="0" required class="w-full border border-slate-200 rounded-xl px-3 py-2 text-2xl font-black text-center focus:ring-2 focus:ring-emerald-500 focus:outline-none"></div><div class="flex gap-2 pt-2"><button type="button" onclick="cerrarModalStock()" class="px-5 py-2.5 bg-white border border-slate-200 text-slate-700 font-bold text-xs rounded-xl">Cancelar</button><button type="submit" id="btn-guardar-stock" class="flex-1 py-2.5 bg-emerald-600 text-white font-bold rounded-xl text-xs uppercase"><i class="fa-solid fa-check"></i> Guardar</button></div></form></div></div></div>
+<div id="modal-stock" class="hidden fixed inset-0 z-[70]"><div class="absolute inset-0 bg-slate-900/50" onclick="cerrarModalStock()"></div><div class="absolute inset-0 flex items-center justify-center p-4 pointer-events-none"><div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm pointer-events-auto"><div class="h-14 px-5 border-b border-slate-200 flex items-center justify-between"><div><h3 class="font-black text-slate-900 text-base"><i class="fa-solid fa-pen text-emerald-600"></i> Actualizar stock</h3><p class="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Edicion rapida</p></div><button onclick="cerrarModalStock()" class="w-9 h-9 rounded-lg bg-slate-100 hover:bg-red-100 text-slate-600"><i class="fa-solid fa-xmark"></i></button></div><form class="p-5 space-y-4" onsubmit="return guardarStock(event)"><input type="hidden" id="stock-producto-id"><div class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs"><div class="font-bold text-slate-800 text-sm" id="stock-producto-nombre">-</div><div class="text-slate-500 mt-1">Stock actual: <strong id="stock-producto-actual">0</strong> piezas</div></div><div><label class="block font-bold text-slate-700 text-xs mb-1">Nueva cantidad *</label><input type="number" id="stock-producto-nueva" min="0" required class="w-full border border-slate-200 rounded-xl px-3 py-2 text-xl md:text-2xl font-black text-center focus:ring-2 focus:ring-emerald-500 focus:outline-none"></div><div class="flex gap-2 pt-2"><button type="button" onclick="cerrarModalStock()" class="px-5 py-2.5 bg-white border border-slate-200 text-slate-700 font-bold text-xs rounded-xl">Cancelar</button><button type="submit" id="btn-guardar-stock" class="flex-1 py-2.5 bg-emerald-600 text-white font-bold rounded-xl text-xs uppercase"><i class="fa-solid fa-check"></i> Guardar</button></div></form></div></div></div>
 <div id="modal-producto" class="hidden fixed inset-0 z-50">
     <div class="absolute inset-0 bg-slate-900/50" onclick="cerrarModalProducto()"></div>
     <div class="absolute right-0 top-0 h-full w-full max-w-xl bg-white shadow-2xl flex flex-col">

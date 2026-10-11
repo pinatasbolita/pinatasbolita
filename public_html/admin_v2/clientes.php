@@ -147,28 +147,28 @@ $nombre_param = $_GET['nombre'] ?? '';
             <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Clientes</span>
             <i class="fa-solid fa-address-book text-pink-500"></i>
         </div>
-        <div class="text-2xl font-black text-slate-900 num"><?= number_format($kpi['total']) ?></div>
+        <div class="text-xl md:text-2xl font-black text-slate-900 num"><?= number_format($kpi['total']) ?></div>
     </div>
     <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
         <div class="flex items-center justify-between mb-2">
             <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Distribuidores</span>
             <i class="fa-solid fa-truck-fast text-indigo-500"></i>
         </div>
-        <div class="text-2xl font-black text-indigo-600 num"><?= number_format($kpi['dist']) ?></div>
+        <div class="text-xl md:text-2xl font-black text-indigo-600 num"><?= number_format($kpi['dist']) ?></div>
     </div>
     <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
         <div class="flex items-center justify-between mb-2">
             <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Menudeo</span>
             <i class="fa-solid fa-store text-emerald-500"></i>
         </div>
-        <div class="text-2xl font-black text-emerald-600 num"><?= number_format($kpi['menudeo']) ?></div>
+        <div class="text-xl md:text-2xl font-black text-emerald-600 num"><?= number_format($kpi['menudeo']) ?></div>
     </div>
     <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
         <div class="flex items-center justify-between mb-2">
             <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Nuevos este mes</span>
             <i class="fa-solid fa-user-plus text-amber-500"></i>
         </div>
-        <div class="text-2xl font-black text-amber-600 num">+<?= number_format($kpi['nuevos_mes']) ?></div>
+        <div class="text-xl md:text-2xl font-black text-amber-600 num">+<?= number_format($kpi['nuevos_mes']) ?></div>
     </div>
 </div>
 

@@ -281,21 +281,21 @@ $n_param = intval($_GET['n'] ?? 0);
                         <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Categorías</span>
                         <i class="fa-solid fa-tags text-pink-500"></i>
                     </div>
-                    <div class="text-2xl font-black text-slate-900 num"><?= number_format($kpi['total_categorias']) ?></div>
+                    <div class="text-xl md:text-2xl font-black text-slate-900 num"><?= number_format($kpi['total_categorias']) ?></div>
                 </div>
                 <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
                     <div class="flex items-center justify-between mb-1">
                         <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Materiales</span>
                         <i class="fa-solid fa-cubes-stacked text-emerald-500"></i>
                     </div>
-                    <div class="text-2xl font-black text-emerald-600 num"><?= number_format($kpi['total_materiales']) ?></div>
+                    <div class="text-xl md:text-2xl font-black text-emerald-600 num"><?= number_format($kpi['total_materiales']) ?></div>
                 </div>
                 <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
                     <div class="flex items-center justify-between mb-1">
                         <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Vacías</span>
                         <i class="fa-solid fa-inbox text-amber-500"></i>
                     </div>
-                    <div class="text-2xl font-black text-amber-600 num"><?= number_format($kpi['sin_materiales']) ?></div>
+                    <div class="text-xl md:text-2xl font-black text-amber-600 num"><?= number_format($kpi['sin_materiales']) ?></div>
                 </div>
             </div>
 
@@ -420,21 +420,21 @@ $n_param = intval($_GET['n'] ?? 0);
                         <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Categorías</span>
                         <i class="fa-solid fa-tags text-pink-500"></i>
                     </div>
-                    <div class="text-2xl font-black text-slate-900 num"><?= number_format($kpi_prod['total']) ?></div>
+                    <div class="text-xl md:text-2xl font-black text-slate-900 num"><?= number_format($kpi_prod['total']) ?></div>
                 </div>
                 <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
                     <div class="flex items-center justify-between mb-1">
                         <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Con productos</span>
                         <i class="fa-solid fa-box text-emerald-500"></i>
                     </div>
-                    <div class="text-2xl font-black text-emerald-600 num"><?= number_format($kpi_prod['con_productos']) ?></div>
+                    <div class="text-xl md:text-2xl font-black text-emerald-600 num"><?= number_format($kpi_prod['con_productos']) ?></div>
                 </div>
                 <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
                     <div class="flex items-center justify-between mb-1">
                         <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Vacías</span>
                         <i class="fa-solid fa-inbox text-amber-500"></i>
                     </div>
-                    <div class="text-2xl font-black text-amber-600 num"><?= number_format($kpi_prod['vacias']) ?></div>
+                    <div class="text-xl md:text-2xl font-black text-amber-600 num"><?= number_format($kpi_prod['vacias']) ?></div>
                 </div>
             </div>
 
@@ -539,21 +539,21 @@ $n_param = intval($_GET['n'] ?? 0);
                         <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Proveedores</span>
                         <i class="fa-solid fa-truck text-pink-500"></i>
                     </div>
-                    <div class="text-2xl font-black text-slate-900 num"><?= number_format($kpi_prov['total']) ?></div>
+                    <div class="text-xl md:text-2xl font-black text-slate-900 num"><?= number_format($kpi_prov['total']) ?></div>
                 </div>
                 <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
                     <div class="flex items-center justify-between mb-1">
                         <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Activos</span>
                         <i class="fa-solid fa-circle-check text-emerald-500"></i>
                     </div>
-                    <div class="text-2xl font-black text-emerald-600 num"><?= number_format($kpi_prov['activos']) ?></div>
+                    <div class="text-xl md:text-2xl font-black text-emerald-600 num"><?= number_format($kpi_prov['activos']) ?></div>
                 </div>
                 <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
                     <div class="flex items-center justify-between mb-1">
                         <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Con compras</span>
                         <i class="fa-solid fa-receipt text-indigo-500"></i>
                     </div>
-                    <div class="text-2xl font-black text-indigo-600 num"><?= number_format($kpi_prov['con_compras']) ?></div>
+                    <div class="text-xl md:text-2xl font-black text-indigo-600 num"><?= number_format($kpi_prov['con_compras']) ?></div>
                 </div>
             </div>
 
@@ -731,21 +731,21 @@ $n_param = intval($_GET['n'] ?? 0);
                         <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Usuarios</span>
                         <i class="fa-solid fa-users text-pink-500"></i>
                     </div>
-                    <div class="text-2xl font-black text-slate-900 num"><?= number_format($kpi_roles['total']) ?></div>
+                    <div class="text-xl md:text-2xl font-black text-slate-900 num"><?= number_format($kpi_roles['total']) ?></div>
                 </div>
                 <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
                     <div class="flex items-center justify-between mb-1">
                         <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Activos</span>
                         <i class="fa-solid fa-circle-check text-emerald-500"></i>
                     </div>
-                    <div class="text-2xl font-black text-emerald-600 num"><?= number_format($kpi_roles['activos']) ?></div>
+                    <div class="text-xl md:text-2xl font-black text-emerald-600 num"><?= number_format($kpi_roles['activos']) ?></div>
                 </div>
                 <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
                     <div class="flex items-center justify-between mb-1">
                         <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Superadmins</span>
                         <i class="fa-solid fa-crown text-amber-500"></i>
                     </div>
-                    <div class="text-2xl font-black text-amber-600 num"><?= number_format($kpi_roles['superadmins']) ?></div>
+                    <div class="text-xl md:text-2xl font-black text-amber-600 num"><?= number_format($kpi_roles['superadmins']) ?></div>
                 </div>
             </div>
 
