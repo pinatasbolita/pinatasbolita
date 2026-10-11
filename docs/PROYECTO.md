@@ -1455,6 +1455,126 @@ intento_en  datetime        — timestamp
 - Prueba impresión del ticket 58mm (Sesión 12)
 - Reporte Finanzas (Fase D.1)
 
+
+### Sesión 14 — 10 oct 2026
+
+**Tema:** Distribuidores dinámicos (BD) + Admin CRUD + Rediseño de tarjetas públicas
+
+#### 1. Contexto y motivación
+
+**Antes:** los 16 distribuidores que aparecen en `pinatasbolita.com/#donde-comprar` estaban **hardcodeados en HTML** dentro de `index.php` (líneas 615-970, ~350 líneas).
+
+**Problema:** cambiar uno requería editar código. Cambiar el orden = mover bloques HTML a mano. Agregar uno = copiar/pegar 22 líneas y ajustar numeración.
+
+**Objetivo:** que los distribuidores vengan de la BD, y poder gestionarlos desde el admin (crear, editar, reordenar, ocultar, eliminar).
+
+#### 2. Tabla `distribuidores` (BD)
+
+Creada con 15 columnas:
+
+- `id` int(11) PK
+- `nombre` varchar(150) NOT NULL
+- `direccion` text
+- `descripcion` text — texto completo del span original
+- `subtitulo` varchar(255) — línea gris inferior
+- `telefono` varchar(50)
+- `whatsapp` varchar(50)
+- `logo` varchar(255) — ruta relativa (imagenes/Navifiesta.jpg)
+- `link_mas_info` varchar(255) — fallback si botones_json vacío
+- `botones_json` text — JSON [texto,url] por botón
+- `activo` tinyint(1) default 1
+- `orden` int(11) default 100
+- `created_at`, `updated_at`, `deleted_at` datetime
+
+**Migración inicial:** los 16 distribuidores se cargaron con un script PHP que extrajo del HTML hardcodeado: nombre, dirección, teléfono, whatsapp, logo, descripción literal (texto del span), subtítulo, y botones (1 o 2 según el caso).
+
+#### 3. Refactor de `index.php` público
+
+**Antes:** 350 líneas de HTML hardcodeado
+**Después:** foreach de ~30 líneas que itera `$distribuidores_bd` desde BD
+
+**Query agregada al bloque PHP inicial:**
+
+```php
+$r_d = $conexion->query("SELECT id, nombre, direccion, descripcion, subtitulo,
+                         telefono, whatsapp, logo, link_mas_info, botones_json
+                         FROM distribuidores
+                         WHERE activo = 1 AND deleted_at IS NULL
+                         ORDER BY orden ASC, id ASC");
+```
+
+**Render mejorado (iconos + parseo):**
+- Dirección (icono location-dot)
+- Teléfono (icono phone, línea propia)
+- WhatsApp (icono verde, línea propia)
+- Botones: 1 o varios, color según tipo (rosa default, ámbar Maps, gris Sitio Web)
+
+**Parser regex de descripción:** el texto original venía como un solo string ("La tienda de X esta ubicada en: Y. Tel. Z. WhatsApp: W."). El render parsea y separa en líneas con iconos. Quita prefijos narrativos ("La tienda de X esta ubicada en:", "El representante en USA se ubica en:", "El distribuidor esta dentro del Mercado de Jamaica ubicado en:").
+
+**Commits:** b6ae623
+
+#### 4. Módulo admin: `admin_v2/distribuidores.php`
+
+**Features:**
+- Listado con tabla: ORDEN (↑↓), LOGO (miniatura), NOMBRE + dirección, CONTACTO (iconos), ESTADO (badge), ACCIONES
+- Botones: Nuevo, Editar, Eliminar (solo superadmin)
+- Modal crear/editar con todos los campos
+- Upload de logo (jpg/png/webp/svg, máx 2MB) → guarda en `imagenes/`
+- Reordenar con ↑↓ (AJAX sin recargar)
+- Toggle visible/oculto (AJAX)
+- Confirmación antes de eliminar
+- Flash messages (éxito/error) vía query string
+- CSRF token en todos los POST
+
+**Endpoints creados:**
+
+| Archivo | Función |
+|---------|---------|
+| `distribuidores.php` | Listado + modal UI |
+| `guardar_distribuidor.php` | POST: crear/editar + upload + auditoría |
+| `eliminar_distribuidor.php` | POST: soft-delete + auditoría (solo superadmin) |
+| `reordenar_distribuidor.php` | AJAX: mover ↑↓ + toggle activo |
+
+**Cambios en infraestructura:**
+- `includes/roles.php`: agregado 'distribuidores' => ['superadmin', 'admin']
+- `includes/header.php`: entrada en menú sección "Análisis" (icono fa-store)
+- `index.php`: router agrega elseif ($modulo === 'distribuidores')
+
+#### 5. Bugs encontrados y corregidos
+
+| Bug | Causa | Fix |
+|-----|-------|-----|
+| Sección vacía en sitio público | $conexion->close() estaba antes de la query de distribuidores | Mover close() después de la query |
+| SELECT sin columnas nuevas | El query original no incluía descripcion, subtitulo, botones_json | Ampliar SELECT |
+| Logo #4 (Piñatas Sedi) no cargaba | BD decía Piñatas Sedi.jpg, archivo real PinatasSedi.jpg | UPDATE del campo logo |
+| Logo #16 apuntaba a .png, original .jpg | Desajuste de extension | UPDATE a Logo Piñatas Bolita Final.jpg |
+| Teléfono mostraba solo '55' | Regex cortaba en el primer espacio | Regex mejorado: Tel[.:]\s*([^.\n]+) + WhatsApp primero |
+| CRLF vs LF en scripts | file_put_contents con \n no encontraba anchors con \r\n | Usar \r\n explícito |
+
+#### 6. Commits de la sesión
+
+```
+b6ae623  refactor(index): distribuidores dinámicos desde BD
+a030c79  feat(distribuidores): admin CRUD + reorden + toggle + upload logo
+```
+
+#### 7. Pendientes para próxima sesión
+
+**Funcionales:**
+- Reporte Finanzas (Fase D.1)
+- Prueba impresión del ticket 58mm (Sesión 12)
+
+**Seguridad:**
+- 2FA en login (TOTP)
+- Conexión lazy en conexion.php (perf)
+- Auditoría IA de pagar_semana.php, registrar_compra.php
+- Force HTTPS global en cPanel
+- Google Search Console
+
+**Housekeeping (no urgente):**
+- Limpiar .bak viejos de header.php y footer.php (~15 archivos)
+- Sincronizar los 8 archivos del repo que difieren desde 4-5 oct (auditoria, clientes, configuracion, gastos_operativos, inventario, produccion, reportes, enviar.php)
+
 ## Backups
 
 **Ubicaciones conocidas:** `~/backups/`, `~/backups_admin_v2/`
