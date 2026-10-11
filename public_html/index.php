@@ -46,10 +46,22 @@ if ($resultado && $resultado->num_rows > 0) {
     // de fallar en silencio con un catálogo vacío.
     error_log('Error consultando productos: ' . $conexion->error);
 }
-$conexion->close();
 
 // Convertimos el arreglo PHP a un formato JSON que el script de JavaScript de abajo pueda leer
 $json_productos = json_encode($bd_productos, JSON_UNESCAPED_UNICODE);
+
+// 3. OBTENER DISTRIBUIDORES ACTIVOS (ordenados)
+$distribuidores_bd = [];
+$r_d = $conexion->query("SELECT id, nombre, direccion, descripcion, subtitulo, telefono, whatsapp, logo, link_mas_info, botones_json
+                         FROM distribuidores
+                         WHERE activo = 1 AND deleted_at IS NULL
+                         ORDER BY orden ASC, id ASC");
+if ($r_d) {
+    while ($row = $r_d->fetch_assoc()) $distribuidores_bd[] = $row;
+}
+
+// Cerramos conexión después de todas las queries
+$conexion->close();
 ?>
 <!DOCTYPE html>
 <html lang="es-MX" class="scroll-smooth">
@@ -611,360 +623,83 @@ $json_productos = json_encode($bd_productos, JSON_UNESCAPED_UNICODE);
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-                <!-- Distribuidor 1: Navifiesta -->
+                <?php foreach ($distribuidores_bd as $d):
+                    $botones = !empty($d['botones_json']) ? json_decode($d['botones_json'], true) : [];
+                    $num_botones = count($botones);
+                ?>
                 <div class="bg-white/70 backdrop-blur-md p-6 rounded-3xl border border-white/60 shadow-lg flex flex-col justify-between hover:shadow-2xl transition">
                     <div class="space-y-4">
                         <div class="h-20 bg-white rounded-2xl p-2 flex items-center justify-center border border-slate-100 shadow-sm">
-                            <img src="https://www.pinatasbolita.com/imagenes/Navifiesta.jpg" alt="Navifiesta" loading="lazy" class="max-h-full max-w-full object-contain">
+                            <?php if (!empty($d['logo'])): ?>
+                            <img src="https://www.pinatasbolita.com/<?= htmlspecialchars($d['logo']) ?>" alt="<?= htmlspecialchars($d['nombre']) ?>" loading="lazy" class="max-h-full max-w-full object-contain">
+                            <?php else: ?>
+                            <span class="text-slate-300 text-xs">Sin logo</span>
+                            <?php endif; ?>
                         </div>
                         <div>
-                            <h4 class="font-bold text-[#6a0973] text-lg">Navifiesta</h4>
-                            <p class="text-xs text-slate-500 flex items-start gap-1 mt-1">
-                                <i class="fa-solid fa-location-dot text-amber-500 mt-0.5"></i> 
-                                <span>La tienda de Navifiesta esta ubicada en: Fray Servando Teresa de Mier 443, CP 15810, CDMX. Tel. 55 5552 5721.</span>
-                            </p>
-                            <p class="text-xs text-slate-600 mt-2">Distribuidor autorizado de piñatas originales Piñatas Bolita.</p>
+                            <h4 class="font-bold text-[#6a0973] text-lg"><?= htmlspecialchars($d['nombre']) ?></h4>
+                            <?php
+                                $desc_raw = $d['descripcion'] ?? $d['direccion'] ?? '';
+                                $desc_clean = $desc_raw;
+                                $tel = $wa = '';
+                                // WhatsApp primero (evita que el regex de Tel lo absorba)
+                                if (preg_match('/[.,]?\s*WhatsApp:\s*([^.\n]+)/i', $desc_clean, $mw)) {
+                                    $wa = trim($mw[1], ' .,');
+                                    $desc_clean = str_replace($mw[0], '', $desc_clean);
+                                }
+                                // Teléfono: captura todo hasta el siguiente punto
+                                if (preg_match('/[.,]?\s*Tel[.:]\s*([^.\n]+)/i', $desc_clean, $m)) {
+                                    $tel = trim($m[1], ' .,');
+                                    $desc_clean = str_replace($m[0], '', $desc_clean);
+                                }
+                                // Quitar prefijos narrativos
+                                $desc_clean = preg_replace('/^(La tienda de .+? esta ubicada en:\s*|El representante en USA se ubica en:\s*|El distribuidor esta dentro del Mercado de Jamaica ubicado en:\s*)/i', '', $desc_clean);
+                                $desc_clean = trim($desc_clean, ' .,');
+                            ?>
+                            <div class="mt-2 space-y-1.5 text-sm text-slate-600">
+                                <p class="flex items-start gap-1.5 leading-relaxed">
+                                    <i class="fa-solid fa-location-dot text-amber-500 mt-1 shrink-0"></i>
+                                    <span class="flex-1"><?= htmlspecialchars($desc_clean) ?></span>
+                                </p>
+                                <?php if ($tel): ?>
+                                <p class="flex items-start gap-1.5 leading-relaxed text-slate-500">
+                                    <i class="fa-solid fa-phone text-amber-500 mt-1 shrink-0"></i>
+                                    <span class="flex-1"><?= htmlspecialchars($tel) ?></span>
+                                </p>
+                                <?php endif; ?>
+                                <?php if ($wa): ?>
+                                <p class="flex items-start gap-1.5 leading-relaxed text-slate-500">
+                                    <i class="fa-brands fa-whatsapp text-green-500 mt-1 shrink-0"></i>
+                                    <span class="flex-1"><?= htmlspecialchars($wa) ?></span>
+                                </p>
+                                <?php endif; ?>
+                            </div>
+                            <?php if (!empty($d['subtitulo'])): ?>
+                            <p class="text-xs text-slate-500 mt-3 pt-3 border-t border-slate-200/60 leading-relaxed"><?= htmlspecialchars($d['subtitulo']) ?></p>
+                            <?php endif; ?>
                         </div>
                     </div>
-                    <div class="mt-6 pt-4 border-t border-slate-100">
-                        <a href="https://wa.me/525551017159?text=Hola,%20quiero%20saber%20más%20sobre%20Navifiesta." target="_blank" rel="noopener noreferrer" class="block text-center w-full py-2.5 bg-pink-50 hover:bg-pink-500 text-pink-600 hover:text-white font-semibold text-xs rounded-xl transition">
-                            Más información
+                    <?php if ($num_botones > 0): ?>
+                    <div class="mt-6 pt-4 border-t border-slate-100<?= $num_botones > 1 ? ' flex flex-col gap-2' : '' ?>">
+                        <?php foreach ($botones as $b):
+                            $texto = $b[0] ?? '';
+                            $url   = $b[1] ?? '#';
+                            if (stripos($texto, 'mapa') !== false || stripos($texto, 'maps') !== false) {
+                                $cls = 'bg-amber-50 hover:bg-amber-500 text-amber-700 hover:text-white';
+                            } elseif (stripos($texto, 'sitio') !== false || stripos($texto, 'web') !== false) {
+                                $cls = 'bg-slate-50 hover:bg-slate-200 text-slate-700';
+                            } else {
+                                $cls = 'bg-pink-50 hover:bg-pink-500 text-pink-600 hover:text-white';
+                            }
+                        ?>
+                        <a href="<?= htmlspecialchars($url) ?>" target="_blank" rel="noopener noreferrer" class="block text-center w-full py-2.5 <?= $cls ?> font-semibold text-xs rounded-xl transition">
+                            <?= htmlspecialchars($texto) ?>
                         </a>
+                        <?php endforeach; ?>
                     </div>
+                    <?php endif; ?>
                 </div>
-
-                <!-- Distribuidor 2: Somos Fiesta -->
-                <div class="bg-white/70 backdrop-blur-md p-6 rounded-3xl border border-white/60 shadow-lg flex flex-col justify-between hover:shadow-2xl transition">
-                    <div class="space-y-4">
-                        <div class="h-20 bg-white rounded-2xl p-2 flex items-center justify-center border border-slate-100 shadow-sm">
-                            <img src="https://www.pinatasbolita.com/imagenes/Somos%20Fiesta.png" alt="Somos Fiesta" loading="lazy" class="max-h-full max-w-full object-contain">
-                        </div>
-                        <div>
-                            <h4 class="font-bold text-[#6a0973] text-lg">Somos Fiesta</h4>
-                            <p class="text-xs text-slate-500 flex items-start gap-1 mt-1">
-                                <i class="fa-solid fa-location-dot text-amber-500 mt-0.5"></i> 
-                                <span>La tienda de Somos Fiesta esta ubicada en: Ave. Anillo de Circunvalación 1006, Local A, Col. Merced Balbuena, Venustiano Carranza, CP 15810, CDMX. Tel. 55 5339 6604. WhatsApp: 56 1126 2515.</span>
-                            </p>
-                            <p class="text-xs text-slate-600 mt-2">Distribuidor autorizado de piñatas originales Piñatas Bolita.</p>
-                        </div>
-                    </div>
-                    <div class="mt-6 pt-4 border-t border-slate-100">
-                        <a href="https://wa.me/525551017159?text=Hola,%20quiero%20saber%20más%20sobre%20Somos%20Fiesta." target="_blank" rel="noopener noreferrer" class="block text-center w-full py-2.5 bg-pink-50 hover:bg-pink-500 text-pink-600 hover:text-white font-semibold text-xs rounded-xl transition">
-                            Más información
-                        </a>
-                    </div>
-                </div>
-
-                <!-- Distribuidor 3: Party Day -->
-                <div class="bg-white/70 backdrop-blur-md p-6 rounded-3xl border border-white/60 shadow-lg flex flex-col justify-between hover:shadow-2xl transition">
-                    <div class="space-y-4">
-                        <div class="h-20 bg-white rounded-2xl p-2 flex items-center justify-center border border-slate-100 shadow-sm">
-                            <img src="https://www.pinatasbolita.com/imagenes/Party%20Day.png" alt="Party Day" loading="lazy" class="max-h-full max-w-full object-contain">
-                        </div>
-                        <div>
-                            <h4 class="font-bold text-[#6a0973] text-lg">Party Day</h4>
-                            <p class="text-xs text-slate-500 flex items-start gap-1 mt-1">
-                                <i class="fa-solid fa-location-dot text-amber-500 mt-0.5"></i> 
-                                <span>La tienda de Party Day esta ubicada en: Carretera México Toluca 3028 Local 6, El Molinito, Cuajimalpa, CDMX. Tel. 55 1028 2028. WhatsApp: 55 1028 2028.</span>
-                            </p>
-                            <p class="text-xs text-slate-600 mt-2">Distribuidor autorizado de piñatas originales Piñatas Bolita.</p>
-                        </div>
-                    </div>
-                    <div class="mt-6 pt-4 border-t border-slate-100">
-                        <a href="https://wa.me/525551017159?text=Hola,%20quiero%20saber%20más%20sobre%20Party%20Day." target="_blank" rel="noopener noreferrer" class="block text-center w-full py-2.5 bg-pink-50 hover:bg-pink-500 text-pink-600 hover:text-white font-semibold text-xs rounded-xl transition">
-                            Más información
-                        </a>
-                    </div>
-                </div>
-
-                <!-- Distribuidor 4: Piñatas Sedi -->
-                <div class="bg-white/70 backdrop-blur-md p-6 rounded-3xl border border-white/60 shadow-lg flex flex-col justify-between hover:shadow-2xl transition">
-                    <div class="space-y-4">
-                        <div class="h-20 bg-white rounded-2xl p-2 flex items-center justify-center border border-slate-100 shadow-sm">
-                            <img src="https://www.pinatasbolita.com/imagenes/Pi%C3%B1atas%20Sedi.jpg" alt="Piñatas Sedi" loading="lazy" class="max-h-full max-w-full object-contain">
-                        </div>
-                        <div>
-                            <h4 class="font-bold text-[#6a0973] text-lg">Piñatas Sedi</h4>
-                            <p class="text-xs text-slate-500 flex items-start gap-1 mt-1">
-                                <i class="fa-solid fa-location-dot text-amber-500 mt-0.5"></i> 
-                                <span>La tienda de Piñatas Sedi esta ubicada en: Av. Gustavo Baz #19, Col. Tequesquinahuac, Tlalnepantla , Estado de México City, México Tel. 55 1665 8130.</span>
-                            </p>
-                            <p class="text-xs text-slate-600 mt-2">Distribuidor autorizado de piñatas originales Piñatas Bolita.</p>
-                        </div>
-                    </div>
-                    <div class="mt-6 pt-4 border-t border-slate-100">
-                        <a href="https://wa.me/525551017159?text=Hola,%20quiero%20saber%20más%20sobre%20Pi%C3%B1atas%20Sedi." target="_blank" rel="noopener noreferrer" class="block text-center w-full py-2.5 bg-pink-50 hover:bg-pink-500 text-pink-600 hover:text-white font-semibold text-xs rounded-xl transition">
-                            Más información
-                        </a>
-                    </div>
-                </div>
-
-                <!-- Distribuidor 5: Caromelocos -->
-                <div class="bg-white/70 backdrop-blur-md p-6 rounded-3xl border border-white/60 shadow-lg flex flex-col justify-between hover:shadow-2xl transition">
-                    <div class="space-y-4">
-                        <div class="h-20 bg-white rounded-2xl p-2 flex items-center justify-center border border-slate-100 shadow-sm">
-                            <img src="https://www.pinatasbolita.com/imagenes/Caromelocos.jpg" alt="Caromelocos" loading="lazy" class="max-h-full max-w-full object-contain">
-                        </div>
-                        <div>
-                            <h4 class="font-bold text-[#6a0973] text-lg">Caromelocos</h4>
-                            <p class="text-xs text-slate-500 flex items-start gap-1 mt-1">
-                                <i class="fa-solid fa-location-dot text-amber-500 mt-0.5"></i> 
-                                <span>La tienda de Caromelocos esta ubicada en: Ave. Victoria Ote. 3613, Faja de Oro, Gustavo A. Madero, 07850, CDMX., WhatsApp: 55 4182 0681.</span>
-                            </p>
-                            <p class="text-xs text-slate-600 mt-2">Distribuidor autorizado de piñatas originales Piñatas Bolita.</p>
-                        </div>
-                    </div>
-                    <div class="mt-6 pt-4 border-t border-slate-100">
-                        <a href="https://wa.me/525551017159?text=Hola,%20quiero%20saber%20más%20sobre%20Caromelocos." target="_blank" rel="noopener noreferrer" class="block text-center w-full py-2.5 bg-pink-50 hover:bg-pink-500 text-pink-600 hover:text-white font-semibold text-xs rounded-xl transition">
-                            Más información
-                        </a>
-                    </div>
-                </div>
-
-                <!-- Distribuidor 6: Dulcería El Túcan -->
-                <div class="bg-white/70 backdrop-blur-md p-6 rounded-3xl border border-white/60 shadow-lg flex flex-col justify-between hover:shadow-2xl transition">
-                    <div class="space-y-4">
-                        <div class="h-20 bg-white rounded-2xl p-2 flex items-center justify-center border border-slate-100 shadow-sm">
-                            <img src="https://www.pinatasbolita.com/imagenes/Tucan.jpg" alt="Dulcería El Túcan" loading="lazy" class="max-h-full max-w-full object-contain">
-                        </div>
-                        <div>
-                            <h4 class="font-bold text-[#6a0973] text-lg">Dulcería El Túcan</h4>
-                            <p class="text-xs text-slate-500 flex items-start gap-1 mt-1">
-                                <i class="fa-solid fa-location-dot text-amber-500 mt-0.5"></i> 
-                                <span>La tienda de Dulcería El Túcan esta ubicada en: Ave. Ignacio Zaragoza 1218, Iztacalco, CDMX., Tel: 55 3958 1609.</span>
-                            </p>
-                            <p class="text-xs text-slate-600 mt-2">Distribuidor autorizado de piñatas originales Piñatas Bolita.</p>
-                        </div>
-                    </div>
-                    <div class="mt-6 pt-4 border-t border-slate-100">
-                        <a href="https://wa.me/525551017159?text=Hola,%20quiero%20saber%20más%20sobre%20Dulcería%20El%20Túcan." target="_blank" rel="noopener noreferrer" class="block text-center w-full py-2.5 bg-pink-50 hover:bg-pink-500 text-pink-600 hover:text-white font-semibold text-xs rounded-xl transition">
-                            Más información
-                        </a>
-                    </div>
-                </div>
-
-                <!-- Distribuidor 7: Party Store Del Valle -->
-                <div class="bg-white/70 backdrop-blur-md p-6 rounded-3xl border border-white/60 shadow-lg flex flex-col justify-between hover:shadow-2xl transition">
-                    <div class="space-y-4">
-                        <div class="h-20 bg-white rounded-2xl p-2 flex items-center justify-center border border-slate-100 shadow-sm">
-                            <img src="https://www.pinatasbolita.com/imagenes/PartyStore.png" alt="Party Store Del Valle" loading="lazy" class="max-h-full max-w-full object-contain">
-                        </div>
-                        <div>
-                            <h4 class="font-bold text-[#6a0973] text-lg">Party Store Del Valle</h4>
-                            <p class="text-xs text-slate-500 flex items-start gap-1 mt-1">
-                                <i class="fa-solid fa-location-dot text-amber-500 mt-0.5"></i> 
-                                <span>La tienda de Party Store Del Valle esta ubicada en: San Francisco 1701-Loc E, Colonia del Valle Centro, Benito Juárez, C.P. 03100, CDMX., Tel: 55 5524 9737.</span>
-                            </p>
-                            <p class="text-xs text-slate-600 mt-2">Distribuidor autorizado de piñatas originales Piñatas Bolita.</p>
-                        </div>
-                    </div>
-                    <div class="mt-6 pt-4 border-t border-slate-100">
-                        <a href="https://wa.me/525551017159?text=Hola,%20quiero%20saber%20más%20sobre%20Party%20Store%20Del%20Valle." target="_blank" rel="noopener noreferrer" class="block text-center w-full py-2.5 bg-pink-50 hover:bg-pink-500 text-pink-600 hover:text-white font-semibold text-xs rounded-xl transition">
-                            Más información
-                        </a>
-                    </div>
-                </div>
-
-                <!-- Distribuidor 8: Party Store Lomas Verdes -->
-                <div class="bg-white/70 backdrop-blur-md p-6 rounded-3xl border border-white/60 shadow-lg flex flex-col justify-between hover:shadow-2xl transition">
-                    <div class="space-y-4">
-                        <div class="h-20 bg-white rounded-2xl p-2 flex items-center justify-center border border-slate-100 shadow-sm">
-                            <img src="https://www.pinatasbolita.com/imagenes/PartyStore.png" alt="Party Store Lomas Verdes" loading="lazy" class="max-h-full max-w-full object-contain">
-                        </div>
-                        <div>
-                            <h4 class="font-bold text-[#6a0973] text-lg">Party Store Lomas Verdes</h4>
-                            <p class="text-xs text-slate-500 flex items-start gap-1 mt-1">
-                                <i class="fa-solid fa-location-dot text-amber-500 mt-0.5"></i> 
-                                <span>La tienda de Party Store Lomas Verdes esta ubicada en: Ave. Lomas Verdes 375. Lomas Verdes Alteña II, C.P. 53127, Naucalpan de Juárez Estado de México., Tel: 55 1735 5143.</span>
-                            </p>
-                            <p class="text-xs text-slate-600 mt-2">Distribuidor autorizado de piñatas originales Piñatas Bolita.</p>
-                        </div>
-                    </div>
-                    <div class="mt-6 pt-4 border-t border-slate-100">
-                        <a href="https://wa.me/525551017159?text=Hola,%20quiero%20saber%20más%20sobre%20Party%20Store%20Lomas%20Verdes." target="_blank" rel="noopener noreferrer" class="block text-center w-full py-2.5 bg-pink-50 hover:bg-pink-500 text-pink-600 hover:text-white font-semibold text-xs rounded-xl transition">
-                            Más información
-                        </a>
-                    </div>
-                </div>
-                <!-- Distribuidor 9: Somos Fiesta Sucursal Regina -->
-                <div class="bg-white/70 backdrop-blur-md p-6 rounded-3xl border border-white/60 shadow-lg flex flex-col justify-between hover:shadow-2xl transition">
-                    <div class="space-y-4">
-                        <div class="h-20 bg-white rounded-2xl p-2 flex items-center justify-center border border-slate-100 shadow-sm">
-                            <img src="https://www.pinatasbolita.com/imagenes/Somos%20Fiesta.png" alt="Somos Fiesta" loading="lazy" class="max-h-full max-w-full object-contain">
-                        </div>
-                        <div>
-                            <h4 class="font-bold text-[#6a0973] text-lg">Somos Fiesta Sucursal Regina Centro Histórico CDMX</h4>
-                            <p class="text-xs text-slate-500 flex items-start gap-1 mt-1">
-                                <i class="fa-solid fa-location-dot text-amber-500 mt-0.5"></i> 
-                                <span>La tienda de Somos Fiesta esta ubicada en: Regina 129, Local D, Col. Centro Histórico, Cuauhtémoc, CP 06000, CDMX. Tel. 55 5862 8632.</span>
-                            </p>
-                            <p class="text-xs text-slate-600 mt-2">Distribuidor autorizado de piñatas originales Piñatas Bolita.</p>
-                        </div>
-                    </div>
-                    <div class="mt-6 pt-4 border-t border-slate-100">
-                        <a href="https://wa.me/525551017159?text=Hola,%20quiero%20saber%20más%20sobre%20Somos%20Fiesta%20Regina." target="_blank" rel="noopener noreferrer" class="block text-center w-full py-2.5 bg-pink-50 hover:bg-pink-500 text-pink-600 hover:text-white font-semibold text-xs rounded-xl transition">
-                            Más información
-                        </a>
-                    </div>
-                </div>
-
-                <!-- Distribuidor 10: Mundo Bolita -->
-                <div class="bg-white/70 backdrop-blur-md p-6 rounded-3xl border border-white/60 shadow-lg flex flex-col justify-between hover:shadow-2xl transition">
-                    <div class="space-y-4">
-                        <div class="h-20 bg-white rounded-2xl p-2 flex items-center justify-center border border-slate-100 shadow-sm">
-                            <img src="https://www.pinatasbolita.com/imagenes/Mundo%20Bolita.jpg" alt="Mundo Bolita" loading="lazy" class="max-h-full max-w-full object-contain">
-                        </div>
-                        <div>
-                            <h4 class="font-bold text-[#6a0973] text-lg">Mundo Bolita</h4>
-                            <p class="text-xs text-slate-500 flex items-start gap-1 mt-1">
-                                <i class="fa-solid fa-location-dot text-amber-500 mt-0.5"></i> 
-                                <span>La tienda de Mundo Bolita esta ubicada en: Andador España, Col. Centro Urbano, Cuautitlan Izcalli, CP 54700, Estado de México. Tel. 55 5868 9360.</span>
-                            </p>
-                            <p class="text-xs text-slate-600 mt-2">Distribuidor autorizado de piñatas originales Piñatas Bolita.</p>
-                        </div>
-                    </div>
-                    <div class="mt-6 pt-4 border-t border-slate-100">
-                        <a href="https://wa.me/525551017159?text=Hola,%20quiero%20saber%20más%20sobre%20Mundo%20Bolita." target="_blank" rel="noopener noreferrer" class="block text-center w-full py-2.5 bg-pink-50 hover:bg-pink-500 text-pink-600 hover:text-white font-semibold text-xs rounded-xl transition">
-                            Más información
-                        </a>
-                    </div>
-                </div>
-
-                <!-- Distribuidor 11: Gallery Fiesta -->
-                <div class="bg-white/70 backdrop-blur-md p-6 rounded-3xl border border-white/60 shadow-lg flex flex-col justify-between hover:shadow-2xl transition">
-                    <div class="space-y-4">
-                        <div class="h-20 bg-white rounded-2xl p-2 flex items-center justify-center border border-slate-100 shadow-sm">
-                            <img src="https://www.pinatasbolita.com/imagenes/Gallery%20Fiesta.jpg" alt="Gallery Fiesta" loading="lazy" class="max-h-full max-w-full object-contain">
-                        </div>
-                        <div>
-                            <h4 class="font-bold text-[#6a0973] text-lg">Gallery Fiesta</h4>
-                            <p class="text-xs text-slate-500 flex items-start gap-1 mt-1">
-                                <i class="fa-solid fa-location-dot text-amber-500 mt-0.5"></i> 
-                                <span>La tienda de Gallery Fiesta esta ubicada en: Calzada Melchor Ocampo 342, Cuauhtémoc, CP 06500, CDMX. Tel. 55 6505 2330.</span>
-                            </p>
-                            <p class="text-xs text-slate-600 mt-2">Distribuidor autorizado de piñatas originales Piñatas Bolita.</p>
-                        </div>
-                    </div>
-                    <div class="mt-6 pt-4 border-t border-slate-100">
-                        <a href="https://wa.me/525551017159?text=Hola,%20quiero%20saber%20más%20sobre%20Gallery%20Fiesta." target="_blank" rel="noopener noreferrer" class="block text-center w-full py-2.5 bg-pink-50 hover:bg-pink-500 text-pink-600 hover:text-white font-semibold text-xs rounded-xl transition">
-                            Más información
-                        </a>
-                    </div>
-                </div>
-
-                <!-- Distribuidor 12: Mercado de Jamaica -->
-                <div class="bg-white/70 backdrop-blur-md p-6 rounded-3xl border border-white/60 shadow-lg flex flex-col justify-between hover:shadow-2xl transition">
-                    <div class="space-y-4">
-                        <div class="h-20 bg-white rounded-2xl p-2 flex items-center justify-center border border-slate-100 shadow-sm">
-                            <img src="https://www.pinatasbolita.com/imagenes/Mercado%20Jamaica.svg" alt="Mercado de Jamaica" loading="lazy" class="max-h-full max-w-full object-contain">
-                        </div>
-                        <div>
-                            <h4 class="font-bold text-[#6a0973] text-lg">Mercado de Jamaica</h4>
-                            <p class="text-xs text-slate-500 flex items-start gap-1 mt-1">
-                                <i class="fa-solid fa-location-dot text-amber-500 mt-0.5"></i> 
-                                <span>El distribuidor esta dentro del Mercado de Jamaica ubicado en: Ave. Congreso de la Unión y la Ave. Morelos, Colonia Jamaica, Venustiano Carranza, al sureste del Centro Histórico, CDMX.</span>
-                            </p>
-                            <p class="text-xs text-slate-600 mt-2">Distribuidor autorizado de piñatas originales Piñatas Bolita.</p>
-                        </div>
-                    </div>
-                    <div class="mt-6 pt-4 border-t border-slate-100">
-                        <a href="https://wa.me/525551017159?text=Hola,%20quiero%20saber%20más%20sobre%20Mercado%20Jamaica." target="_blank" rel="noopener noreferrer" class="block text-center w-full py-2.5 bg-pink-50 hover:bg-pink-500 text-pink-600 hover:text-white font-semibold text-xs rounded-xl transition">
-                            Más información
-                        </a>
-                    </div>
-                </div>
-
-                <!-- Distribuidor 13: Somos Fiesta Sucursal Aguascalientes -->
-                <div class="bg-white/70 backdrop-blur-md p-6 rounded-3xl border border-white/60 shadow-lg flex flex-col justify-between hover:shadow-2xl transition">
-                    <div class="space-y-4">
-                        <div class="h-20 bg-white rounded-2xl p-2 flex items-center justify-center border border-slate-100 shadow-sm">
-                            <img src="https://www.pinatasbolita.com/imagenes/Somos%20Fiesta.png" alt="Somos Fiesta" loading="lazy" class="max-h-full max-w-full object-contain">
-                        </div>
-                        <div>
-                            <h4 class="font-bold text-[#6a0973] text-lg">Somos Fiesta Sucursal Aguascalientes</h4>
-                            <p class="text-xs text-slate-500 flex items-start gap-1 mt-1">
-                                <i class="fa-solid fa-location-dot text-amber-500 mt-0.5"></i> 
-                                <span>La tienda de Somos Fiesta esta ubicada en: Ave. José María Chávez 446-A, Col. Centro, CP 20000, Aguascalientes, Aguascalientes. Tel. 449 9155 980.</span>
-                            </p>
-                            <p class="text-xs text-slate-600 mt-2">Distribuidor autorizado de piñatas originales Piñatas Bolita.</p>
-                        </div>
-                    </div>
-                    <div class="mt-6 pt-4 border-t border-slate-100">
-                        <a href="https://wa.me/525551017159?text=Hola,%20quiero%20saber%20más%20sobre%20Somos%20Fiesta%20Aguascalientes." target="_blank" rel="noopener noreferrer" class="block text-center w-full py-2.5 bg-pink-50 hover:bg-pink-500 text-pink-600 hover:text-white font-semibold text-xs rounded-xl transition">
-                            Más información
-                        </a>
-                    </div>
-                </div>
-
-                <!-- Distribuidor 14: Pippo´s Party Puebla -->
-                <div class="bg-white/70 backdrop-blur-md p-6 rounded-3xl border border-white/60 shadow-lg flex flex-col justify-between hover:shadow-2xl transition">
-                    <div class="space-y-4">
-                        <div class="h-20 bg-white rounded-2xl p-2 flex items-center justify-center border border-slate-100 shadow-sm">
-                            <img src="https://www.pinatasbolita.com/imagenes/Pippos.avif" alt="Pippo´s Party Puebla" loading="lazy" class="max-h-full max-w-full object-contain">
-                        </div>
-                        <div>
-                            <h4 class="font-bold text-[#6a0973] text-lg">Pippo´s Party Puebla</h4>
-                            <p class="text-xs text-slate-500 flex items-start gap-1 mt-1">
-                                <i class="fa-solid fa-location-dot text-amber-500 mt-0.5"></i> 
-                                <span>La tienda de Pippo´s Party Puebla esta ubicada en: Blvd de los Reyes #6244, C.P. 72821 San Andrés Cholula, Puebla , Puebla, México, Tel. 221 355 4423.</span>
-                            </p>
-                            <p class="text-xs text-slate-600 mt-2">Distribuidor autorizado de piñatas originales Piñatas Bolita.</p>
-                        </div>
-                    </div>
-                    <div class="mt-6 pt-4 border-t border-slate-100">
-                        <a href="https://wa.me/522213554423?text=Hola,%20quiero%20saber%20más%20sobre%20Pippos%20Party%20Puebla." target="_blank" rel="noopener noreferrer" class="block text-center w-full py-2.5 bg-pink-50 hover:bg-pink-500 text-pink-600 hover:text-white font-semibold text-xs rounded-xl transition">
-                            Más información
-                        </a>
-                    </div>
-                </div>
-
-
-                <!-- Distribuidor 15: En USA - M&B Master Distributors LLC -->
-                <div class="bg-white/70 backdrop-blur-md p-6 rounded-3xl border border-white/60 shadow-lg flex flex-col justify-between hover:shadow-2xl transition">
-                    <div class="space-y-4">
-                        <div class="h-20 bg-white rounded-2xl p-2 flex items-center justify-center border border-slate-100 shadow-sm">
-                            <img src="https://www.pinatasbolita.com/imagenes/Master.jpg" alt="M&B Master Distributors" loading="lazy" class="max-h-full max-w-full object-contain">
-                        </div>
-                        <div>
-                            <h4 class="font-bold text-[#6a0973] text-lg">M&amp;B Master Distributors LLC</h4>
-                            <p class="text-xs text-slate-500 flex items-start gap-1 mt-1">
-                                <i class="fa-solid fa-location-dot text-amber-500 mt-0.5"></i> 
-                                <span>El representante en USA se ubica en: 6830 N Eldridge Pkwy Ste 406 / Houston Texas, 77041, Estado Unidos de America, USA Tel. (832)-6003787 / (832) 7975056 / (832) 433 4092.</span>
-                            </p>
-                            <p class="text-xs text-slate-600 mt-2">Representante de Piñatas Bolita en USA.</p>
-                        </div>
-                    </div>
-                    <div class="mt-6 pt-4 border-t border-slate-100">
-                        <a href="https://wa.me/18326003787?text=Hola,%20quiero%20saber%20más%20sobre%20M%26B%20Master%20Distributors." target="_blank" rel="noopener noreferrer" class="block text-center w-full py-2.5 bg-pink-50 hover:bg-pink-500 text-pink-600 hover:text-white font-semibold text-xs rounded-xl transition">
-                            Más información
-                        </a>
-                    </div>
-                </div>
-
-                <!-- Sucursal Querétaro -->
-                <div class="bg-white/70 backdrop-blur-md p-6 rounded-3xl border border-white/60 shadow-lg flex flex-col justify-between hover:shadow-2xl transition">
-                    <div class="space-y-3">
-                        <div class="h-20 bg-white rounded-2xl p-2 flex items-center justify-center border border-slate-100 shadow-sm">
-                            <img src="https://www.pinatasbolita.com/Logo%20Pi%C3%B1atas%20Bolita%20Final.jpg" alt="Piñatas Bolita" loading="lazy" class="max-h-full max-w-full object-contain">
-                        </div>
-                        <div>
-                            <h4 class="font-bold text-[#6a0973] text-lg">Piñatas Bolita (Querétaro)</h4>
-                            <p class="text-xs text-slate-500 flex items-start gap-1">
-                                <i class="fa-solid fa-location-dot text-amber-500 mt-0.5"></i> 
-                                <span>Calle Espiga #135, Colonia El Sol, Querétaro, Qro. CP. 76113</span>
-                            </p>
-                            <p class="text-xs text-slate-600 mt-2">Nuestra ubicación en Querétaro para atención y pedidos directos.</p>
-                        </div>
-                    </div>
-                    <div class="mt-6 pt-4 border-t border-slate-100 flex flex-col gap-2">
-                        <a href="https://maps.app.goo.gl/9oYT8Xh7g8Y5AwXP9" target="_blank" rel="noopener noreferrer" class="block text-center w-full py-2 bg-amber-50 hover:bg-amber-500 text-amber-700 hover:text-white font-semibold text-xs rounded-xl transition">
-                            Ver en Google Maps
-                        </a>
-                        <a href="https://g.co/kgs/DjM3t5T" target="_blank" rel="noopener noreferrer" class="block text-center w-full py-2 bg-slate-50 hover:bg-slate-200 text-slate-700 font-semibold text-xs rounded-xl transition">
-                            Sitio Web Querétaro
-                        </a>
-                    </div>
-                </div>
+                <?php endforeach; ?>
             </div>
         </div>
     </section>
