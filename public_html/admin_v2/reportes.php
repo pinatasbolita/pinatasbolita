@@ -10,11 +10,13 @@ if (!function_exists('formatoMoneda')) {
         if (abs($v - round($v)) < 0.001) return number_format($v, 0, '.', ',');
         return number_format($v, 2, '.', ',');
     }
+}
 
-    // Igual que formatoMoneda pero con signo antes del $ (-$X en vez de $-X)
+// Helper con signo antes del $ (-$X en vez de $-X) — fuera del if para que SIEMPRE se defina
+if (!function_exists('formatoMonedaConSigno')) {
     function formatoMonedaConSigno($valor) {
         $v = floatval($valor);
-        return ($v < 0 ? "-$" : "$") . formatoMoneda(abs($v));
+        return ($v < 0 ? '-$' : '$') . formatoMoneda(abs($v));
     }
 }
 
@@ -638,6 +640,145 @@ $punto_equilibrio = $margen_contrib > 0 ? round($gastos_fijos / $margen_contrib)
 $ventas_reales    = $fin_ingresos['total'];
 $sobre_equilibrio = $ventas_reales - $punto_equilibrio;
 
+// ═══════════════════════════════════════════════════════════════
+// REPORTE ARMADORES — Cálculos
+// ═══════════════════════════════════════════════════════════════
+
+// ─── KPIs globales ─────────────────────────────────────
+$arm_kpis = [
+    "total_tareas"      => 0,
+    "total_piezas"      => 0,
+    "completadas"       => 0,
+    "pendientes"        => 0,
+    "prom_dias"         => 0,
+    "pct_cumplimiento"  => 0,
+];
+$stmt = $conexion->prepare("
+    SELECT
+        COUNT(*) AS total,
+        COALESCE(SUM(cantidad),0) AS piezas,
+        SUM(CASE WHEN estatus = 'Completado' THEN 1 ELSE 0 END) AS completadas,
+        SUM(CASE WHEN estatus = 'Pendiente' THEN 1 ELSE 0 END) AS pendientes,
+        AVG(CASE WHEN estatus = 'Completado' AND fecha_fin IS NOT NULL THEN DATEDIFF(fecha_fin, fecha_asignacion) END) AS prom_dias
+    FROM produccion_asignaciones
+    WHERE deleted_at IS NULL AND DATE(fecha_asignacion) BETWEEN ? AND ?
+");
+$stmt->bind_param('ss', $fecha_inicio, $fecha_fin);
+$stmt->execute();
+$row = $stmt->get_result()->fetch_assoc();
+$stmt->close();
+$arm_kpis['total_tareas'] = intval($row['total'] ?? 0);
+$arm_kpis['total_piezas'] = intval($row['piezas'] ?? 0);
+$arm_kpis['completadas']  = intval($row['completadas'] ?? 0);
+$arm_kpis['pendientes']   = intval($row['pendientes'] ?? 0);
+$arm_kpis['prom_dias']    = round(floatval($row['prom_dias'] ?? 0), 1);
+$arm_kpis['pct_cumplimiento'] = $arm_kpis['total_tareas'] > 0
+    ? round(($arm_kpis['completadas'] / $arm_kpis['total_tareas']) * 100, 1)
+    : 0;
+
+// ─── Ranking por armador ───────────────────────────────
+$arm_ranking = [];
+$stmt = $conexion->prepare("
+    SELECT pa.usuario_id,
+           COALESCE(u.nombre, 'Sin asignar') AS armador,
+           COUNT(*) AS tareas,
+           COALESCE(SUM(pa.cantidad),0) AS piezas,
+           SUM(CASE WHEN pa.estatus = 'Completado' THEN 1 ELSE 0 END) AS completadas,
+           SUM(CASE WHEN pa.estatus = 'Pendiente' THEN 1 ELSE 0 END) AS pendientes,
+           AVG(CASE WHEN pa.estatus = 'Completado' AND pa.fecha_fin IS NOT NULL THEN DATEDIFF(pa.fecha_fin, pa.fecha_asignacion) END) AS prom_dias
+    FROM produccion_asignaciones pa
+    LEFT JOIN usuarios u ON u.id = pa.usuario_id
+    WHERE pa.deleted_at IS NULL AND DATE(pa.fecha_asignacion) BETWEEN ? AND ?
+    GROUP BY pa.usuario_id, u.nombre
+    ORDER BY piezas DESC, tareas DESC
+");
+$stmt->bind_param('ss', $fecha_inicio, $fecha_fin);
+$stmt->execute();
+$res = $stmt->get_result();
+while ($row = $res->fetch_assoc()) {
+    $row['pct'] = intval($row['tareas']) > 0
+        ? round((intval($row['completadas']) / intval($row['tareas'])) * 100, 1)
+        : 0;
+    $row['prom_dias'] = round(floatval($row['prom_dias'] ?? 0), 1);
+    $arm_ranking[] = $row;
+}
+$stmt->close();
+
+// ─── Tendencia semanal (últimas 8 semanas) ─────────────
+$arm_tend = [];
+for ($i = 7; $i >= 0; $i--) {
+    $lunes = date('Y-m-d', strtotime("monday this week -$i week", strtotime($fecha_fin)));
+    $dom   = date('Y-m-d', strtotime("sunday this week -$i week", strtotime($fecha_fin)));
+    $arm_tend[$lunes] = ['inicio' => $lunes, 'fin' => $dom, 'piezas' => 0, 'tareas' => 0];
+}
+$arm_tend_min = array_key_first($arm_tend);
+$arm_tend_max = date('Y-m-d', strtotime('sunday this week', strtotime($fecha_fin)));
+$stmt = $conexion->prepare("
+    SELECT YEARWEEK(fecha_asignacion, 1) AS yw,
+           COALESCE(SUM(cantidad),0) AS piezas,
+           COUNT(*) AS tareas
+    FROM produccion_asignaciones
+    WHERE deleted_at IS NULL AND DATE(fecha_asignacion) BETWEEN ? AND ?
+    GROUP BY yw
+");
+$stmt->bind_param('ss', $arm_tend_min, $arm_tend_max);
+$stmt->execute();
+$res = $stmt->get_result();
+$arm_tend_data = [];
+while ($row = $res->fetch_assoc()) {
+    $arm_tend_data[intval($row['yw'])] = ['piezas' => intval($row['piezas']), 'tareas' => intval($row['tareas'])];
+}
+$stmt->close();
+
+foreach ($arm_tend as $lunes => $info) {
+    $yw = intval(date('YW', strtotime($lunes)));
+    if (isset($arm_tend_data[$yw])) {
+        $arm_tend[$lunes]['piezas'] = $arm_tend_data[$yw]['piezas'];
+        $arm_tend[$lunes]['tareas'] = $arm_tend_data[$yw]['tareas'];
+    }
+}
+$arm_tend_labels  = [];
+$arm_tend_piezas  = [];
+$arm_tend_tareas  = [];
+foreach ($arm_tend as $lunes => $info) {
+    $arm_tend_labels[] = date('d/m', strtotime($lunes));
+    $arm_tend_piezas[] = $info['piezas'];
+    $arm_tend_tareas[] = $info['tareas'];
+}
+
+// ─── Alertas: pendientes viejas + armadores inactivos ─
+$arm_pendientes_viejas = [];
+$stmt = $conexion->prepare("
+    SELECT pa.id, pa.cantidad, pa.prioridad, pa.fecha_asignacion,
+           DATEDIFF(NOW(), pa.fecha_asignacion) AS dias,
+           COALESCE(u.nombre, 'Sin asignar') AS armador,
+           COALESCE(p.nombre, '—') AS producto
+    FROM produccion_asignaciones pa
+    LEFT JOIN usuarios u ON u.id = pa.usuario_id
+    LEFT JOIN productos p ON p.id = pa.producto_id
+    WHERE pa.deleted_at IS NULL AND pa.estatus = 'Pendiente'
+      AND DATEDIFF(NOW(), pa.fecha_asignacion) >= 7
+    ORDER BY dias DESC, pa.prioridad DESC
+    LIMIT 10
+");
+$stmt->execute();
+$res = $stmt->get_result();
+while ($row = $res->fetch_assoc()) $arm_pendientes_viejas[] = $row;
+$stmt->close();
+
+$arm_inactivos = [];
+$stmt = $conexion->query("
+    SELECT u.id, u.nombre
+    FROM usuarios u
+    WHERE u.rol = 'armador' AND u.activo = 1 AND u.deleted_at IS NULL
+      AND u.id NOT IN (
+        SELECT DISTINCT usuario_id FROM produccion_asignaciones
+        WHERE deleted_at IS NULL AND DATE(fecha_asignacion) BETWEEN '" . $fecha_inicio . "' AND '" . $fecha_fin . "'
+      )
+");
+if ($stmt) { while ($row = $stmt->fetch_assoc()) $arm_inactivos[] = $row; }
+
+
 
 // ─── KPIs de GASTOS (nomina + compras + operativos) ─────────
 $kpi_gastos = [
@@ -928,7 +1069,7 @@ $grafico_gasto_categorias = json_encode([
 
 // ─── Sección activa (tabs) ──────────────────────────────────
 $seccion = $_GET['seccion'] ?? 'ventas';
-if (!in_array($seccion, ['ventas', 'inventario', 'compras', 'produccion', 'ingresos', 'finanzas', 'por_cliente', 'gastos'], true)) $seccion = 'ventas';
+if (!in_array($seccion, ['ventas', 'inventario', 'compras', 'produccion', 'ingresos', 'finanzas', 'por_cliente', 'gastos', 'armadores'], true)) $seccion = 'ventas';
 // ─── KPIs de PRODUCCIÓN ─────────────────────────────────────
 $kpi_produccion = ['piezas' => 0, 'tareas' => 0, 'armadores' => 0, 'promedio' => 0];
 
@@ -1110,6 +1251,7 @@ $stmt->close();
         'finanzas'   => ['Finanzas',    'fa-scale-balanced',   'bg-slate-900 text-white'],
         'por_cliente'=> ['Por Cliente',  'fa-users-between-lines','bg-slate-800 text-white'],
         'gastos'     => ['Gastos',       'fa-money-bill-trend-up','bg-rose-500 text-white'],
+        'armadores'  => ['Armadores',   'fa-hammer',             'bg-indigo-600 text-white'],
     ];
     foreach ($tabs as $slug => $t):
         $activo = ($seccion === $slug);
@@ -1470,7 +1612,7 @@ $stmt->close();
          ═══════════════════════════════════════════════════════════ -->
 
     <!-- KPIs Finanzas con comparativa -->
-    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-4">
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-4">
         <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
             <div class="flex items-center justify-between mb-2">
                 <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Ingresos</span>
@@ -1537,7 +1679,7 @@ $stmt->close();
     </div>
 
     <!-- KPIs secundarios: balance anual + promedios diarios -->
-    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
         <div class="bg-slate-900 p-5 rounded-2xl shadow-sm text-white">
             <div class="flex items-center justify-between mb-2">
                 <span class="text-[10px] font-bold text-slate-300 uppercase tracking-wider">Balance acumulado <?= $anio_ref ?></span>
@@ -1853,6 +1995,159 @@ $stmt->close();
 <?php endif; ?>
 
 
+
+<?php if ($seccion === 'armadores'): ?>
+
+
+    <!-- ═══════════════════════════════════════════════════════════
+         REPORTE ARMADORES
+         ═══════════════════════════════════════════════════════════ -->
+
+    <!-- KPIs Armadores -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
+        <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+            <div class="flex items-center justify-between mb-2">
+                <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Tareas completadas</span>
+                <i class="fa-solid fa-circle-check text-emerald-500"></i>
+            </div>
+            <div class="text-xl md:text-2xl font-black text-emerald-600 num"><?= number_format($arm_kpis['completadas']) ?> / <?= number_format($arm_kpis['total_tareas']) ?></div>
+            <div class="text-[10px] text-slate-400 mt-1"><?= number_format($arm_kpis['pendientes']) ?> pendientes</div>
+        </div>
+        <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+            <div class="flex items-center justify-between mb-2">
+                <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Piezas armadas</span>
+                <i class="fa-solid fa-boxes-stacked text-indigo-500"></i>
+            </div>
+            <div class="text-xl md:text-2xl font-black text-indigo-600 num"><?= number_format($arm_kpis['total_piezas']) ?></div>
+            <div class="text-[10px] text-slate-400 mt-1">En el periodo seleccionado</div>
+        </div>
+        <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+            <div class="flex items-center justify-between mb-2">
+                <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Días promedio / tarea</span>
+                <i class="fa-solid fa-clock text-amber-500"></i>
+            </div>
+            <div class="text-xl md:text-2xl font-black text-amber-600 num"><?= number_format($arm_kpis['prom_dias'], 1) ?></div>
+            <div class="text-[10px] text-slate-400 mt-1">Desde asignación hasta fin</div>
+        </div>
+        <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+            <div class="flex items-center justify-between mb-2">
+                <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">% Cumplimiento</span>
+                <i class="fa-solid fa-bullseye text-pink-500"></i>
+            </div>
+            <div class="text-xl md:text-2xl font-black <?= $arm_kpis['pct_cumplimiento'] >= 90 ? 'text-emerald-600' : ($arm_kpis['pct_cumplimiento'] >= 70 ? 'text-amber-600' : 'text-rose-600') ?> num"><?= number_format($arm_kpis['pct_cumplimiento'], 1) ?>%</div>
+            <div class="text-[10px] text-slate-400 mt-1">Completadas / Asignadas</div>
+        </div>
+    </div>
+
+    <!-- Ranking por armador -->
+    <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 mb-5">
+        <h3 class="font-black text-slate-900 text-sm mb-4">🏆 Ranking por armador</h3>
+        <?php if (empty($arm_ranking)): ?>
+            <div class="text-center text-slate-400 py-8">
+                <i class="fa-solid fa-users-slash text-2xl mb-2 block"></i>
+                <p class="text-xs">Sin asignaciones en este periodo</p>
+            </div>
+        <?php else: ?>
+            <div class="overflow-x-auto">
+                <table class="w-full text-xs">
+                    <thead>
+                        <tr class="text-left text-[10px] text-slate-400 uppercase tracking-wider border-b border-slate-100">
+                            <th class="py-2 w-8">#</th>
+                            <th class="py-2">Armador</th>
+                            <th class="py-2 text-center">Asign.</th>
+                            <th class="py-2 text-center">Compl.</th>
+                            <th class="py-2 text-center">                            <th class="py-2 text-right">Piezas</th>
+                            <th class="py-2 text-center hidden md:table-cell">Días prom.</th>
+                            <th class="py-2 w-40">Progreso</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-50">
+                    <?php foreach ($arm_ranking as $i => $a): ?>
+                        <tr class="hover:bg-slate-50/70">
+                            <td class="py-3"><span class="w-6 h-6 rounded-full <?= $i === 0 ? 'bg-amber-100 text-amber-700' : 'bg-slate-100 text-slate-500' ?> text-[10px] font-black flex items-center justify-center"><?= $i + 1 ?></span></td>
+                            <td class="py-3 font-bold text-slate-800"><?= htmlspecialchars($a['armador']) ?></td>
+                            <td class="py-3 text-center text-slate-500 num"><?= intval($a['tareas']) ?></td>
+                            <td class="py-3 text-center text-emerald-600 font-bold num"><?= intval($a['completadas']) ?></td>
+                            <td class="py-3 text-center font-black <?= $a['pct'] >= 90 ? 'text-emerald-600' : ($a['pct'] >= 70 ? 'text-amber-600' : 'text-rose-600') ?> num"><?= number_format($a['pct'], 0) ?>%</td>
+                            <td class="py-3 text-right font-black text-indigo-600 num"><?= number_format($a['piezas']) ?></td>
+                            <td class="py-3 text-center text-slate-500 hidden md:table-cell num"><?= number_format($a['prom_dias'], 1) ?></td>
+                            <td class="py-3">
+                                <div class="h-2 bg-slate-100 rounded-full overflow-hidden">
+                                    <div class="h-full rounded-full <?= $a['pct'] >= 90 ? 'bg-emerald-500' : ($a['pct'] >= 70 ? 'bg-amber-500' : 'bg-rose-500') ?>" style="width: <?= $a['pct'] ?>%"></div>
+                                </div>
+                            </td>
+                        </tr>
+                    <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+        <?php endif; ?>
+    </div>
+
+    <!-- Gráficos: tendencia + piezas por armador -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 mb-5">
+        <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+            <h3 class="font-black text-slate-900 text-sm mb-4">📈 Tendencia — últimas 8 semanas</h3>
+            <div style="height: 320px; position: relative;">
+                <canvas id="grafico-arm-tendencia"></canvas>
+            </div>
+        </div>
+        <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+            <h3 class="font-black text-slate-900 text-sm mb-4">📊 Piezas por armador</h3>
+            <div style="height: 320px; position: relative;">
+                <canvas id="grafico-arm-piezas"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- Alertas -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 mb-5">
+        <div class="bg-white p-5 rounded-2xl shadow-sm border border-rose-100">
+            <h3 class="font-black text-rose-700 text-sm mb-4">⚠️ Pendientes con más de 7 días</h3>
+            <?php if (empty($arm_pendientes_viejas)): ?>
+                <div class="text-center text-slate-400 py-6">
+                    <i class="fa-solid fa-circle-check text-2xl text-emerald-400 mb-2 block"></i>
+                    <p class="text-xs">Sin pendientes viejas. ¡Todo al día!</p>
+                </div>
+            <?php else: ?>
+                <div class="space-y-2 max-h-80 overflow-y-auto">
+                <?php foreach ($arm_pendientes_viejas as $p): ?>
+                    <div class="flex items-center gap-3 text-xs border-b border-slate-50 pb-2">
+                        <span class="w-10 h-10 rounded-full <?= intval($p['dias']) >= 30 ? 'bg-rose-100 text-rose-700' : (intval($p['dias']) >= 14 ? 'bg-amber-100 text-amber-700' : 'bg-slate-100 text-slate-600') ?> font-black flex items-center justify-center flex-col shrink-0">
+                            <span class="text-sm leading-none"><?= intval($p['dias']) ?></span>
+                            <span class="text-[8px] leading-none mt-0.5">días</span>
+                        </span>
+                        <div class="flex-1 min-w-0">
+                            <div class="font-bold text-slate-800 truncate"><?= htmlspecialchars($p['producto']) ?></div>
+                            <div class="text-[10px] text-slate-400"><?= htmlspecialchars($p['armador']) ?> · <?= intval($p['cantidad']) ?> pz · <?= htmlspecialchars($p['prioridad']) ?></div>
+                        </div>
+                    </div>
+                <?php endforeach; ?>
+                </div>
+            <?php endif; ?>
+        </div>
+        <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+            <h3 class="font-black text-slate-700 text-sm mb-4">💤 Armadores sin actividad en el periodo</h3>
+            <?php if (empty($arm_inactivos)): ?>
+                <div class="text-center text-slate-400 py-6">
+                    <i class="fa-solid fa-fire text-2xl text-emerald-400 mb-2 block"></i>
+                    <p class="text-xs">Todos los armadores activos tuvieron trabajo</p>
+                </div>
+            <?php else: ?>
+                <div class="space-y-2">
+                <?php foreach ($arm_inactivos as $u): ?>
+                    <div class="flex items-center gap-2 text-xs">
+                        <i class="fa-solid fa-user-slash text-slate-400"></i>
+                        <span class="font-bold text-slate-700"><?= htmlspecialchars($u['nombre']) ?></span>
+                    </div>
+                <?php endforeach; ?>
+                </div>
+            <?php endif; ?>
+        </div>
+    </div>
+
+
+<?php endif; ?>
 <?php if ($seccion === 'por_cliente'): ?>
 
     <!-- KPIs Por Cliente -->
@@ -2374,6 +2669,44 @@ $stmt->close();
             });
         }
 
+
+    <?php if ($seccion === 'armadores'): ?>
+        const canvasArmTend = document.getElementById('grafico-arm-tendencia');
+        if (canvasArmTend) {
+            new Chart(canvasArmTend, {
+                type: 'line',
+                data: {
+                    labels: <?= json_encode($arm_tend_labels, JSON_UNESCAPED_UNICODE) ?>,
+                    datasets: [{
+                        label: 'Piezas armadas',
+                        data: <?= json_encode($arm_tend_piezas, JSON_UNESCAPED_UNICODE) ?>,
+                        borderColor: '#6366f1',
+                        backgroundColor: 'rgba(99,102,241,0.1)',
+                        tension: 0.3, fill: true, pointRadius: 5,
+                        pointBackgroundColor: '#6366f1'
+                    }]
+                },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
+            });
+        }
+        const canvasArmPiezas = document.getElementById('grafico-arm-piezas');
+        if (canvasArmPiezas) {
+            const armLabels = <?= json_encode(array_column($arm_ranking, 'armador'), JSON_UNESCAPED_UNICODE) ?>;
+            const armPiezas = <?= json_encode(array_map('intval', array_column($arm_ranking, 'piezas')), JSON_UNESCAPED_UNICODE) ?>;
+            const armCompl  = <?= json_encode(array_map('intval', array_column($arm_ranking, 'completadas')), JSON_UNESCAPED_UNICODE) ?>;
+            new Chart(canvasArmPiezas, {
+                type: 'bar',
+                data: {
+                    labels: armLabels,
+                    datasets: [
+                        { label: 'Piezas', data: armPiezas, backgroundColor: '#6366f1', borderRadius: 6 },
+                        { label: 'Tareas completadas', data: armCompl, backgroundColor: '#10b981', borderRadius: 6 }
+                    ]
+                },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { padding: 12, boxWidth: 12, boxHeight: 12, font: { size: 10, weight: '600' } } } }, scales: { y: { beginAtZero: true } } }
+            });
+        }
+    <?php endif; ?>
 
     <?php if ($seccion === 'por_cliente'): ?>
         const canvasCxC = document.getElementById('grafico-cxc-top');
