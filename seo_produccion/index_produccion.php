@@ -146,11 +146,12 @@ $conexion->close();
     }
     </script>
 
+    <link rel="preload" as="style" href="css/tailwind.css">
     <link rel="stylesheet" href="css/tailwind.css">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="preload" as="image" href="https://www.pinatasbolita.com/imagenes/Lele.jpeg" fetchpriority="high">
-    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="preload" as="style" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" media="print" onload="this.media='all'">
     <noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"></noscript>
@@ -160,6 +161,11 @@ $conexion->close();
             font-family: 'Poppins', sans-serif;
             background: linear-gradient(180deg, #09cddb 0%, #a4eff5 80%, #cef7fa 100%);
             background-attachment: fixed;
+        }
+        /* Content visibility para secciones de scroll largo (móvil) */
+        #nosotros, #distribuidor, #soy-distribuidor, #donde-comprar, #contacto {
+            content-visibility: auto;
+            contain-intrinsic-size: auto 800px;
         }
         .no-scrollbar::-webkit-scrollbar {
             display: none;
@@ -864,7 +870,7 @@ $conexion->close();
     </a>
 
     <!-- SYSTEM SCRIPT -->
-    <script>
+    <script defer>
         // 3. INYECTAR LA BASE DE DATOS REAL DESDE PHP
         const BD_PRODUCTOS = <?php echo $json_productos; ?>;
 
