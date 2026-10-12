@@ -2135,6 +2135,88 @@ medición puntual puede variar.
 - Auditoría IA de pagar_semana.php, registrar_compra.php
 
 
+
+#### 7. Confirmación final del sitemap en Google Search Console
+
+**Verificación en vivo (11 oct 2026, 21:13):**
+
+| Campo | Valor | Estado |
+|-------|-------|:------:|
+| Sitemap | /sitemap.xml | ✅ |
+| Enviado | 11 oct 2026 | ✅ |
+| Última lectura | 11 oct 2026 | ✅ |
+| Estado | **Correcto** | 🎉 |
+| Páginas descubiertas | 232 | ✅ |
+
+**Interpretación:**
+- Google leyó el sitemap el mismo día del envío
+- Registró 232 URLs (antes de agregar los 3 artículos del blog)
+- El sitemap actual tiene 235 URLs (con blog)
+- Google re-leerá el sitemap en las próximas 24-48h → 235
+
+**No requiere acción manual:** Google actualiza automáticamente.
+
+#### 8. Core Web Vitals — Estado inicial
+
+**Observación importante:** el CrUX Dashboard v2 está deprecated desde
+noviembre 2025. Google recomienda usar:
+- Search Console → Experiencia → Métricas web principales
+- O la nueva herramienta CrUX Vis
+
+**Estado actual del informe CWV:**
+- Sin datos de campo (propiedad nueva + tráfico insuficiente)
+- Requiere ~28 días de tráfico + 100 usuarios únicos Chrome
+- Se espera primer dato real en 2-4 semanas
+
+**Mientras tanto:**
+- Los datos de laboratorio (PageSpeed Insights) son referencia
+- Scores actuales: Desktop 90, Móvil 65
+- El LCP móvil sigue siendo el cuello de botella (imágenes del hero)
+
+#### 9. Verificación final del sistema (11 oct 2026, 20:48)
+
+Todas las URLs críticas responden HTTP/2 200:
+- /                    → Home SPA
+- /catalogo            → Catálogo HTML
+- /blog                → Lista (301 a /blog/, normal)
+- /blog/como-elegir-pinata → Artículo
+- /categoria/halloween → Categoría
+- /pinata/frida        → Producto
+- /sitemap.xml         → 235 URLs
+- /robots.txt          → OK
+- /favicon.ico         → OK
+
+Sistema:
+- PHP 8.2.34
+- WebP activo (content-type: image/webp)
+- Admin 302 (redirect login)
+- Login 200
+
+Git:
+- 25 commits hoy
+- Working tree limpio
+
+Backups:
+- 35 snapshots hoy
+- Snapshot CIERRE_SESION19 con 5 archivos críticos
+
+#### 10. Pendientes para Sesión 20
+
+**Alta prioridad:**
+- Verificar indexación real en Search Console (Páginas)
+- Monitorear tráfico orgánico (Rendimiento)
+- Contenido fresco: 1-2 artículos nuevos para el blog
+
+**Media:**
+- CWV cuando haya datos (2-4 semanas)
+- Fotos reales + testimonios de clientes
+- Optimización mobile adicional (target 80+)
+
+**Baja:**
+- 2FA en login
+- Auditar pagar_semana.php, registrar_compra.php
+
+
 ## Backups
 
 **Ubicaciones conocidas:** `~/backups/`, `~/backups_admin_v2/`
