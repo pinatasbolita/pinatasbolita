@@ -183,7 +183,7 @@ $conexion->close();
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-24 flex items-center justify-between">
             <div class="flex items-center flex-1">
                 <a href="#inicio" class="flex items-center space-x-3 group">
-                    <img src="Logo Piñatas Bolita_A.png" alt="Piñatas Bolita" width="200" height="56" class="h-14 w-auto object-contain transform group-hover:scale-105 transition duration-300">
+                    <img src="logo-pinatas-bolita.png" alt="Piñatas Bolita" width="200" height="56" class="h-14 w-auto object-contain transform group-hover:scale-105 transition duration-300">
                 </a>
 
                 <nav class="hidden lg:flex space-x-5 text-sm font-bold ml-10">
