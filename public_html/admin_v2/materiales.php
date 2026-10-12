@@ -77,11 +77,9 @@ while ($m = $res->fetch_assoc()) {
     $total_mostrados++;
 }
 
-// ─── Ordenar grupos: más críticos primero ──────────────────
+// ─── Ordenar grupos: alfabeticamente ──────────────────────
 uasort($grupos, function($a, $b) {
-    if ($a['criticos'] !== $b['criticos']) return $b['criticos'] - $a['criticos'];
-    if ($a['urgentes'] !== $b['urgentes']) return $b['urgentes'] - $a['urgentes'];
-    return strcmp($a['categoria_nombre'], $b['categoria_nombre']);
+    return strcasecmp($a['categoria_nombre'], $b['categoria_nombre']);
 });
 
 // ─── KPIs globales ──────────────────────────────────────────
