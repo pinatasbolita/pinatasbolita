@@ -2039,6 +2039,102 @@ Correcciones detectadas (IA):
 **Backup final:** `~/backups/sesion18_completo_*`
 
 
+
+### Sesión 19 — 11 oct 2026 (continuación)
+
+**Tema:** Blog SEO + Rename de archivos + Optimización mobile
+
+#### 1. Blog completo con 3 artículos SEO
+
+Estructura implementada:
+- /blog              → Lista de artículos
+- /blog/{slug}       → Handler dinámico de artículos
+- /blog/posts/*.php  → 3 artículos con contenido HTML
+
+Artículos publicados:
+1. Cómo elegir la piñata perfecta para tu fiesta (5 KB, 7 H2)
+2. Tipos de piñatas mexicanas: de la tradicional a la moderna (5 KB, 7 H2)
+3. Historia de la piñata: el viaje de China a México (6 KB, 9 H2)
+
+Features SEO:
+- Title + description + canonical por artículo
+- Open Graph + Twitter Card
+- Schema.org BlogPosting
+- Breadcrumbs automáticos
+- Meta article:published_time
+
+Sitemap actualizado: 232 → 235 URLs (+3 del blog)
+
+#### 2. Rename de archivos con espacios/acentos
+
+12 archivos renombrados a formato URL-safe:
+- imagenes/Maria COF.jpg              -> imagenes/maria-calavera.jpg
+- imagenes/Sirenita Feliz.jpg         -> imagenes/sirenita-feliz.jpg
+- imagenes/Calaverita FO.jpg          -> imagenes/calaverita-feliz-ojos.jpg
+- imagenes/Calaverita FF.jpg          -> imagenes/calaverita-feliz-flores.jpg
+- imagenes/Maria COA.jpg              -> imagenes/maria-calavera-disfrazada.jpg
+- imagenes/Somos Fiesta.png           -> imagenes/somos-fiesta.png
+- imagenes/Party Day.png              -> imagenes/party-day.png
+- imagenes/Mundo Bolita.jpg           -> imagenes/mundo-bolita.jpg
+- imagenes/Gallery Fiesta.jpg         -> imagenes/gallery-fiesta.jpg
+- imagenes/Mercado Jamaica.svg        -> imagenes/mercado-jamaica.svg
+- Logo Pinatas Bolita_A.png           -> logo-pinatas-bolita.png
+- Logo Pinatas Bolita Final.jpg       -> logo-pinatas-bolita-final.jpg
+
+Actualizaciones coherentes:
+- BD productos (5): img URL-safe
+- BD distribuidores (8): logo URL-safe
+- index.php (1): logo header
+- imprimir_remision.php (1): logo remisión
+
+Originales en cuarentena: ~/archive_rename_20261011_203703/
+
+#### 3. Optimización mobile (4 fixes)
+
+Aplicados a index.php:
+1. Google Fonts: 5 → 4 pesos (quitado wght@300 sin uso)
+2. preload de Tailwind CSS (FCP -200ms)
+3. defer en script del catálogo (INP más rápido)
+4. content-visibility: auto en secciones bajas
+   (#nosotros, #distribuidor, #soy-distribuidor, #donde-comprar, #contacto)
+
+#### 4. Scores finales PageSpeed
+
+| Categoría | Móvil | Desktop |
+|-----------|:-----:|:-------:|
+| Rendimiento | 65 | 90 |
+| Accesibilidad | 88 | 88 |
+| Recomendaciones | 100 | 100 |
+| SEO | **100** | **100** |
+
+SEO subió de 92 a 100 (+8) después de:
+- Blog con URLs individuales
+- Sitemap completo (235 URLs)
+- Canonical sin www
+- Todos los fixes anteriores
+
+Nota: los scores de rendimiento varían ±5 puntos entre corridas.
+Los 4 fixes están verificados en el HTML pero el impacto en la
+medición puntual puede variar.
+
+#### 5. Commits
+
+- 5dbe227 feat(blog): sistema de blog completo con 3 articulos SEO
+- 7a33de7 cleanup(images): renombrar archivos con espacios/acentos
+- 4472bd1 perf(mobile): 4 optimizaciones para mejorar rendimiento
+
+#### 6. Pendientes próximas sesiones
+
+**Media:**
+- Contenido fresco adicional (2-3 artículos/mes)
+- Fotos reales + testimonios
+- Optimizar Tailwind aún más (build local con flags)
+
+**Baja:**
+- 2FA en login
+- Auditoría IA de pagar_semana.php, registrar_compra.php
+
+
 ## Backups
 
 **Ubicaciones conocidas:** `~/backups/`, `~/backups_admin_v2/`
