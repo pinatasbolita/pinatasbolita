@@ -204,7 +204,7 @@ $conexion->close();
     <div class="w-full max-w-md bg-white border border-slate-200 rounded-3xl p-8 shadow-xl space-y-6">
         
         <div class="text-center space-y-2">
-            <img src="Logo%20Pi%C3%B1atas%20Bolita%20Final.png" alt="Piñatas Bolita" class="h-24 mx-auto">
+            <img src="logo-pinatas-bolita.png" alt="Piñatas Bolita" class="h-24 mx-auto">
             <p class="text-sm text-[#D90D98] font-semibold uppercase tracking-wider mt-1">Sistema de Administración</p>
         </div>
 

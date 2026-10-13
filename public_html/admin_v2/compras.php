@@ -357,6 +357,11 @@ $exito = $_GET['exito'] ?? '';
                             </td>
                             <td class="px-3 py-3">
                                 <div class="font-bold text-slate-800"><?= htmlspecialchars($c['nombre_material'] ?? 'Material eliminado') ?></div>
+                                <?php if (!empty($c['categoria_nombre'])): ?>
+                                <div class="md:hidden text-[10px] text-slate-500 font-semibold mt-0.5">
+                                    <i class="fa-solid fa-tag text-[8px]"></i> <?= htmlspecialchars($c['categoria_nombre']) ?>
+                                </div>
+                                <?php endif; ?>
                                 <?php if (!empty($c['nota'])): ?>
                                     <div class="text-[10px] text-slate-400 truncate max-w-[200px]" title="<?= htmlspecialchars($c['nota']) ?>">
                                         <i class="fa-solid fa-note-sticky"></i> <?= htmlspecialchars($c['nota']) ?>

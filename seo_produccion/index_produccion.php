@@ -917,11 +917,11 @@ $conexion->close();
                     "@type": "ListItem",
                     "position": i + 1,
                     "item": {
-                        "@type": "Product",
+                        "@type": "CreativeWork",
                         "name": `Piñata de ${item.nombre}`,
                         "description": item.desc,
                         "image": item.img,
-                        "brand": { "@type": "Brand", "name": "Piñatas Bolita" }
+                        "creator": { "@type": "Organization", "name": "Piñatas Bolita" }
                     }
                 }));
 
