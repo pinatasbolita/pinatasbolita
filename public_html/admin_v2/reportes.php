@@ -505,7 +505,7 @@ $stmt->close();
 $total_gastos_op_cat = array_sum(array_column($gastos_op_cat, 'total'));
 
 // ─── Top proveedores de materiales ───────────────────────────
-$top_proveedores = [];
+$top_proveedores_fin = [];
 $stmt = $conexion->prepare("
     SELECT COALESCE(NULLIF(mc.proveedor, ''), 'Sin proveedor') AS proveedor,
            COUNT(*) AS num, COALESCE(SUM(mc.subtotal),0) AS total
@@ -521,7 +521,7 @@ $stmt = $conexion->prepare("
 $stmt->bind_param('ss', $fecha_inicio, $fecha_fin);
 $stmt->execute();
 $res = $stmt->get_result();
-while ($row = $res->fetch_assoc()) $top_proveedores[] = $row;
+while ($row = $res->fetch_assoc()) $top_proveedores_fin[] = $row;
 $stmt->close();
 
 // ─── Tendencia 12 meses ──────────────────────────────────────
@@ -1843,14 +1843,14 @@ $stmt->close();
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 mb-5">
         <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
             <h3 class="font-black text-slate-900 text-sm mb-4">🚚 Top proveedores de materiales</h3>
-            <?php if (empty($top_proveedores)): ?>
+            <?php if (empty($top_proveedores_fin)): ?>
                 <div class="text-center text-slate-400 py-8">
                     <i class="fa-solid fa-truck text-2xl mb-2 block"></i>
                     <p class="text-xs">Sin compras en este periodo</p>
                 </div>
             <?php else: ?>
                 <div class="space-y-2">
-                    <?php foreach ($top_proveedores as $i => $p): ?>
+                    <?php foreach ($top_proveedores_fin as $i => $p): ?>
                         <div class="flex items-center gap-3">
                             <span class="w-6 h-6 rounded-full <?= $i === 0 ? 'bg-amber-100 text-amber-700' : 'bg-slate-100 text-slate-500' ?> text-[10px] font-black flex items-center justify-center shrink-0"><?= $i + 1 ?></span>
                             <div class="flex-1 min-w-0">
