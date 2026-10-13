@@ -143,23 +143,16 @@ $link_wa = 'https://wa.me/' . $whatsapp . '?text=' . urlencode($mensaje_wa);
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 
-    <!-- Schema.org Product -->
+    <!-- Schema.org CreativeWork -->
     <script type="application/ld+json">
     {
         "@context": "https://schema.org",
-        "@type": "Product",
+        "@type": "CreativeWork",
         "name": "Piñata de <?= pb_esc($producto['nombre']) ?>",
         "image": "<?= pb_esc($imagen_og) ?>",
         "description": "<?= pb_esc($descripcion_meta) ?>",
-        "brand": { "@type": "Brand", "name": "<?= pb_esc($site_name) ?>" },
-        "category": <?= json_encode(array_column($cats_producto, 'nombre_categoria')) ?>,
-        "offers": {
-            "@type": "Offer",
-            "url": "<?= pb_esc($url_canonical) ?>",
-            "availability": "https://schema.org/InStock",
-            "priceCurrency": "MXN",
-            "seller": { "@type": "Organization", "name": "<?= pb_esc($site_name) ?>" }
-        }
+        "creator": { "@type": "Organization", "name": "<?= pb_esc($site_name) ?>" },
+        "keywords": <?= json_encode(array_column($cats_producto, 'nombre_categoria')) ?>
     }
     </script>
 
