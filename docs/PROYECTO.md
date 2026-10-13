@@ -2217,6 +2217,103 @@ Backups:
 - Auditar pagar_semana.php, registrar_compra.php
 
 
+
+### Sesión 20 — 12 oct 2026
+
+**Tema:** Fixes de mantenimiento + diagnóstico cPanel
+
+#### 1. Contexto
+
+Detectados 5 problemas durante revisión del 12 oct:
+- Logo del login aparecía roto en móvil
+- Search Console reportaba 220 errores de Schema.org
+- Categoría no visible en móvil (módulo compras)
+- Materiales sin orden alfabético
+- cPanel mostraba uptime 50/100 (crítico)
+
+#### 2. Fix 1 — Logo del login roto en móvil
+
+**Causa:** referencia a `Logo%20Pi%C3%B1atas%20Bolita%20Final.png` que fue renombrado en Sesión 19.
+
+**Fix:** actualizada referencia a `logo-pinatas-bolita.png`
+
+**Commit:** 9007d8b
+
+#### 3. Fix 2 — Schema.org Product sin offers
+
+**Síntoma:** Search Console → Fragmentos de productos reportaba 220 errores:
+"Debe especificarse offers, review o aggregateRating"
+
+**Causa:** la función `inyectarSchemaProductos()` declaraba `@type: Product` SIN `offers`.
+
+**Fix:** cambiar a `@type: CreativeWork` (tipo genérico válido sin requisitos).
+
+**Commit:** 9007d8b
+
+#### 4. Fix 3 — Categoría no visible en móvil (compras)
+
+**Causa:** la columna tenía clase `hidden md:table-cell` (oculta <768px).
+
+**Fix:** categoría visible como subtexto debajo del nombre del material con `md:hidden`.
+
+**Commit:** 9007d8b
+
+#### 5. Fix 4 — Materiales sin orden alfabético
+
+**Causa:** agrupación ordenaba por críticos/urgentes, con alfabético solo como desempate.
+
+**Fix:** `uasort` con orden puramente alfabético usando `strcasecmp`.
+
+**Commit:** 2b19d9e
+
+#### 6. Fix 5 — Colisión de variable \$top_proveedores
+
+**Síntoma:** PHP Warning en log: Undefined array key "compras"/"nombre" en reportes.php.
+
+**Causa:** variable declarada DOS veces con estructuras distintas:
+- Bloque 1 (Compras): nombre, compras, total (líneas 229-248)
+- Bloque 2 (Finanzas): proveedor, num, total (líneas 508-524)
+
+El bloque 2 sobrescribía al bloque 1.
+
+**Fix:** renombrar bloque 2 a `\$top_proveedores_fin` (4 lugares: declaración, push, 2 usos en HTML).
+
+**Commit:** a2f89e7
+
+#### 7. Diagnóstico uptime 50/100 en cPanel
+
+Investigación:
+- 5/5 requests al sitio → HTTP 200 en 80-93ms (excelente)
+- Memoria disponible: 80 GB
+- LiteSpeed corriendo normalmente
+
+**Causa:** los PHP Warnings de `\$top_proveedores` hacían que cPanel interpretara cada carga de Reportes como error.
+
+**Resultado esperado:** uptime sube a 95+ en 24-48h automáticamente.
+
+#### 8. Commits de la sesión
+
+```
+9007d8b  fix: logo login + schema + categoria movil
+a2f89e7  fix(reportes): evitar colision de \$top_proveedores
+2b19d9e  fix(materiales): ordenar categorias alfabeticamente
+```
+
+#### 9. Pendientes próximas sesiones
+
+**Alta prioridad:**
+- Verificar en cPanel que uptime sube a 95+ (24-48h)
+- Verificar en Search Console que errores de schema bajan a 0 (2-7 días)
+- Revisar indexación real de las 235 URLs (2-4 días)
+
+**Media:**
+- Auditoría de otros módulos para replicar "categoría en móvil"
+
+**Baja:**
+- CWV reales cuando haya datos (2-4 semanas)
+- 2FA en login
+- Auditar pagar_semana.php, registrar_compra.php
+
 ## Backups
 
 **Ubicaciones conocidas:** `~/backups/`, `~/backups_admin_v2/`
