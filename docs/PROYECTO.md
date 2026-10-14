@@ -2314,6 +2314,118 @@ a2f89e7  fix(reportes): evitar colision de \$top_proveedores
 - 2FA en login
 - Auditar pagar_semana.php, registrar_compra.php
 
+
+### Sesión 21 — 14 oct 2026
+
+**Tema:** Fixes finales + auditoría cPanel
+
+#### 1. Contexto
+
+Revisión de cPanel Site Quality Monitoring reveló:
+- Uptime: 50/100 (crítico)
+- Rendimiento: 55/100
+- Contenido: 50/100 (enlaces rotos 0/100)
+- SEO/Seguridad/Tecnología: 100/100
+
+Además, Search Console reportaba 1 error de schema en /pinata/X.
+
+#### 2. Fix 1 — Schema CreativeWork en /pinata/X
+
+**Síntoma:** Search Console → Fragmentos de productos:
+"Se debe especificar price o priceSpecification.price (en offers)"
+
+**Causa:** pinata.php declaraba Product con offers pero sin price
+(porque no mostramos precios, cotización por WhatsApp).
+
+**Fix:** cambiar a CreativeWork con creator/keywords (igual que home).
+
+**Commit:** f48001c
+
+#### 3. Fix 2 — Imágenes pesadas convertidas a WebP
+
+**Grinch.png:** 2.4 MB → 268 KB (-89%)
+**Logo final.jpg:** 664 KB → 52 KB (-92%)
+
+Nota: logo-pinatas-bolita-final.jpg.webp se renombró al formato
+que espera el .htaccess (nombre.ext.webp) para servir automático.
+
+#### 4. Fix 3 — URLs de WhatsApp con acentos sin codificar
+
+**Síntoma:** cPanel Site Quality Monitoring:
+- Enlaces rotos: 0/100 (crítico)
+- 21 URLs reportadas como rotas
+
+**Causa raíz:** URLs wa.me con acentos/ñ sin codificar:
+```
+ANTES:  ?text=Hola,%20me%20gustaría%20información%20...
+DESPUÉS:?text=Hola,%20me%20gustar%C3%ADa%20informaci%C3%B3n%20...
+```
+
+Navegadores lo auto-corregían, pero cPanel/validadores lo marcaban como error.
+
+**Fix aplicado a 32 URLs en total:**
+- 15 distribuidores (campo botones_json)
+- 15 distribuidores (campo link_mas_info)
+- 2 URLs hardcodeadas en index.php (footer + botón flotante)
+
+**Commits:** 7ab2f55 (index.php)
+
+**Verificación:** Crawler externo confirma 0 enlaces rotos reales.
+Los 4 restantes son falsos positivos (CDNs que rechazan HEAD):
+- fonts.googleapis.com / fonts.gstatic.com
+- maps.google.com/maps (embed)
+- pin.it (devuelve 308 redirect normal)
+
+#### 5. Diagnóstico del uptime 50/100
+
+**Investigación:**
+- 10/10 requests al sitio → HTTP 200 en 40-70ms
+- TTFB: 0.059s (excelente)
+- Log PHP: solo eventos GUARD (normales), 0 warnings reales
+- Todos los endpoints responden OK
+
+**Conclusión:** el uptime 50/100 es un falso positivo. cPanel
+probablemente mezcla datos históricos del 15 sep (cuando había
+warnings PHP) con la medición actual. Los fixes de la Sesión 20
+(colisión $top_proveedores) ya resolvieron la causa raíz.
+
+**Acción:** no requiere intervención. cPanel debe re-evaluar
+automáticamente en 24-48h.
+
+#### 6. Análisis de Search Console tras los fixes
+
+**Fragmentos de productos:**
+- Errores críticos: 220 → 0 (fix CreativeWork funcionó)
+- Warnings no críticos: 2 (aggregateRating, review)
+- Los warnings NO afectan indexación (Google dice "no crítico")
+- Desaparecerán al re-rastrear (ya no es Product)
+
+#### 7. Commits de la sesión
+
+```
+7ab2f55  fix(urls): codificar acentos en URLs de WhatsApp del home
+f48001c  fix(seo): schema CreativeWork en /pinata/X
+148e498  docs: PROYECTO.md — Sesión 20
+9007d8b  fix: logo login + schema + categoria movil
+a2f89e7  fix(reportes): evitar colision de $top_proveedores
+```
+
+#### 8. Pendientes próximas sesiones
+
+**Alta prioridad:**
+- Verificar cPanel Enlaces rotos sube a 100/100 (24-48h)
+- Verificar cPanel Uptime sube a 95+ (24-48h)
+- Verificar Search Console schema → 0 errores (2-7 días)
+
+**Media:**
+- Auditoría de otros módulos para "categoría en móvil"
+- Blog: agregar 2-3 artículos nuevos
+
+**Baja:**
+- CWV reales cuando haya datos (2-4 semanas)
+- 2FA en login
+- Auditar pagar_semana.php, registrar_compra.php
+
 ## Backups
 
 **Ubicaciones conocidas:** `~/backups/`, `~/backups_admin_v2/`
