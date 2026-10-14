@@ -732,7 +732,7 @@ $conexion->close();
                             </div>
                             <div>
                                 <p class="text-sm text-[#6a0973] font-bold">WhatsApp Directo</p>
-                                <a href="https://wa.me/525551017159?text=Hola,%20me%20gustaría%20información%20sobre%20sus%20piñatas." target="_blank" rel="noopener noreferrer" class="text-lg text-pink-600 hover:text-[#6a0973] transition font-semibold">55 5101 7159</a>
+                                <a href="https://wa.me/525551017159?text=Hola,%20me%20gustar%C3%ADa%20informaci%C3%B3n%20sobre%20sus%20pi%C3%B1atas." target="_blank" rel="noopener noreferrer" class="text-lg text-pink-600 hover:text-[#6a0973] transition font-semibold">55 5101 7159</a>
                             </div>
                         </div>
 
@@ -861,7 +861,7 @@ $conexion->close();
     </main>
 
     <!-- BOTÓN FLOTANTE DE WHATSAPP -->
-    <a href="https://wa.me/525551017159?text=Hola,%20me%20interesa%20cotizar%20una%20piñata%20de%20su%20catálogo." 
+    <a href="https://wa.me/525551017159?text=Hola,%20me%20interesa%20cotizar%20una%20pi%C3%B1ata%20de%20su%20cat%C3%A1logo." 
        target="_blank" 
        rel="noopener noreferrer" 
        class="fixed bottom-6 right-6 z-50 bg-green-500 hover:bg-green-600 text-white w-14 h-14 rounded-full flex items-center justify-center text-3xl shadow-2xl transition transform hover:scale-110"
