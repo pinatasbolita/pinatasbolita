@@ -16,9 +16,9 @@ Prioridades:
 
 | ID | Pendiente | Origen | Sesiones abierto | Esfuerzo | Notas |
 |----|-----------|--------|:---:|:---:|-------|
-| [ ] C1 | **Rotar password MySQL + migrar a `.env` + `chmod 600`** | Sprint 7 (S1) | 1→23 (22 días) | 1-2 h | Credencial expuesta en chat y hardcodeada en `conexion.php`. Ya es env-ready (`getenv('DB_*') ?: fallback`). **El riesgo más viejo sin cerrar.** |
+| [ ] C1 | **Rotar password MySQL (exposición previa)** | Sprint 7 (S1) | 1→23 | 1 h | El `.env` ya existe en `/home/pinatasb/config/.env` con permisos 600 y fuera de `public_html`. Solo falta rotar la password que se expuso antes. |
 | [ ] C2 | **Force HTTPS global en cPanel** (redirect 301) | S7 | 7→21 | 30 min | Desde cPanel o `.htaccess`. |
-| [ ] C3 | **Rotar hashes bcrypt de 6 usuarios** (dump SQL expuesto 3 oct) | S5 | 5→23 | 30 min | Solo si el dump salió del servidor. |
+| [ ] C3 | **Rotar hashes bcrypt (bajo riesgo)** | S5 | 5→23 | 30 min | Revisado 18 oct: dump del 3 oct NO está expuesto, NO está en Git, NO hay evidencia de filtración. Riesgo bajo. |
 | [ ] C4 | **Auditoría IA de `pagar_semana.php` y `registrar_compra.php`** | S14 | 14→21 | 2-3 h | Endpoints que mueven dinero. Nunca auditados. |
 
 ---
