@@ -2437,7 +2437,52 @@ a2f89e7  fix(reportes): evitar colision de $top_proveedores
 
 **Regla:** backup antes de cualquier cambio. Verificar restauración periódicamente.
 
+
+### Sesión 22 — 17 oct 2026
+
+**Tema:** Nuevos artículos de blog + optimización WebP
+
+#### 1. Artículos publicados
+- "Cómo se rompen las piñatas en 50 países" (video YouTube)
+- "Halloween y Día de Muertos en México" (4 videos propios + 3 imágenes)
+
+#### 2. Optimización
+- Conversión de imágenes a WebP con ImageMagick
+- Respaldo `.tar.gz` en home + commit en Git
+
+#### 3. Pendientes
+- Subir sitemap actualizado a Search Console (indexar los 2 artículos)
+- Verificar indexación de artículos del blog
+
+---
+
+### Sesión 23 — Requerimiento crítico: Control de Surtido y Producción
+
+**Problema detectado:** clientes perdiendo hasta 20% de ventas por entregas
+incompletas y falta de aviso de lo que queda pendiente.
+
+**Objetivo:** herramientas internas para automatizar el cruce de inventario
+y la asignación a producción, sin mensajes automáticos al cliente.
+
+#### Funcionalidades a desarrollar
+
+1. **`imprimir_remision_pendientes.php`** (nuevo archivo)
+   - NO tocar `imprimir_remision.php`
+   - Misma presentación visual que el actual
+   - Nueva sección: "Pedidos Pendientes en Producción"
+   - Texto exacto: *"Tu pedido de las piñatas que no se surtieron está en producción y se entregará aproximadamente un máximo de 3 a 5 días hábiles."*
+
+2. **Módulo de match de inventario (Web y manual)**
+   - Cruzar nombres del pedido con el inventario
+   - Separar: "Listos para entrega" vs "Enviar a producción"
+   - Homologación de nombres (ej. "Spiderman" → "Spiderman D" de BD)
+
+3. **Lector de pedidos con IA**
+   - Subir fotos del cuaderno o pegar texto de WhatsApp
+   - Interpretar lista y cruzar con inventario automáticamente
+
+**Estado:** pendiente de inicio
+
 ---
 
 _Fin del documento. Actualizar al final de cada sesión._
-
