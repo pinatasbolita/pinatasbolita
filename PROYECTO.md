@@ -14,3 +14,51 @@
 ### Pendientes para la próxima sesión:
 - Subir el sitemap actualizado a Search Console (para indexar los 2 artículos nuevos).
 - Revisar si Google ya indexó los artículos del blog.
+
+---
+
+## 🚨 REQUERIMIENTO CRÍTICO PARA SESIÓN 23: Control de Surtido y Producción
+**Problema detectado:** Clientes perdiendo hasta 20% de ventas por entregas incompletas y falta de aviso de lo que queda pendiente.
+**Objetivo:** Desarrollar herramientas internas para automatizar el cruce de inventario y la asignación a producción, sin mensajes automáticos al cliente.
+
+### Nuevas Funcionalidades a Desarrollar:
+1. **`imprimir_remision_pendientes.php`**
+   - Crear un NUEVO archivo (dejar intacto `imprimir_remision.php`).
+   - Misma presentación visual (diseño limpio).
+   - Agregar una sección de "Pedidos Pendientes en Producción".
+   - Texto exacto requerido: *"Tu pedido de las piñatas que no se surtieron está en producción y se entregará aproximadamente un máximo de 3 a 5 días hábiles."*
+
+2. **Módulo de "Match" de Inventario (Web y Manual)**
+   - Al recibir un pedido (Web o capturado manual), el sistema debe cruzar los nombres con el inventario.
+   - Separar automáticamente: **"Listos para entrega"** vs **"Enviar a producción"**.
+   - Homologación de nombres (ej. "Spiderman" -> "Spiderman D" de la BD).
+
+3. **Lector de Pedidos (IA)**
+   - Interfaz para subir fotos del cuaderno o pegar texto de WhatsApp.
+   - El sistema interpreta la lista y la cruza con el inventario sin intervención manual.
+
+**Fecha de inicio:** Sesión 23.
+
+---
+
+## 🚨 REQUERIMIENTO CRÍTICO PARA SESIÓN 23: Control de Surtido y Producción
+**Problema detectado:** Clientes perdiendo hasta 20% de ventas por entregas incompletas y falta de aviso de lo que queda pendiente.
+**Objetivo:** Desarrollar herramientas internas para automatizar el cruce de inventario y la asignación a producción, sin mensajes automáticos al cliente.
+
+### Nuevas Funcionalidades a Desarrollar:
+1. **`imprimir_remision_pendientes.php`**
+   - Crear un NUEVO archivo (dejar intacto `imprimir_remision.php`).
+   - Misma presentación visual (diseño limpio).
+   - Agregar una sección de "Pedidos Pendientes en Producción".
+   - Texto exacto requerido: *"Tu pedido de las piñatas que no se surtieron está en producción y se entregará aproximadamente un máximo de 3 a 5 días hábiles."*
+
+2. **Módulo de "Match" de Inventario (Web y Manual)**
+   - Al recibir un pedido (Web o capturado manual), el sistema debe cruzar los nombres con el inventario.
+   - Separar automáticamente: **"Listos para entrega"** vs **"Enviar a producción"**.
+   - Homologación de nombres (ej. "Spiderman" -> "Spiderman D" de la BD).
+
+3. **Lector de Pedidos (IA)**
+   - Interfaz para subir fotos del cuaderno o pegar texto de WhatsApp.
+   - El sistema interpreta la lista y la cruza con el inventario sin intervención manual.
+
+**Fecha de inicio:** Sesión 23.
