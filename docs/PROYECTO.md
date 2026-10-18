@@ -2483,6 +2483,14 @@ y la asignación a producción, sin mensajes automáticos al cliente.
 
 **Estado:** pendiente de inicio
 
+## Fuente única de verdad (regla firme)
+
+- **Canónico:** `~/repos/pinatasbolita/docs/PROYECTO.md` (versionado en Git)
+- **Espejo de lectura:** `~/docs/PROYECTO.md` (copia, NO editar)
+- **Regla:** todo cambio se hace SOLO en el canónico, luego:
+    cp ~/repos/pinatasbolita/docs/PROYECTO.md ~/docs/PROYECTO.md
+- **Prohibido:** editar `~/docs/PROYECTO.md` directamente.
+
 ---
 
 _Fin del documento. Actualizar al final de cada sesión._
