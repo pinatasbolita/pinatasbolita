@@ -111,13 +111,15 @@ Roles: `superadmin`, `admin`, `inventario`, `armador`.
 - [x] `.gitignore` con `.bak_*`, `backups/`, credenciales
 - [ ] Dejar de crear `.bak_*` a mano
 
-### Sprint 7 — Credenciales (al final)
-- [ ] Rotar contraseña MySQL
-- [ ] Migrar a `.env` fuera de `public_html`
-- [ ] `chmod 600` al `.env`
-- [ ] Limpiar `.bash_history`
-- [ ] `grep` de password vieja en todo el proyecto
-
+### Sprint 7 — Credenciales (✅ COMPLETADO 6 oct 2026 — ver Sesión 12)
+- [x] Rotar contraseña MySQL
+- [x] Rotar usuario MySQL (ahora es `pinatasb_MundoB`, antes era `pinatasb`)
+- [x] Migrar a `.env` fuera de `public_html` (ubicación real: `~/config/.env`, permisos 600)
+- [x] `conexion.php` lee del `.env` con parser manual (`parse_ini_file` está deshabilitado en el servidor)
+- [x] Validación estricta + error 500 si faltan variables
+- [x] `unset()` de variables sensibles al final de `conexion.php`
+- [x] Limpiar `.bash_history` (verificado 23 oct: solo referencias documentales, sin contraseñas reales)
+- [ ] `grep` de password vieja en todo el proyecto (pendiente, riesgo bajo)
 ## Registro de sesiones
 
 ### Sesión 1 — 27 sep 2026
@@ -2494,3 +2496,125 @@ y la asignación a producción, sin mensajes automáticos al cliente.
 ---
 
 _Fin del documento. Actualizar al final de cada sesión._
+
+---
+
+## 🧊 Deuda técnica CONGELADA (NO tocar sin plan aprobado)
+
+**Fecha de congelamiento:** 23 oct 2026 (Sesión 24)
+**Motivo:** Tres intentos previos fracasaron y derivaron en múltiples errores, caída del sistema y pérdida de tiempo. No se retoman hasta que exista un plan nuevo, granular y aprobado explícitamente.
+
+### 🚫 Proyectos congelados
+
+#### 1. Análisis ABC (intento fallido)
+- **Estado:** módulo incompleto, no funcional.
+- **Archivos sueltos en el home (NO están en producción):**
+  - `~/analisis_abc_ajax.php` (799 B, 20 oct)
+  - `~/modal_abc.php` (1.8 KB, 20 oct)
+  - `~/modal_script.js` (4.5 KB, 20 oct)
+  - `~/backup_inventario_ABC_20261019.zip` (21 KB, 19 oct)
+- **En `public_html/`:** no hay archivo `analisis_abc*.php` en nivel 1 (verificar en subdirectorios si se retoma).
+- **Tablas BD relacionadas:** `inventario_snapshots` (existe, con datos hasta sep), sin tabla específica de ABC.
+- **Acción presente:** NO tocar. Queda en cuarentena pendiente cuando haya plan.
+
+#### 2. Módulo de Pedidos (intento fallido)
+- **Estado:** no funcional. Tablas creadas pero vacías.
+- **Tablas BD:** `pedidos` (0 filas), `pedido_detalle` (0 filas). Existen desde la migración pero sin uso.
+- **Archivos sueltos en el home (NO están en producción):**
+  - `~/pedidos_clean.php` (14.5 KB, 18 oct)
+  - `~/backups/admin_v2_pre_pedidos_20261018_081623/` (respaldo pre-intento)
+  - `~/backups/pedidos_pre_20261018_073408/` (respaldo pre-intento)
+- **Acción presente:** NO tocar. Tablas se conservan vacías. No eliminar sin plan.
+
+#### 3. Ticket de venta (intento fallido)
+- **Estado:** no completado. La remisión sí funciona (`imprimir_remision.php`, 17.5 KB, 21 oct).
+- **Archivos relacionados:**
+  - `~/public_html/imprimir_remision.php` (17.5 KB, 21 oct) — **FUNCIONAL, no tocar**
+  - `~/public_html/imprimir_remision_pendientes.php` (7.4 KB, 18 oct) — verificar uso
+  - Respaldos de intentos previos en `~/backups/imprimir_remision_pre_ticket_*.php`
+- **Acción presente:** NO tocar. El ticket queda pendiente sin plan.
+
+### 🧹 Deuda adicional (no congelada pero anotada)
+
+#### 4. Archivos legacy v1 en `public_html/` (~28 archivos)
+- **Estado:** probablemente NO usados desde `admin_v2/`.
+- **Riesgo:** accesibles por HTTP, **ninguno tiene `guard.php`**.
+- **Listado:** ver `MAPA.md` § 3.3.
+- **Acción presente:** NO tocar todavía. Primero verificar uno por uno que no se usen, luego cuarentena en `~/archive_YYYYMMDD/`.
+
+#### 5. Archivos sueltos en el home (candidatos a cuarentena)
+- `~/analisis_abc_ajax.php`, `~/fix_modal.php`, `~/fix_venta.php`, `~/imprimir_reporte.php`, `~/modal_abc.php`, `~/modal_script.js`, `~/pedidos_clean.php`, `~/procesar_venta.php.bak_*`, `~/phpinfo_test.php.quarantine_20261018`, etc.
+- **Acción presente:** NO tocar. Inventario completo en sesión futura.
+
+### 🎯 Regla firme #5 (nueva)
+
+> **Los intentos fallidos no se retoman sin un plan nuevo y aprobado explícitamente.**
+> Análisis ABC, módulo de pedidos y ticket de venta quedan **congelados** hasta que:
+> (a) la documentación esté al día,
+> (b) exista un plan granular aprobado,
+> (c) se haga en staging (`staging.pinatasbolita.com`), no en producción.
+
+
+---
+
+### Sesión 24 — 23 oct 2026
+
+**Contexto:** El sitio estuvo caído el 21 oct por HTTP 500 en `conexion.php` línea 80 (7mo argumento en `mysqli()`). Fix aplicado el 21 oct ~23:00. El sitio volvió a 200. Hoy, 23 oct, se retoma el trabajo con reglas firmes actualizadas.
+
+**Estado al inicio de la sesión:**
+- Sitio público: `HTTP/2 200` ✅
+- Usuario/host verificados: `pinatasb@regulus` ✅
+- `PROYECTO.md`: 2,496 líneas, actualizado hasta Sesión 23 (17 oct) ✅
+- `MAPA.md`: desactualizado (3 oct), le faltan ~6 archivos nuevos.
+
+**Lo que se hizo hoy:**
+1. **Respaldo completo de documentación** en `~/backups/PRE_DOCS_20261023/`:
+   - `PROYECTO.md.bak` (100,939 B)
+   - `MAPA.md.bak` (11,324 B)
+   - `public_html_arbol.txt` (720 archivos listados)
+2. **Lectura de `PROYECTO.md` y `MAPA.md`** (solo lectura, sin modificar).
+3. **Lectura del listado de archivos PHP** en `public_html/` (nivel 1).
+4. **Documentación de deuda técnica congelada** (Sesión 24):
+   - Análisis ABC: intento fallido, congelado.
+   - Módulo de pedidos: intento fallido, congelado.
+   - Ticket de venta: intento fallido, congelado.
+   - Archivos legacy v1: anotados, no tocados.
+   - Archivos sueltos en el home: anotados, no tocados.
+5. **Regla firme #5 añadida:** los intentos fallidos no se retoman sin plan nuevo aprobado y en staging.
+
+**Lo que NO se hizo (a propósito):**
+- No se tocó código de producción.
+- No se tocó la base de datos.
+- No se movieron archivos.
+- No se retomaron análisis ABC, pedidos ni ticket de venta.
+- ✅ Verificado: el `.env` **ya existe** en `~/config/.env` (Sprint 7 completado el 6 oct 2026, ver Sesión 12).
+- ✅ Verificado: `conexion.php` ya lee del `.env` con parser manual. No se tocó nada de esto.
+- ⚠️ Pendiente menor: `grep` de password vieja en todo el proyecto (riesgo bajo).
+
+**Hallazgos importantes:**
+- `PROYECTO.md` **sí estaba actualizado** hasta Sesión 23 (17 oct). El traspaso del 21 oct decía que estaba desactualizado, pero el archivo real tiene 23 sesiones registradas.
+- `MAPA.md` está desactualizado (3 oct). Le faltan: `catalogo.php`, `categoria.php`, `pinata.php`, `sitemap.php`, `imprimir_remision_pendientes.php`, y la actualización de `procesar_venta.php`.
+- La base de datos tiene tablas nuevas (`distribuidores`, `audit_log`, `empleados`, `empleado_pagos`, `empleado_ausencias`, `gastos_operativos`, `pagos_recibidos`, `folios_borrados`, `login_intentos`, `productos_alias`, `proveedor_categoria`) que no están documentadas en `MAPA.md`.
+- El `PROYECTO.md` tiene un prompt de arranque al inicio (líneas 4-12) que ya incluye las reglas firmes originales.
+
+**Backups generados esta sesión:**
+- `~/backups/PRE_DOCS_20261023/PROYECTO.md.bak`
+- `~/backups/PRE_DOCS_20261023/MAPA.md.bak`
+- `~/backups/PRE_DOCS_20261023/public_html_arbol.txt`
+- Respaldo implícito del `PROYECTO.md` antes de esta sección (el `.bak` del paso 2).
+
+**Próximos pasos (sesión 25):**
+- Actualizar `MAPA.md` con los archivos nuevos (catálogo, categoría, pinata, sitemap, etc.).
+- Documentar tablas nuevas de la BD en `PROYECTO.md` o en un `BASE_DE_DATOS.md` nuevo.
+- ✅ Sprint 7 ya completado (6 oct 2026). No hay nada pendiente aquí salvo `grep` de password vieja.
+- Próximo objetivo: documentar tablas nuevas de la BD en `BASE_DE_DATOS.md` (opcional).
+- Próximo objetivo: mantener `MAPA.md` actualizado (hecho hoy, Sesión 24).
+- Mover `conexion.php` fuera de `public_html/` (requiere ventana y pruebas).
+
+**Reglas firmes aplicadas en esta sesión:**
+- ✅ Respaldo antes de cualquier cambio.
+- ✅ Todo por Terminal de cPanel.
+- ✅ El sistema está en uso (no se tocó producción).
+- ✅ Un cambio atómico a la vez.
+- ✅ Si hay duda, se pregunta.
+
