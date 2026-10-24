@@ -2618,3 +2618,179 @@ _Fin del documento. Actualizar al final de cada sesión._
 - ✅ Un cambio atómico a la vez.
 - ✅ Si hay duda, se pregunta.
 
+## 📊 Análisis ABC — Diseño funcional (Sesión 24, 23 oct 2026)
+
+**Estado:** 🧊 Congelado. Este documento es el **plano** para construir el reporte ABC. No se toca código hasta que este diseño esté aprobado y se implemente en staging.
+
+**Objetivo:** Identificar qué productos deben tener inventario asegurado ("vacas sagradas") y cuál es el **stock mínimo requerido** de cada uno, en función de su ritmo de ventas. El reporte debe ayudar a decidir qué producir y qué comprar, no solo informar.
+
+### 1. Segmentación de productos (A/B/C/cero)
+
+| Segmento | Nombre coloquial | Criterio | Base de producción |
+|:---|:---|:---|:---|
+| **A** | "Vacas Sagradas" | Alta rotación (top 20% de ventas) | **Base 10** (múltiplos de 10) |
+| **B** | "Atención" | Rotación media (siguiente 30% de ventas) | **Base 5** (múltiplos de 5) |
+| **C** | "Cola" | Baja rotación (resto con ventas > 0) | **Base 3** (múltiplos de 3) |
+| **Cero** | "Sin ventas" | Sin ventas en el periodo | **Bajo pedido** (no se produce hasta que haya pedido) |
+
+### 2. Parámetros configurables
+
+| Parámetro | Valor por defecto | Descripción |
+|:---|:---|:---|
+| `dias_cobertura_A` | 15 días | Días de ventas que debe cubrir el stock mínimo de un producto "A" |
+| `dias_cobertura_B` | 15 días | Días de ventas que debe cubrir el stock mínimo de un producto "B" |
+| `dias_cobertura_C` | 15 días | Días de ventas que debe cubrir el stock mínimo de un producto "C" |
+| `factor_seguridad_A` | 1.5 | Multiplicador para "vacas sagradas" |
+| `factor_seguridad_B` | 1.2 | Multiplicador para "atención" |
+| `factor_seguridad_C` | 1.0 | Multiplicador para "cola" |
+| `periodo_analisis` | 30 días | Días hacia atrás para calcular el ritmo de ventas |
+| `corte_A` | 20% | Porcentaje de productos (por ventas) que se consideran "A" |
+| `corte_B` | 30% | Porcentaje de productos (por ventas) que se consideran "B" |
+| `base_produccion_A` | 10 | Base de producción para "A" |
+| `base_produccion_B` | 5 | Base de producción para "B" |
+| `base_produccion_C` | 3 | Base de producción para "C" |
+
+### 3. Cálculos (paso a paso)
+
+Paso 1: Obtener ventas del periodo
+
+    SELECT p.id, p.nombre, p.cantidad_disponible, COALESCE(SUM(vd.cantidad), 0) as piezas_vendidas
+    FROM productos p
+    LEFT JOIN ventas_detalle vd ON p.id = vd.producto_id
+    LEFT JOIN ventas v ON vd.venta_id = v.id AND v.fecha_venta >= DATE_SUB(NOW(), INTERVAL 30 DAY)
+    WHERE p.deleted_at IS NULL
+    GROUP BY p.id, p.nombre, p.cantidad_disponible
+    ORDER BY piezas_vendidas DESC
+
+Nota crítica: El filtro de fecha va en el ON del LEFT JOIN, no en el WHERE. Eso es clave para que los productos sin ventas no desaparezcan (el bug del intento anterior).
+
+Paso 2: Calcular ventas diarias
+
+    ventas_diarias = piezas_vendidas / dias_del_periodo
+
+Paso 3: Clasificar en A/B/C/cero
+
+- Ordenar por piezas_vendidas descendente.
+- Calcular el acumulado de ventas.
+- A: primer 20% del total vendido.
+- B: siguiente 30%.
+- C: siguiente 50%.
+- Cero: piezas_vendidas = 0.
+
+Paso 4: Calcular demanda proyectada y stock mínimo requerido
+
+    demanda_proyectada = ventas_diarias × dias_cobertura
+    stock_minimo_requerido = demanda_proyectada × factor_seguridad
+
+- Para A: ventas_diarias × 15 × 1.5
+- Para B: ventas_diarias × 15 × 1.2
+- Para C: ventas_diarias × 15 × 1.0
+- Para cero: 0
+
+Paso 5: Calcular faltante
+
+    faltante = stock_minimo_requerido - stock_actual
+
+Si faltante <= 0: el producto tiene stock suficiente. No se produce.
+Si faltante > 0: hay que producir.
+
+Paso 6: Redondear el faltante a la base de producción
+
+    bases_necesarias = ceil(faltante / base_produccion)
+    cantidad_a_producir = bases_necesarias × base_produccion
+
+Paso 7: Generar la acción sugerida
+
+- Si faltante <= 0: "✅ Stock suficiente".
+- Si faltante > 0 y segmento A: "🟢 Producir N base(s) de 10 (X piezas)".
+- Si faltante > 0 y segmento B: "🟡 Producir N base(s) de 5 (X piezas)".
+- Si faltante > 0 y segmento C: "🟠 Producir N base(s) de 3 (X piezas)".
+- Si segmento cero: "⚪ Bajo pedido".
+
+Ejemplo 1: Spiderman (segmento A)
+- Ventas: 20 piezas en 30 días.
+- Ventas diarias = 20 / 30 = 0.67.
+- Demanda proyectada = 0.67 × 15 = 10.
+- Stock mínimo requerido = 10 × 1.5 = 15 piezas.
+- Stock actual = 3.
+- Faltante = 15 - 3 = 12 piezas.
+- ceil(12 / 10) = 2 bases.
+- Acción sugerida: "🟢 Producir 2 bases de 10 (20 piezas)".
+
+Ejemplo 2: Elsa (segmento B)
+- Ventas: 4 piezas en 30 días.
+- Ventas diarias = 4 / 30 = 0.13.
+- Demanda proyectada = 0.13 × 15 = 2.
+- Stock mínimo requerido = 2 × 1.2 = 2.4 piezas.
+- Stock actual = 2.
+- Faltante = 2.4 - 2 = 0.4 piezas.
+- ceil(0.4 / 5) = 1 base.
+- Acción sugerida: "🟡 Producir 1 base de 5 (5 piezas)".
+
+Ejemplo 3: Sonic (segmento C)
+- Ventas: 2 piezas en 30 días.
+- Ventas diarias = 2 / 30 = 0.07.
+- Demanda proyectada = 0.07 × 15 = 1.05.
+- Stock mínimo requerido = 1.05 × 1.0 = 1.05 piezas.
+- Stock actual = 5.
+- Faltante = 1.05 - 5 = -3.95 (negativo).
+- Acción sugerida: "✅ Stock suficiente".
+
+Ejemplo 4: Furia (segmento cero)
+- Ventas: 0 piezas en 30 días.
+- Stock mínimo requerido = 0.
+- Faltante = 0 - 3 = -3 (negativo).
+- Acción sugerida: "⚪ Bajo pedido".
+
+### 4. Salida del reporte
+
+| Producto | Segmento | Ventas 30d | Stock actual | Mínimo requerido | Faltante | Acción sugerida |
+|:---|:---|:---|:---|:---|:---|:---|
+| Spiderman | A | 20 | 3 | 15 | 12 | 🟢 Producir 2 bases de 10 (20 piezas) |
+| Elsa | B | 4 | 2 | 2.4 | 0.4 | 🟡 Producir 1 base de 5 (5 piezas) |
+| Sonic | C | 2 | 5 | 1.05 | -3.95 | ✅ Stock suficiente |
+| Furia | Cero | 0 | 3 | 0 | -3 | ⚪ Bajo pedido |
+
+Filtros: por segmento, solo con faltante, buscar por nombre.
+Botones: Exportar CSV, Imprimir reporte.
+Resumen superior: total A/B/C/cero, total piezas a producir (A+B+C con faltante > 0), productos con faltante urgente.
+
+### 5. UI / UX
+
+- Dónde vive: dentro de inventario.php (no como módulo separado). Botón "Análisis ABC" junto a "Exportar CSV" y "Nuevo modelo".
+- Cómo se abre: modal, título "Análisis de Inventario (ABC)".
+- Cierre: X en la esquina + botón "Cerrar".
+
+### 6. Criterios de aceptación
+
+1. ✅ Se abre desde inventario.php con un botón.
+2. ✅ Muestra los 4 segmentos con cálculos correctos.
+3. ✅ Muestra el stock mínimo requerido y el faltante por producto.
+4. ✅ Muestra la acción sugerida ("Producir N bases de X").
+5. ✅ Permite ajustar parámetros (días, factores, periodo, bases).
+6. ✅ Exporta a CSV.
+7. ✅ Imprime con logo.
+8. ✅ Probado en staging con datos reales.
+9. ✅ Sin errores en el log de PHP.
+
+### 7. Plan de implementación (Fase 2+)
+
+| Fase | Qué se hace | Dónde |
+|:---|:---|:---|
+| 2a | Reescribir analisis_abc_ajax.php (backend) | Staging |
+| 2b | Reescribir modal_abc.php + modal_script.js (frontend) | Staging |
+| 2c | Añadir botón y require en inventario.php | Staging |
+| 3 | Probar con datos reales | Staging |
+| 4 | Ajustar UI/UX | Staging |
+| 5 | Mover a producción con ventana | Producción |
+
+### 8. Archivos huérfanos del intento anterior
+
+- En producción (admin_v2/): analisis_abc_ajax.php, modal_abc.php, modal_script.js, reporte_script.js. No tocar. Congelados hasta que el nuevo código esté listo en staging.
+- En el home (~/): analisis_abc_ajax.php, modal_abc.php, modal_script.js. Mover a cuarentena (~/archive_20261023_abc/) cuando el nuevo código esté listo.
+
+Regla firme #5: el código viejo se congela. El nuevo se construye en staging. Solo cuando funcione, se mueve a producción.
+
+---
+
+_Fin del diseño ABC. Implementar en staging (Sesión 25+)._
