@@ -177,21 +177,55 @@ Todos incluyen `guard.php` (401 JSON si no hay sesión).
 
 ## 6. Repositorio Git (`~/repos/pinatasbolita/`)
 
-**Estado:** repo parcial. **NO es espejo completo de producción.**
+**Estado:** repo completo con estructura por capas. La optimización SEO/rendimiento y el registro con Google (Search Console + Analytics) ya están hechos y versionados.
 
-**Lo que versiona:**
-- `admin_v2/` completo (módulos + includes + endpoints)
-- `docs/` (PROYECTO.md + MAPA.md sincronizados)
+### 6.1 Estructura del repo por capas
 
-**Lo que NO versiona:**
-- `index.php`, `login_admin.php`, `enviar.php` de la raíz
-- Los ~28 archivos legacy v1 en la raíz
+| Directorio | Propósito | Archivos clave |
+|---|---|---|
+| `public_html/` | Base de producción (admin_v2 + legacy) | 97 archivos (admin_v2 completo, legacy v1) |
+| `seo_produccion/` | Versiones optimizadas SEO/rendimiento + registro Google | `index_produccion.php`, `catalogo.php`, `categoria.php`, `pinata.php`, `sitemap.php`, `robots.txt`, iconos PWA, `imprimir_remision_produccion.php` |
+| `blog_produccion/` | Blog público optimizado | `index.php`, `articulo.php`, `posts/*.php`, `sitemap_produccion.php` |
+| `staging_nuevos/` | Versiones staging antes de pasar a producción | `catalogo.php`, `categoria.php`, `pinata.php`, `sitemap.php` |
+| `docs/` | Documentación sincronizada | `PROYECTO.md`, `MAPA.md` |
+
+### 6.2 Mapeo `*_produccion` → `public_html/`
+
+| Archivo en repo | Copia en producción |
+|---|---|
+| `seo_produccion/index_produccion.php` | `~/public_html/index.php` |
+| `seo_produccion/catalogo.php` | `~/public_html/catalogo.php` |
+| `seo_produccion/categoria.php` | `~/public_html/categoria.php` |
+| `seo_produccion/pinata.php` | `~/public_html/pinata.php` |
+| `seo_produccion/sitemap.php` | `~/public_html/sitemap.php` |
+| `seo_produccion/imprimir_remision_produccion.php` | `~/public_html/imprimir_remision.php` |
+| `seo_produccion/robots.txt` | `~/public_html/robots.txt` |
+| `seo_produccion/icon-*.png`, `apple-touch-icon.png`, `favicon.ico` | `~/public_html/` (raíz) |
+| `blog_produccion/` | `~/public_html/blog/` |
+
+### 6.3 Optimización y registro Google (ya hecho)
+
+- ✅ Google Search Console: verificado.
+- ✅ Google Analytics (GA4): activo (Sesión 5-6, ~3 oct 2026).
+- ✅ Sitemap XML: generado y enviado.
+- ✅ `robots.txt`: configurado.
+- ✅ WebP automático: activo.
+- ✅ Optimización de imágenes: hecha (Sesión 5).
+- ✅ Blog SEO: `blog_produccion/` con posts optimizados.
+- ✅ Iconos PWA: `icon-192.png`, `icon-512.png`, `apple-touch-icon.png`.
+
+### 6.4 Lo que NO está versionado (a propósito)
+
+- Archivos legacy v1 en `public_html/` (excepto los 97 versionados)
 - `imagenes/` (44 MB, excluido por `.gitignore`)
 - `conexion.php` (excluido por `.gitignore` — credenciales)
-- `blog/`, `catalogo.php`, `categoria.php`, `pinata.php`, `sitemap.php` (verificar si están en el repo)
+- `public_html/pedidos.php` (congelado)
+- `public_html/admin_v2/analisis_abc_ajax.php` (congelado)
+- `public_html/admin_v2/modal_abc.php` (congelado)
 
----
+### 6.5 Último commit
 
+- **`a00e0f9`** (23 oct 2026, Sesión 24) — `docs(sesion24): actualizar MAPA.md con 14 módulos reales + Sprint 7 verificado como completado`
 ## 7. Backups (`~/backups/`)
 
 ### 7.1 Backups clave
