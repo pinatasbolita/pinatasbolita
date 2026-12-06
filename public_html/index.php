@@ -80,23 +80,23 @@ $conexion->close();
     
     <!-- SEO PRINCIPAL Y POTENTE -->
     <title>Piñatas Bolita | Las Mejores Piñatas y Más Bonitas de México y USA</title>
-    <meta name="description" content="Piñatas artesanales de alta calidad en México. Venta al público y mayoreo para tiendas de fiestas y distribuidores. Cobertura en CDMX, Edomex, Querétaro, Puebla, Aguascalientes y USA.">
+    <meta name="description" content="Piñatas artesanales de alta calidad en México. Venta al público y mayoreo para tiendas de fiestas y distribuidores. Cobertura en CDMX, Monterrey, Guadalajara, Estado de México y toda la República Mexicana.">
     <meta name="keywords" content="piñatas bolita, mejores piñatas, piñatas bonitas, piñatas originales, piñatas artesanales, piñatas mexicanas, piñatas para fiestas, comprar piñatas, mayoreo de piñatas, distribuidores de piñatas, negocio de piñatas, piñatas cdmx, piñatas estado de méxico, piñatas querétaro, piñatas puebla, piñatas aguascalientes, piñatas en usa, artículos para fiestas infantiles">
     <meta name="author" content="Piñatas Bolita">
     <meta name="robots" content="index, follow">
     <link rel="canonical" href="https://pinatasbolita.com/">
 
     <!-- GEOLOCALIZACIÓN AVANZADA -->
-    <meta name="geo.region" content="MX-CMX; MX-MEX; MX-QUE; MX-PUE; MX-AGU; US">
-    <meta name="geo.placename" content="Ciudad de México, Estado de México, Querétaro, Puebla, Aguascalientes, Estados Unidos">
-    <meta name="geo.position" content="19.4326;-99.1332">
+    <meta name="geo.region" content="MX-CMX; MX-NLE; MX-JAL; MX-MEX">
+    <meta name="geo.placename" content="Ciudad de México, Monterrey, Guadalajara, Estado de México">
+    <meta name="geo.position" content="19.6464;-99.2097">
     <meta name="ICBM" content="19.4326, -99.1332">
 
     <!-- OPEN GRAPH / REDES SOCIALES Y WHATSAPP -->
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://pinatasbolita.com/">
     <meta property="og:title" content="Piñatas Bolita | Las Piñatas Más Bonitas y Al Mayoreo en México y USA">
-    <meta property="og:description" content="¿Buscas las mejores piñatas para tu evento o quieres ser distribuidor? Diseños únicos en CDMX, Edomex, Querétaro, Puebla, Aguascalientes y USA. ¡Potencia tu negocio con Piñatas Bolita!">
+    <meta property="og:description" content="¿Buscas las mejores piñatas para tu evento o quieres ser distribuidor? Diseños únicos en CDMX, Monterrey, Guadalajara, Estado de México y toda la República Mexicana. ¡Potencia tu negocio con Piñatas Bolita!">
     <meta property="og:image" content="https://www.pinatasbolita.com/imagenes/Lele1.jpg">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
@@ -139,26 +139,33 @@ $conexion->close();
         }
       ],
       "sameAs": [
-        "https://www.facebook.com/share/1AzJCevaqL/",
+        "https://www.facebook.com/pinatasbolita",
         "https://www.instagram.com/pinatas_bolita",
         "https://www.youtube.com/@Pinatas.Bolita"
       ]
     }
     </script>
 
+    <link rel="preload" as="style" href="css/tailwind.css">
     <link rel="stylesheet" href="css/tailwind.css">
-    <link rel="icon" type="image/png" href="Logo Icono PB.png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="preload" as="image" href="https://www.pinatasbolita.com/imagenes/Lele.jpeg" fetchpriority="high">
-    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="preload" as="style" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" media="print" onload="this.media='all'">
+    <noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"></noscript>
     
     <style>
         body {
             font-family: 'Poppins', sans-serif;
             background: linear-gradient(180deg, #09cddb 0%, #a4eff5 80%, #cef7fa 100%);
             background-attachment: fixed;
+        }
+        /* Content visibility para secciones de scroll largo (móvil) */
+        #nosotros, #distribuidor, #soy-distribuidor, #donde-comprar, #contacto {
+            content-visibility: auto;
+            contain-intrinsic-size: auto 800px;
         }
         .no-scrollbar::-webkit-scrollbar {
             display: none;
@@ -171,6 +178,9 @@ $conexion->close();
             scroll-margin-top: 96px;
         }
     </style>
+    <link rel="icon" href="/favicon.ico" sizes="any">
+    <link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 </head>
 <body class="text-slate-800">
 
@@ -179,7 +189,7 @@ $conexion->close();
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-24 flex items-center justify-between">
             <div class="flex items-center flex-1">
                 <a href="#inicio" class="flex items-center space-x-3 group">
-                    <img src="Logo Piñatas Bolita_A.png" alt="Piñatas Bolita" width="200" height="56" class="h-14 w-auto object-contain transform group-hover:scale-105 transition duration-300">
+                    <img src="logo-pinatas-bolita.png" alt="Piñatas Bolita" width="200" height="56" class="h-14 w-auto object-contain transform group-hover:scale-105 transition duration-300">
                 </a>
 
                 <nav class="hidden lg:flex space-x-5 text-sm font-bold ml-10">
@@ -211,6 +221,7 @@ $conexion->close();
             <a href="#contacto" class="block text-[#D90D98] font-bold hover:text-[#6a0973] transition duration-200">Contacto</a>
         </div>
     </header>
+    <main>
 
     <!-- SECCIÓN INICIO -->
     <section id="inicio" class="relative overflow-hidden pt-12 pb-20 lg:pt-20">
@@ -245,7 +256,7 @@ $conexion->close();
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
                 <div class="order-2 lg:order-1 flex justify-center">
-                    <img src="https://www.pinatasbolita.com/imagenes/Forongo2.jpg" alt="Detalle artesanal de piñata - Piñatas Bolita" width="500" height="450" loading="lazy" class="rounded-3xl shadow-2xl border-4 border-white object-cover w-full max-w-md h-auto lg:h-[450px]">
+                    <img src="https://www.pinatasbolita.com/imagenes/Forongo2.webp" alt="Detalle artesanal de piñata - Piñatas Bolita" width="500" height="450" loading="lazy" class="rounded-3xl shadow-2xl border-4 border-white object-cover w-full max-w-md h-auto lg:h-[450px]">
                 </div>
                 
                 <div class="order-1 lg:order-2 space-y-6">
@@ -345,12 +356,24 @@ $conexion->close();
                     <h2 class="text-3xl font-bold sm:text-4xl text-transparent bg-clip-text bg-gradient-to-r from-pink-600 via-purple-600 to-amber-500">Nuestro Catálogo</h2>
                     <p class="text-lg text-[#6a0973] font-medium leading-relaxed">Explora nuestras colecciones exclusivas. Usa las flechas para navegar en cada sección.</p>
                 </div>
-                <div class="relative w-full md:w-80">
-                    <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
-                        <i class="fa-solid fa-magnifying-glass"></i>
-                    </span>
-                    <input type="text" id="buscador" placeholder="Buscar piñata... (ej. Unicornio, Lele)" class="w-full pl-10 pr-4 py-3 bg-white border border-slate-200 rounded-2xl focus:outline-none focus:ring-2 focus:ring-pink-500 focus:border-transparent shadow-sm text-sm transition text-slate-800">
-                </div>
+                <div class="relative w-full md:w-80 flex gap-2">
+        <div class="relative flex-1">
+            <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
+                <i class="fa-solid fa-magnifying-glass"></i>
+            </span>
+            
+        <input type="text" id="buscador" placeholder="Buscar piñata... (ej. Unicornio, Lele)" class="w-full pl-10 pr-10 py-3 bg-white border border-slate-200 rounded-2xl focus:outline-none focus:ring-2 focus:ring-pink-500 focus:border-transparent shadow-sm text-sm transition text-slate-800">
+    <button id="btn-limpiar" type="button" class="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-red-500 transition hidden" style="z-index: 10;">
+        <i class="fa-solid fa-circle-xmark"></i>
+    </button>
+    
+        
+    
+        </div>
+        <button id="btn-voz" type="button" title="Buscar por voz" class="w-12 h-12 flex-shrink-0 flex items-center justify-center rounded-2xl bg-white border border-slate-200 text-slate-600 hover:bg-pink-50 hover:text-pink-600 hover:border-pink-200 transition shadow-sm">
+            <i class="fa-solid fa-microphone"></i>
+        </button>
+    </div>
             </div>
 
             <!-- Contenedor Resultados de Búsqueda -->
@@ -376,10 +399,10 @@ $conexion->close();
                             <h3 class="text-2xl font-bold sm:text-3xl text-transparent bg-clip-text bg-gradient-to-r from-pink-600 via-purple-600 to-amber-500">Nuevos Lanzamientos</h3>
                         </div>
                         <div class="flex space-x-2">
-                            <button class="btn-prev w-10 h-10 rounded-full border border-pink-500/30 bg-white/60 hover:bg-white text-pink-600 flex items-center justify-center transition shadow-sm">
+                            <button aria-label="Anterior" class="btn-prev w-10 h-10 rounded-full border border-pink-500/30 bg-white/60 hover:bg-white text-pink-600 flex items-center justify-center transition shadow-sm">
                                 <i class="fa-solid fa-chevron-left"></i>
                             </button>
-                            <button class="btn-next w-10 h-10 rounded-full border border-pink-500/30 bg-white/60 hover:bg-white text-pink-600 flex items-center justify-center transition shadow-sm">
+                            <button aria-label="Siguiente" class="btn-next w-10 h-10 rounded-full border border-pink-500/30 bg-white/60 hover:bg-white text-pink-600 flex items-center justify-center transition shadow-sm">
                                 <i class="fa-solid fa-chevron-right"></i>
                             </button>
                         </div>
@@ -395,10 +418,10 @@ $conexion->close();
                             <h3 class="text-2xl font-bold sm:text-3xl text-transparent bg-clip-text bg-gradient-to-r from-pink-600 via-purple-600 to-amber-500">Piñatas que nos piden</h3>
                         </div>
                         <div class="flex space-x-2">
-                            <button class="btn-prev w-10 h-10 rounded-full border border-pink-500/30 bg-white/60 hover:bg-white text-pink-600 flex items-center justify-center transition shadow-sm">
+                            <button aria-label="Anterior" class="btn-prev w-10 h-10 rounded-full border border-pink-500/30 bg-white/60 hover:bg-white text-pink-600 flex items-center justify-center transition shadow-sm">
                                 <i class="fa-solid fa-chevron-left"></i>
                             </button>
-                            <button class="btn-next w-10 h-10 rounded-full border border-pink-500/30 bg-white/60 hover:bg-white text-pink-600 flex items-center justify-center transition shadow-sm">
+                            <button aria-label="Siguiente" class="btn-next w-10 h-10 rounded-full border border-pink-500/30 bg-white/60 hover:bg-white text-pink-600 flex items-center justify-center transition shadow-sm">
                                 <i class="fa-solid fa-chevron-right"></i>
                             </button>
                         </div>
@@ -414,10 +437,10 @@ $conexion->close();
                             <h3 class="text-2xl font-bold sm:text-3xl text-transparent bg-clip-text bg-gradient-to-r from-pink-600 via-purple-600 to-amber-500">Temporada: Fiestas Patrias</h3>
                         </div>
                         <div class="flex space-x-2">
-                            <button class="btn-prev w-10 h-10 rounded-full border border-pink-500/30 bg-white/60 hover:bg-white text-pink-600 flex items-center justify-center transition shadow-sm">
+                            <button aria-label="Anterior" class="btn-prev w-10 h-10 rounded-full border border-pink-500/30 bg-white/60 hover:bg-white text-pink-600 flex items-center justify-center transition shadow-sm">
                                 <i class="fa-solid fa-chevron-left"></i>
                             </button>
-                            <button class="btn-next w-10 h-10 rounded-full border border-pink-500/30 bg-white/60 hover:bg-white text-pink-600 flex items-center justify-center transition shadow-sm">
+                            <button aria-label="Siguiente" class="btn-next w-10 h-10 rounded-full border border-pink-500/30 bg-white/60 hover:bg-white text-pink-600 flex items-center justify-center transition shadow-sm">
                                 <i class="fa-solid fa-chevron-right"></i>
                             </button>
                         </div>
@@ -433,10 +456,10 @@ $conexion->close();
                             <h3 class="text-2xl font-bold sm:text-3xl text-transparent bg-clip-text bg-gradient-to-r from-pink-600 via-purple-600 to-amber-500">Día de Muertos y Halloween</h3>
                         </div>
                         <div class="flex space-x-2">
-                            <button class="btn-prev w-10 h-10 rounded-full border border-pink-500/30 bg-white/60 hover:bg-white text-pink-600 flex items-center justify-center transition shadow-sm">
+                            <button aria-label="Anterior" class="btn-prev w-10 h-10 rounded-full border border-pink-500/30 bg-white/60 hover:bg-white text-pink-600 flex items-center justify-center transition shadow-sm">
                                 <i class="fa-solid fa-chevron-left"></i>
                             </button>
-                            <button class="btn-next w-10 h-10 rounded-full border border-pink-500/30 bg-white/60 hover:bg-white text-pink-600 flex items-center justify-center transition shadow-sm">
+                            <button aria-label="Siguiente" class="btn-next w-10 h-10 rounded-full border border-pink-500/30 bg-white/60 hover:bg-white text-pink-600 flex items-center justify-center transition shadow-sm">
                                 <i class="fa-solid fa-chevron-right"></i>
                             </button>
                         </div>
@@ -452,10 +475,10 @@ $conexion->close();
                             <h3 class="text-2xl font-bold sm:text-3xl text-transparent bg-clip-text bg-gradient-to-r from-pink-600 via-purple-600 to-amber-500">Temporada: Navideñas</h3>
                         </div>
                         <div class="flex space-x-2">
-                            <button class="btn-prev w-10 h-10 rounded-full border border-pink-500/30 bg-white/60 hover:bg-white text-pink-600 flex items-center justify-center transition shadow-sm">
+                            <button aria-label="Anterior" class="btn-prev w-10 h-10 rounded-full border border-pink-500/30 bg-white/60 hover:bg-white text-pink-600 flex items-center justify-center transition shadow-sm">
                                 <i class="fa-solid fa-chevron-left"></i>
                             </button>
-                            <button class="btn-next w-10 h-10 rounded-full border border-pink-500/30 bg-white/60 hover:bg-white text-pink-600 flex items-center justify-center transition shadow-sm">
+                            <button aria-label="Siguiente" class="btn-next w-10 h-10 rounded-full border border-pink-500/30 bg-white/60 hover:bg-white text-pink-600 flex items-center justify-center transition shadow-sm">
                                 <i class="fa-solid fa-chevron-right"></i>
                             </button>
                         </div>
@@ -618,7 +641,7 @@ $conexion->close();
                 <span class="inline-block px-4 py-1.5 bg-pink-600 text-white font-semibold text-xs rounded-full uppercase tracking-wider mb-3">Puntos de Venta</span>
                 <h2 class="text-3xl font-bold sm:text-4xl text-transparent bg-clip-text bg-gradient-to-r from-pink-600 via-purple-600 to-amber-500">¿Dónde Comprar Piñatas en México y USA?</h2>
                 <p class="text-lg text-[#6a0973] font-medium mt-4">
-                    Encuentra nuestras piñatas artesanales originales en CDMX, San Antonio, Los Ángeles, San Francisco, San Diego y toda la República Mexicana. Distribuidores autorizados y envíos a todo Estados Unidos.
+                    Encuentra nuestras piñatas artesanales originales en CDMX, Monterrey, Guadalajara, Estado de México y toda la República Mexicana. Distribuidores autorizados y envíos a todo México y Estados Unidos.
                 </p>
             </div>
 
@@ -721,7 +744,7 @@ $conexion->close();
                             </div>
                             <div>
                                 <p class="text-sm text-[#6a0973] font-bold">WhatsApp Directo</p>
-                                <a href="https://wa.me/525551017159?text=Hola,%20me%20gustaría%20información%20sobre%20sus%20piñatas." target="_blank" rel="noopener noreferrer" class="text-lg text-pink-600 hover:text-[#6a0973] transition font-semibold">55 5101 7159</a>
+                                <a href="https://wa.me/525551017159?text=Hola,%20me%20gustar%C3%ADa%20informaci%C3%B3n%20sobre%20sus%20pi%C3%B1atas." target="_blank" rel="noopener noreferrer" class="text-lg text-pink-600 hover:text-[#6a0973] transition font-semibold">55 5101 7159</a>
                             </div>
                         </div>
 
@@ -759,10 +782,6 @@ $conexion->close();
                                     <a href="https://maps.app.goo.gl/9oYT8Xh7g8Y5AwXP9" target="_blank" rel="noopener noreferrer" class="text-xs font-bold text-pink-600 hover:underline flex items-center gap-1">
                                         <i class="fa-solid fa-map-location-dot"></i> Abrir en Google Maps
                                     </a>
-                                    <span class="text-slate-300">|</span>
-                                    <a href="https://g.co/kgs/DjM3t5T" target="_blank" rel="noopener noreferrer" class="text-xs font-bold text-pink-600 hover:underline flex items-center gap-1">
-                                        <i class="fa-brands fa-google"></i> Sitio Web Querétaro
-                                    </a>
                                 </div>
                             </div>
                         </div>
@@ -786,7 +805,7 @@ $conexion->close();
                         <p class="text-sm font-bold text-[#6a0973] mb-3">Síguenos en nuestras redes:</p>
                         <div class="flex space-x-4">
                             <!-- Facebook -->
-                            <a href="https://www.facebook.com/share/1AzJCevaqL/" target="_blank" rel="noopener noreferrer" class="w-10 h-10 rounded-xl bg-white/60 flex items-center justify-center text-[#6a0973] hover:bg-pink-500 hover:text-white transition shadow-sm" aria-label="Facebook">
+                            <a href="https://www.facebook.com/pinatasbolita" target="_blank" rel="noopener noreferrer" class="w-10 h-10 rounded-xl bg-white/60 flex items-center justify-center text-[#6a0973] hover:bg-pink-500 hover:text-white transition shadow-sm" aria-label="Facebook">
                                 <i class="fa-brands fa-facebook-f"></i>
                             </a>
                             <!-- Instagram -->
@@ -847,9 +866,10 @@ $conexion->close();
             </div>
         </div>
     </section>
+    </main>
 
     <!-- BOTÓN FLOTANTE DE WHATSAPP -->
-    <a href="https://wa.me/525551017159?text=Hola,%20me%20interesa%20cotizar%20una%20piñata%20de%20su%20catálogo." 
+    <a href="https://wa.me/525551017159?text=Hola,%20me%20interesa%20cotizar%20una%20pi%C3%B1ata%20de%20su%20cat%C3%A1logo." 
        target="_blank" 
        rel="noopener noreferrer" 
        class="fixed bottom-6 right-6 z-50 bg-green-500 hover:bg-green-600 text-white w-14 h-14 rounded-full flex items-center justify-center text-3xl shadow-2xl transition transform hover:scale-110"
@@ -858,7 +878,7 @@ $conexion->close();
     </a>
 
     <!-- SYSTEM SCRIPT -->
-    <script>
+    <script defer>
         // 3. INYECTAR LA BASE DE DATOS REAL DESDE PHP
         const BD_PRODUCTOS = <?php echo $json_productos; ?>;
 
@@ -905,11 +925,11 @@ $conexion->close();
                     "@type": "ListItem",
                     "position": i + 1,
                     "item": {
-                        "@type": "Product",
+                        "@type": "CreativeWork",
                         "name": `Piñata de ${item.nombre}`,
                         "description": item.desc,
                         "image": item.img,
-                        "brand": { "@type": "Brand", "name": "Piñatas Bolita" }
+                        "creator": { "@type": "Organization", "name": "Piñatas Bolita" }
                     }
                 }));
 
@@ -1199,5 +1219,139 @@ $conexion->close();
             inicializarGeneradorPedidos();
         });
     </script>
+
+<script>
+// BÚSQUEDA POR VOZ (Optimizado para Móvil)
+document.addEventListener("DOMContentLoaded", function() {
+    const btnVoz = document.getElementById("btn-voz");
+    const inputBuscador = document.getElementById("buscador");
+    
+    if (!btnVoz || !inputBuscador) return;
+    
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    
+    if (!SpeechRecognition) {
+        // Si el navegador no soporta, ocultamos el botón
+        btnVoz.style.display = "none";
+        return;
+    }
+    
+    const recognition = new SpeechRecognition();
+    recognition.lang = "es-MX";
+    recognition.continuous = false;
+    recognition.interimResults = false;
+    
+    btnVoz.addEventListener("click", function(e) {
+        e.preventDefault(); // Evitar comportamientos por defecto
+        try {
+            recognition.start();
+            btnVoz.style.backgroundColor = "#ef4444"; // Rojo
+            btnVoz.style.color = "#ffffff";
+        } catch(err) {
+            alert("El micrófono ya está activo. Espera un momento.");
+        }
+    });
+    
+    recognition.onresult = function(event) {
+        const texto = event.results[0][0].transcript;
+        inputBuscador.value = texto;
+        inputBuscador.dispatchEvent(new Event("input"));
+        
+        // Lógica para el botón de limpiar (X)
+        let btnLimpiar = document.getElementById("btn-limpiar-dinamico");
+        if (!btnLimpiar) {
+            btnLimpiar = document.createElement("button");
+            btnLimpiar.id = "btn-limpiar-dinamico";
+            btnLimpiar.innerHTML = '<i class="fa-solid fa-xmark"></i>';
+            btnLimpiar.className = "absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-red-500 transition";
+            btnLimpiar.style.display = "none";
+            btnLimpiar.onclick = function() {
+                inputBuscador.value = "";
+                this.style.display = "none";
+                inputBuscador.dispatchEvent(new Event("input"));
+                inputBuscador.focus();
+            };
+            inputBuscador.parentNode.appendChild(btnLimpiar);
+        }
+        
+        // Mostrar el botón cuando hay texto
+        inputBuscador.addEventListener("input", function() {
+            if (btnLimpiar) {
+                btnLimpiar.style.display = this.value.length > 0 ? "flex" : "none";
+            }
+        });
+        
+        // Mostrarlo al instante cuando el micrófono escribe
+        btnLimpiar.style.display = "flex";
+        btnVoz.style.backgroundColor = "";
+        btnVoz.style.color = "";
+    };
+    
+    recognition.onerror = function(event) {
+        btnVoz.style.backgroundColor = "";
+        btnVoz.style.color = "";
+        if (event.error === "not-allowed") {
+            alert("Por favor, permite el acceso al micrófono en la configuración de tu navegador.");
+        } else if (event.error === "no-speech") {
+            alert("No se detectó voz. Intenta hablar más fuerte.");
+        }
+    };
+    
+    recognition.onend = function() {
+        btnVoz.style.backgroundColor = "";
+        btnVoz.style.color = "";
+    };
+});
+</script>
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+    const input = document.getElementById("buscador");
+    const btn = document.getElementById("btn-limpiar");
+    
+    if (input && btn) {
+        // Mostrar u ocultar según el texto
+        input.addEventListener("input", function() {
+            if (this.value.length > 0) {
+                btn.classList.remove("hidden");
+            } else {
+                btn.classList.add("hidden");
+            }
+        });
+        
+        // Limpiar al hacer clic
+        btn.addEventListener("click", function() {
+            input.value = "";
+            btn.classList.add("hidden");
+            input.dispatchEvent(new Event("input")); // Recargar catálogo
+            input.focus();
+        });
+    }
+});
+</script>
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+    const input = document.getElementById("buscador");
+    const btn = document.getElementById("btn-limpiar");
+    
+    if (input && btn) {
+        // Mostrar u ocultar según el texto
+        input.addEventListener("input", function() {
+            if (this.value.length > 0) {
+                btn.classList.remove("hidden");
+            } else {
+                btn.classList.add("hidden");
+            }
+        });
+        
+        // Limpiar al hacer clic
+        btn.addEventListener("click", function() {
+            input.value = "";
+            btn.classList.add("hidden");
+            input.dispatchEvent(new Event("input")); // Recargar catálogo
+            input.focus();
+        });
+    }
+});
+</script>
 </body>
 </html>
