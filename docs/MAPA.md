@@ -57,6 +57,14 @@ _Documento complementario a `PROYECTO.md`. Enfocado en "dónde vive cada cosa"._
 | `imprimir_remision.php` | Impresión de remisión (FUNCIONAL, 21 oct) |
 | `imprimir_remision_pendientes.php` | Remisión de pedidos pendientes (18 oct) |
 | `procesar_venta.php` | Procesamiento de venta (actualizado 18 oct) |
+| `guardar_pedido_ajax.php` | Guarda pedido nuevo (texto/PDF/imagen) — 24 oct |
+| `traductor_pedidos_ajax.php` | Traduce texto WhatsApp → productos detectados — 24 oct |
+| `extraer_texto_pdf_ajax.php` | Extrae texto de PDF (smalot/pdfparser) — 24 oct |
+| `detalle_pedido_ajax.php` | Devuelve detalle de un pedido (JSON) — 24 oct |
+| `completar_pedido_ajax.php` | Marca pedido como completado (NO genera venta) — 24 oct |
+| `consultar_pedidos_pendientes_ajax.php` | Lista pendientes de un cliente — 24 oct |
+| `mandar_produccion_ajax.php` | Crea tarea en Kanban (redondeo base ABC) — 24 oct |
+| `obtener_armadores_ajax.php` | Lista armadores activos (Miguel, Ariel) — 24 oct |
 
 ### 3.4 Archivos legacy v1 (probablemente NO usados)
 
@@ -98,6 +106,9 @@ Archivos principales: `admin_inventario.php`, `asignar_produccion.php`, `auditor
 | Producción | `produccion.php` | 4 oct | superadmin, admin, armador |
 | Clientes | `clientes.php` | 4 oct | superadmin, admin |
 | Ingresos | `pagos_clientes.php` | 4 oct | superadmin, admin |
+
+**Nota (25 oct 2026):** El módulo `Pedidos` está **en desarrollo**, oculto del menú (`header.php` con la línea comentada) hasta completar funcionalidad y pruebas. **NO publicar en producción todavía.** Para reactivar el enlace (solo cuando esté listo):
+`['pedidos', 'Pedidos', 'fa-box-open', $roles_map['ventas']],`
 | Empleados | `empleados.php` | 4 oct | superadmin |
 | Reportes | `reportes.php` | 12 oct | superadmin, admin, inventario |
 | Compras | `compras.php` | 12 oct | superadmin, admin |
@@ -154,9 +165,11 @@ Todos incluyen `guard.php` (401 JSON si no hay sesión).
 
 | Archivo | Fecha | Estado | Nota |
 |---|---|---|---|
-| `pedidos.php` | 18 oct | 🧊 Congelado | Intento fallido de módulo de pedidos. No está en el menú. Tablas `pedidos` y `pedido_detalle` vacías. |
-| `analisis_abc_ajax.php` | 20 oct | 🧊 Congelado | Intento fallido de análisis ABC. No está en el menú. |
-| `modal_abc.php` | 20 oct | 🧊 Congelado | Resto del intento ABC. No está en el menú. |
+| `pedidos.php` | 24 oct | 🚧 En desarrollo (oculto) | Módulo de pedidos en construcción. Oculto del menú hasta completar funcionalidad y pruebas. NO publicar aún. Respaldo: `~/backups/MODULO_PEDIDOS_PAUSA_20261024_180938/`. |
+| `pedidos_pendientes.php` | 24 oct | 🚧 En desarrollo (oculto) | Pantalla de pendientes con stock real y botón "Mandar a producir". Oculto junto con el módulo. |
+| `~pedidos_clean.php` | 18 oct | 🧊 Legacy | Respaldo del intento anterior. No usado. |
+| `analisis_abc_ajax.php` | 20 oct | ✅ Funcional | Análisis ABC activo. No está en el menú lateral pero es consumido por el módulo de Producción (modal ABC). |
+| `modal_abc.php` | 20 oct | ✅ Funcional | Modal de análisis ABC, integrado en Producción. |
 
 **Regla:** NO tocar sin plan aprobado. Ver `PROYECTO.md` § Deuda técnica CONGELADA.
 
@@ -219,7 +232,7 @@ Todos incluyen `guard.php` (401 JSON si no hay sesión).
 - Archivos legacy v1 en `public_html/` (excepto los 97 versionados)
 - `imagenes/` (44 MB, excluido por `.gitignore`)
 - `conexion.php` (excluido por `.gitignore` — credenciales)
-- `public_html/pedidos.php` (congelado)
+- `public_html/pedidos.php` (en desarrollo, oculto — no versionado aún)
 - `public_html/admin_v2/analisis_abc_ajax.php` (congelado)
 - `public_html/admin_v2/modal_abc.php` (congelado)
 
@@ -227,6 +240,13 @@ Todos incluyen `guard.php` (401 JSON si no hay sesión).
 
 - **`a00e0f9`** (23 oct 2026, Sesión 24) — `docs(sesion24): actualizar MAPA.md con 14 módulos reales + Sprint 7 verificado como completado`
 ## 7. Backups (`~/backups/`)
+
+### 7.1 Respaldo del Módulo de Pedidos (24 oct 2026)
+
+- **Carpeta:** `~/backups/MODULO_PEDIDOS_PAUSA_20261024_180938/`
+- **Contenido:** 13 archivos PHP + `estructura_bd.sql` + `lib_pdfparser.tar.gz` + `DOCUMENTACION.md`
+- **Estado:** módulo en desarrollo activo, oculto del menú. Pendiente: relación ventas↔pedidos.
+
 
 ### 7.1 Backups clave
 
@@ -277,18 +297,20 @@ Directorios en `~/backups/` con patrón `<área>_pre_<cambio>_<YYYYMMDD_HHMMSS>/
 
 ---
 
-## 10. Deuda técnica CONGELADA
+## 10. Proyectos especiales (histórico de descongelados)
 
-Ver `PROYECTO.md` § Deuda técnica CONGELADA para detalle completo. Resumen:
+**Al 25 oct 2026 no hay deuda técnica congelada.** Los 3 proyectos que estuvieron pausados o "fallidos" fueron revisados, descongelados y su estado real es:
 
-| Proyecto | Estado | Archivos huérfanos | Tablas BD |
+| Proyecto | Estado real | Archivos | Tablas BD |
 |---|---|---|---|
-| Análisis ABC | 🧊 Congelado | `admin_v2/analisis_abc_ajax.php`, `admin_v2/modal_abc.php`, `~/analisis_abc_ajax.php`, `~/modal_abc.php`, `~/modal_script.js` | — |
-| Módulo de pedidos | 🧊 Congelado | `admin_v2/pedidos.php`, `~/pedidos_clean.php` | `pedidos` (0 filas), `pedido_detalle` (0 filas) |
-| Ticket de venta | 🧊 Congelado | Respaldos en `~/backups/imprimir_remision_pre_ticket_*.php` | — |
+| Análisis ABC | ✅ Funcional | `admin_v2/analisis_abc_ajax.php`, `admin_v2/modal_abc.php` | — (usa tablas de productos) |
+| Ticket de venta | ✅ Funcional | `imprimir_remision.php` (formatos remisión y ticket) | — |
+| Módulo de pedidos | 🚧 En desarrollo (oculto del menú) | `admin_v2/pedidos.php`, `admin_v2/pedidos_pendientes.php` + 8 AJAX en `~/staging.pinatasbolita.com/admin_v2/` | `pedidos` (1 fila test), `pedido_detalle` (8 filas test), `productos_alias` (13 filas) |
 
-**Regla firme #5:** Los intentos fallidos no se retoman sin un plan nuevo y aprobado explícitamente, y se hacen en staging.
+**Pendiente del módulo de pedidos para considerarlo listo para producción:** (1) vincular `ventas` ↔ `pedidos` en `procesar_venta.php`, (2) probar absorción de pendientes (`consultar_pedidos_pendientes_ajax.php`), (3) pruebas con datos reales. Respaldo: `~/backups/MODULO_PEDIDOS_PAUSA_20261024_180938/`.
 
----
+**Histórico:** Los 3 proyectos estuvieron marcados como "🧊 Congelados" en el MAPA anterior (sesión 24, 23 oct) por clasificación errónea. Fueron descongelados y verificados en la sesión del 25 oct.
+
+**Regla firme #5 (sigue vigente):** Los intentos fallidos reales no se retoman sin un plan nuevo y aprobado explícitamente, y se hacen en staging.
 
 _Fin del MAPA.md. Actualizar cuando cambie la estructura del sistema._
