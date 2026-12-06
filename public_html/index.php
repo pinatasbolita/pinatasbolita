@@ -804,10 +804,6 @@ $conexion->close();
                     <div class="pt-6">
                         <p class="text-sm font-bold text-[#6a0973] mb-3">Síguenos en nuestras redes:</p>
                         <div class="flex space-x-4">
-                            <!-- Facebook -->
-                            <a href="https://www.facebook.com/pinatasbolita" target="_blank" rel="noopener noreferrer" class="w-10 h-10 rounded-xl bg-white/60 flex items-center justify-center text-[#6a0973] hover:bg-pink-500 hover:text-white transition shadow-sm" aria-label="Facebook">
-                                <i class="fa-brands fa-facebook-f"></i>
-                            </a>
                             <!-- Instagram -->
                             <a href="https://www.instagram.com/pinatas_bolita?igsh=eWN6cWljdWs1b21l" target="_blank" rel="noopener noreferrer" class="w-10 h-10 rounded-xl bg-white/60 flex items-center justify-center text-[#6a0973] hover:bg-pink-500 hover:text-white transition shadow-sm" aria-label="Instagram">
                                 <i class="fa-brands fa-instagram"></i>
