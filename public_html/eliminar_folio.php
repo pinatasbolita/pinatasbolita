@@ -57,6 +57,21 @@ try {
     $venta_id             = intval($venta['id']);
     $nombre_cliente_audit = $venta['nombre_negocio'] ?? 'Cliente Desconocido';
 
+    // 1.5 Validar que no tenga pagos activos registrados
+    $stmt_pagos = $conexion->prepare("
+        SELECT COUNT(*) AS total 
+        FROM pagos_recibidos 
+        WHERE venta_id = ? AND deleted_at IS NULL
+    ");
+    $stmt_pagos->bind_param("i", $venta_id);
+    $stmt_pagos->execute();
+    $total_pagos = intval($stmt_pagos->get_result()->fetch_assoc()['total']);
+    $stmt_pagos->close();
+
+    if ($total_pagos > 0) {
+        throw new Exception("No se puede eliminar el folio porque tiene {$total_pagos} pago(s) registrado(s). Elimina o reasigna los pagos primero.");
+    }
+
     // 2. Devolver stock
     $stmt_det = $conexion->prepare("SELECT producto_id, cantidad FROM ventas_detalle WHERE venta_id = ?");
     $stmt_det->bind_param("i", $venta_id);
@@ -129,7 +144,7 @@ try {
     error_log('Error en eliminar_folio: ' . $e->getMessage());
     $conexion->close();
 
-    header("Location: admin_inventario.php?error=" . urlencode($e->getMessage()));
+    header("Location: " . $redir_base . $sep . "error=" . urlencode($e->getMessage()));
     exit();
 }
 ?>
