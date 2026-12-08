@@ -443,15 +443,17 @@ if ($accion === 'generar_venta_pedido') {
             if (isset($vd_cols['cantidad'])) { $vd_ins[] = '`cantidad`'; $vd_types .= 'i'; }
             if (isset($vd_cols['precio_unitario'])) { $vd_ins[] = '`precio_unitario`'; $vd_types .= 'd'; }
             if (isset($vd_cols['subtotal'])) { $vd_ins[] = '`subtotal`'; $vd_types .= 'd'; }
+            if (isset($vd_cols['created_at'])) { $vd_ins[] = '`created_at`'; $vd_types .= 's'; }
+            if (isset($vd_cols['updated_at'])) { $vd_ins[] = '`updated_at`'; $vd_types .= 's'; }
 
             if (!empty($vd_ins)) {
                 $sql_vd = "INSERT INTO `{$vd_tabla}` (" . implode(', ', $vd_ins) . ") VALUES (" . implode(', ', array_fill(0, count($vd_ins), '?')) . ")";
                 $stmt_vd = $conexion->prepare($sql_vd);
                 if (!$stmt_vd) {
-                    $tiene_vd = false;
+                    throw new Exception("Error preparando detalle de venta: " . $conexion->error);
                 }
             } else {
-                $tiene_vd = false;
+                throw new Exception("Estructura incompatible en {$vd_tabla}");
             }
         }
 
@@ -493,6 +495,9 @@ if ($accion === 'generar_venta_pedido') {
                 if (isset($vd_cols['cantidad'])) $vd_vals[] = $surt;
                 if (isset($vd_cols['precio_unitario'])) $vd_vals[] = $ln['precio'];
                 if (isset($vd_cols['subtotal'])) $vd_vals[] = $ln['subtotal'];
+                $ahora_vd = date('Y-m-d H:i:s');
+                if (isset($vd_cols['created_at'])) $vd_vals[] = $ahora_vd;
+                if (isset($vd_cols['updated_at'])) $vd_vals[] = $ahora_vd;
                 if (!empty($vd_vals)) {
                     $stmt_vd->bind_param($vd_types, ...$vd_vals);
                     if (!$stmt_vd->execute()) {
