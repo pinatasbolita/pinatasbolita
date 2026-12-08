@@ -314,3 +314,27 @@ Directorios en `~/backups/` con patrón `<área>_pre_<cambio>_<YYYYMMDD_HHMMSS>/
 **Regla firme #5 (sigue vigente):** Los intentos fallidos reales no se retoman sin un plan nuevo y aprobado explícitamente, y se hacen en staging.
 
 _Fin del MAPA.md. Actualizar cuando cambie la estructura del sistema._
+
+---
+
+## Flujo de Desarrollo, Despliegue y Respaldos
+
+### 1. Crear rama para un cambio nuevo
+
+    cd ~/repos/pinatasbolita && git checkout main && git checkout -b feature/nombre-cambio
+
+### 2. Guardar cambios y probar en Staging
+
+    git add . && git commit -m "Descripcion del cambio"
+    ~/scripts/deploy_staging.sh
+
+### 3. Pasar a Produccion (una vez validado en staging)
+
+    cd ~/repos/pinatasbolita && git checkout main && git merge feature/nombre-cambio
+    ~/scripts/deploy_prod.sh
+    git branch -d feature/nombre-cambio
+
+### 4. Respaldos automaticos
+* **Codigo:** Repositorio privado en GitHub (pinatasbolita/pinatasbolita) via SSH puerto 443.
+* **Produccion:** deploy_prod.sh guarda respaldo en ~/respaldos_bak/ (conserva los ultimos 10 .tar.gz).
+* **Base de datos (pinatasb_web):** ~/scripts/backup_db.sh ejecutado por Cron Job diario en ~/respaldos_db/ (conserva ultimos 14 dias).
