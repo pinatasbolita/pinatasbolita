@@ -390,10 +390,15 @@ if ($accion === 'generar_venta_pedido') {
         if (isset($v_cols['total_piezas'])) {
             $v_ins[] = '`total_piezas`'; $v_types .= 'i'; $v_vals[] = $total_piezas_venta;
         }
-        if (isset($v_cols['total'])) {
+        if (isset($v_cols['precio_de_venta'])) {
+            $v_ins[] = '`precio_de_venta`'; $v_types .= 'd'; $v_vals[] = $monto_total_venta;
+        } elseif (isset($v_cols['total'])) {
             $v_ins[] = '`total`'; $v_types .= 'd'; $v_vals[] = $monto_total_venta;
         } elseif (isset($v_cols['monto_total'])) {
             $v_ins[] = '`monto_total`'; $v_types .= 'd'; $v_vals[] = $monto_total_venta;
+        }
+        if (isset($v_cols['fecha_venta'])) {
+            $v_ins[] = '`fecha_venta`'; $v_types .= 's'; $v_vals[] = date('Y-m-d H:i:s');
         }
         if (isset($v_cols['estado_pago'])) {
             $v_ins[] = '`estado_pago`'; $v_types .= 's'; $v_vals[] = 'pendiente';
