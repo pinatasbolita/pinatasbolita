@@ -420,8 +420,14 @@ if ($accion === 'generar_venta_pedido') {
         $venta_id = intval($conexion->insert_id);
         $stmt_v->close();
 
-        $vd_cols = obtenerColumnasTabla($conexion, 'venta_detalle');
-        $tiene_vd = !empty($vd_cols);
+        $vd_tabla = null;
+        $r_vt = $conexion->query("SHOW TABLES LIKE '%venta%detalle%'");
+        if ($r_vt && $r_vt->num_rows > 0) {
+            $row_vt = $r_vt->fetch_array();
+            $vd_tabla = $row_vt[0] ?? null;
+        }
+        $vd_cols = $vd_tabla ? obtenerColumnasTabla($conexion, $vd_tabla) : [];
+        $tiene_vd = ($vd_tabla !== null && !empty($vd_cols));
         $stmt_vd = null;
 
         if ($tiene_vd) {
@@ -434,8 +440,13 @@ if ($accion === 'generar_venta_pedido') {
             if (isset($vd_cols['subtotal'])) { $vd_ins[] = '`subtotal`'; $vd_types .= 'd'; }
 
             if (!empty($vd_ins)) {
-                $sql_vd = "INSERT INTO `venta_detalle` (" . implode(', ', $vd_ins) . ") VALUES (" . implode(', ', array_fill(0, count($vd_ins), '?')) . ")";
+                $sql_vd = "INSERT INTO `{$vd_tabla}` (" . implode(', ', $vd_ins) . ") VALUES (" . implode(', ', array_fill(0, count($vd_ins), '?')) . ")";
                 $stmt_vd = $conexion->prepare($sql_vd);
+                if (!$stmt_vd) {
+                    $tiene_vd = false;
+                }
+            } else {
+                $tiene_vd = false;
             }
         }
 
