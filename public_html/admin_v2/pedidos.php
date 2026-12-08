@@ -13,7 +13,7 @@ $origen_f   = trim($_GET['origen'] ?? '');
 $cliente_f  = intval($_GET['cliente_id'] ?? 0);
 
 // ─── Filtros (vista Demanda por personaje) ─────────────────
-$dem_buscar       = trim($_GET['dem_buscar'] ?? '');
+$dem_buscar        = trim($_GET['dem_buscar'] ?? '');
 $dem_solo_faltante = isset($_GET['dem_todos']) ? false : true;
 
 // ─── KPIs globales de Pedidos ──────────────────────────────
@@ -693,7 +693,9 @@ if ($vista_activa === 'pedidos') {
 
 <script>
 const PB_PRODUCTOS = <?= json_encode($productos_arr, JSON_UNESCAPED_UNICODE) ?>;
+const PB_CSRF      = <?= json_encode($csrf_pedidos) ?>;
 let DETALLE_ACTUAL = null;
+let PEDIDO_ID_ACTUAL = 0;
 
 function abrirModalNuevoPedido() {
     const cont = document.getElementById('contenedor-partidas');
@@ -762,7 +764,10 @@ function fmtDinero(v) {
 }
 
 function renderFilaItem(it, estadoPedido, activo, esPendiente) {
+    const detId    = parseInt(it.id || 0, 10);
     const stock    = Math.max(0, parseInt(it.cantidad_disponible || 0, 10));
+    const ped      = Math.max(0, parseInt(it.cantidad_pedida || 0, 10));
+    const ent      = Math.max(0, parseInt(it.cantidad_entregada || 0, 10));
     const pend     = Math.max(0, parseInt(it.cantidad_pendiente || 0, 10));
     const globalD  = parseInt(it.demanda_global || 0, 10);
     const enProd   = parseInt(it.en_produccion || 0, 10);
@@ -798,22 +803,41 @@ function renderFilaItem(it, estadoPedido, activo, esPendiente) {
         ? 'text-slate-500'
         : (stock >= pend ? 'text-emerald-600' : (stock > 0 ? 'text-amber-600' : 'text-red-600'));
 
+    const accionesItem = (activo && esPendiente && pend > 0)
+        ? `
+            <div class="inline-flex items-center justify-end gap-1">
+                <button type="button" onclick="editarCantidadPartida(${detId}, ${ped}, ${ent}, '${escapeJs(it.producto_nombre)}')"
+                        class="w-7 h-7 inline-flex items-center justify-center rounded-lg bg-slate-100 hover:bg-indigo-100 text-slate-600 hover:text-indigo-700 transition"
+                        title="Modificar cantidad pedida">
+                    <i class="fa-solid fa-pen text-[11px]"></i>
+                </button>
+                <button type="button" onclick="quitarPartidaPedido(${detId}, ${pend}, ${ent}, '${escapeJs(it.producto_nombre)}')"
+                        class="w-7 h-7 inline-flex items-center justify-center rounded-lg bg-slate-100 hover:bg-red-100 text-slate-600 hover:text-red-600 transition"
+                        title="Quitar / cancelar pendiente de este personaje">
+                    <i class="fa-solid fa-trash text-[11px]"></i>
+                </button>
+            </div>
+        `
+        : '<span class="text-slate-300">—</span>';
+
     return `
         <tr class="${esPendiente ? 'hover:bg-slate-50/60' : 'bg-slate-50/40 text-slate-500'}">
             <td class="px-3 py-2 text-center">${chkCell}</td>
             <td class="px-3 py-2 font-semibold ${esPendiente ? 'text-slate-800' : 'text-slate-600'}">${escapeHtml(it.producto_nombre)}</td>
             <td class="px-3 py-2 text-center font-bold ${stockClass}">${stock}</td>
-            <td class="px-3 py-2 text-center">${it.cantidad_pedida}</td>
-            <td class="px-3 py-2 text-center">${it.cantidad_entregada}</td>
+            <td class="px-3 py-2 text-center">${ped}</td>
+            <td class="px-3 py-2 text-center">${ent}</td>
             <td class="px-3 py-2 text-center font-bold ${pend > 0 ? 'pb-subtitle' : 'text-slate-400'}">${pend}</td>
             <td class="px-3 py-2 text-center font-bold text-slate-700">${esPendiente ? globalD : '—'}</td>
             <td class="px-3 py-2 text-center">${esPendiente ? enProdCell : '<span class="text-slate-300">—</span>'}</td>
             <td class="px-3 py-2 whitespace-nowrap">${estatusBadge}</td>
+            <td class="px-3 py-2 text-right whitespace-nowrap">${accionesItem}</td>
         </tr>
     `;
 }
 
 function verDetallePedido(id) {
+    PEDIDO_ID_ACTUAL = id;
     const modal = document.getElementById('modal-detalle-pedido');
     const cuerpo = document.getElementById('det-cuerpo');
     cuerpo.innerHTML = '<div class="py-8 text-center text-slate-400">Cargando detalle...</div>';
@@ -885,14 +909,58 @@ function verDetallePedido(id) {
                         <th class="px-3 py-2 text-center" title="Pendientes sumando todos los pedidos activos">Dem. Global</th>
                         <th class="px-3 py-2 text-center" title="Piezas actualmente asignadas en Producción">En Prod.</th>
                         <th class="px-3 py-2">Estatus</th>
+                        <th class="px-3 py-2 text-right">Ajustes</th>
                     </tr>
                 </thead>
             `;
 
-            html += `<div class="flex items-center justify-between mb-2">
-                <span class="text-xs font-black uppercase tracking-wider pb-title"><i class="fa-solid fa-hourglass-half mr-1.5"></i>Pendientes de entrega (${pendientesItems.length})</span>
-                <span class="text-[11px] text-slate-400">Orden alfabético</span>
-            </div>`;
+            let optsProd = '<option value="">-- Selecciona personaje --</option>';
+            PB_PRODUCTOS.forEach(pr => {
+                const st = parseInt(pr.cantidad_disponible || 0, 10);
+                optsProd += `<option value="${pr.id}">${escapeHtml(pr.nombre)} [Stock: ${st}]</option>`;
+            });
+
+            html += `
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                    <span class="text-xs font-black uppercase tracking-wider pb-title"><i class="fa-solid fa-hourglass-half mr-1.5"></i>Pendientes de entrega (${pendientesItems.length})</span>
+                    <div class="flex items-center gap-3">
+                        <span class="text-[11px] text-slate-400">Orden alfabético</span>
+                        ${p.estado !== 'cancelado' ? `
+                            <button type="button" onclick="toggleFormAgregarPartida()"
+                                    class="pb-badge-turquoise px-2.5 py-1 rounded-lg text-xs font-bold transition" title="Agregar personaje al pedido">
+                                <i class="fa-solid fa-plus mr-1"></i> Agregar personaje
+                            </button>
+                        ` : ''}
+                    </div>
+                </div>
+            `;
+
+            if (p.estado !== 'cancelado') {
+                html += `
+                    <div id="box-agregar-partida" class="hidden mb-3 p-3 rounded-xl bg-slate-50 border border-slate-200">
+                        <div class="grid grid-cols-12 gap-2 items-end">
+                            <div class="col-span-12 sm:col-span-6">
+                                <label class="block text-[11px] font-bold text-slate-600 mb-1">Personaje / Modelo</label>
+                                <select id="add-prod-id" class="w-full border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs bg-white">${optsProd}</select>
+                            </div>
+                            <div class="col-span-6 sm:col-span-2">
+                                <label class="block text-[11px] font-bold text-slate-600 mb-1">Cantidad</label>
+                                <input type="number" id="add-prod-cant" min="1" value="1" class="w-full border border-slate-200 rounded-lg px-2 py-1.5 text-xs text-center font-bold bg-white">
+                            </div>
+                            <div class="col-span-6 sm:col-span-2">
+                                <label class="block text-[11px] font-bold text-slate-600 mb-1">Precio est.</label>
+                                <input type="number" id="add-prod-precio" min="0" step="0.01" value="300.00" class="w-full border border-slate-200 rounded-lg px-2 py-1.5 text-xs text-right bg-white">
+                            </div>
+                            <div class="col-span-12 sm:col-span-2 flex justify-end">
+                                <button type="button" onclick="guardarAgregarPartida(${p.id})"
+                                        class="w-full pb-btn-primary px-3 py-1.5 rounded-lg text-xs font-bold shadow-sm">
+                                    <i class="fa-solid fa-plus mr-1"></i> Sumar
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
 
             if (pendientesItems.length > 0) {
                 html += `<div class="overflow-x-auto border border-slate-200 rounded-xl mb-5"><table class="w-full text-xs text-left">${theadHtml}<tbody class="divide-y divide-slate-100">`;
@@ -928,6 +996,96 @@ function verDetallePedido(id) {
         .catch(() => {
             cuerpo.innerHTML = '<div class="text-red-600 font-bold">Error de conexión al cargar el detalle.</div>';
         });
+}
+
+function toggleFormAgregarPartida() {
+    const box = document.getElementById('box-agregar-partida');
+    if (box) box.classList.toggle('hidden');
+}
+
+function guardarAgregarPartida(pedidoId) {
+    const prodId = document.getElementById('add-prod-id')?.value || '';
+    const cant   = parseInt(document.getElementById('add-prod-cant')?.value || '0', 10);
+    const precio = parseFloat(document.getElementById('add-prod-precio')?.value || '300');
+
+    if (!prodId || cant <= 0) {
+        alert('Selecciona un personaje y una cantidad mayor a 0.');
+        return;
+    }
+
+    const fd = new FormData();
+    fd.append('csrf_token', PB_CSRF);
+    fd.append('accion', 'agregar_partida');
+    fd.append('pedido_id', pedidoId);
+    fd.append('producto_id', prodId);
+    fd.append('cantidad', cant);
+    fd.append('precio_unitario', isNaN(precio) ? 300 : precio);
+
+    fetch('pedidos_acciones.php', { method: 'POST', body: fd })
+        .then(r => r.json())
+        .then(res => {
+            if (!res.ok) {
+                alert(res.error || 'No se pudo agregar el personaje.');
+                return;
+            }
+            verDetallePedido(pedidoId);
+        })
+        .catch(() => alert('Error de conexión al agregar el personaje.'));
+}
+
+function editarCantidadPartida(detalleId, pedActual, entActual, nombreModelo) {
+    const nuevaStr = prompt(`Nueva cantidad pedida para "${nombreModelo}" (entregadas: ${entActual}):`, String(pedActual));
+    if (nuevaStr === null) return;
+    const nuevaCant = parseInt(nuevaStr, 10);
+    if (isNaN(nuevaCant) || nuevaCant <= 0) {
+        alert('Ingresa una cantidad válida mayor a 0.');
+        return;
+    }
+    if (nuevaCant < entActual) {
+        alert(`La cantidad pedida no puede ser menor a las ${entActual} piezas ya entregadas.`);
+        return;
+    }
+
+    const fd = new FormData();
+    fd.append('csrf_token', PB_CSRF);
+    fd.append('accion', 'editar_partida');
+    fd.append('detalle_id', detalleId);
+    fd.append('cantidad_pedida', nuevaCant);
+
+    fetch('pedidos_acciones.php', { method: 'POST', body: fd })
+        .then(r => r.json())
+        .then(res => {
+            if (!res.ok) {
+                alert(res.error || 'No se pudo modificar la cantidad.');
+                return;
+            }
+            verDetallePedido(PEDIDO_ID_ACTUAL);
+        })
+        .catch(() => alert('Error de conexión al modificar la cantidad.'));
+}
+
+function quitarPartidaPedido(detalleId, pendActual, entActual, nombreModelo) {
+    const msg = entActual > 0
+        ? `¿Cancelar las ${pendActual} piezas pendientes de "${nombreModelo}"? Las ${entActual} piezas ya entregadas se conservarán.`
+        : `¿Quitar/cancelar las ${pendActual} piezas pendientes de "${nombreModelo}" de este pedido?`;
+
+    if (!confirm(msg)) return;
+
+    const fd = new FormData();
+    fd.append('csrf_token', PB_CSRF);
+    fd.append('accion', 'quitar_partida');
+    fd.append('detalle_id', detalleId);
+
+    fetch('pedidos_acciones.php', { method: 'POST', body: fd })
+        .then(r => r.json())
+        .then(res => {
+            if (!res.ok) {
+                alert(res.error || 'No se pudo quitar la partida.');
+                return;
+            }
+            verDetallePedido(PEDIDO_ID_ACTUAL);
+        })
+        .catch(() => alert('Error de conexión al quitar la partida.'));
 }
 
 function toggleTodosSurtir(marcar) {
@@ -1005,5 +1163,9 @@ function recalcularSeleccionDetalle() {
 
 function escapeHtml(str) {
     return String(str ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+}
+
+function escapeJs(str) {
+    return String(str ?? '').replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\n/g, ' ');
 }
 </script>

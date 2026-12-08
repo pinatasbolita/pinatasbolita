@@ -8,6 +8,56 @@ if (empty($_SESSION['csrf_pedidos'])) {
 
 $accion = $_REQUEST['accion'] ?? '';
 
+function recalcularTotalesPedido(mysqli $conexion, int $pedido_id): void {
+    $stmt_s = $conexion->prepare("
+        SELECT
+            COALESCE(SUM(cantidad_pedida), 0) AS sum_pedida,
+            COALESCE(SUM(cantidad_entregada), 0) AS sum_entregada,
+            COALESCE(SUM(cantidad_pendiente), 0) AS sum_pendiente
+        FROM pedido_detalle
+        WHERE pedido_id = ?
+    ");
+    $stmt_s->bind_param("i", $pedido_id);
+    $stmt_s->execute();
+    $tot = $stmt_s->get_result()->fetch_assoc();
+    $stmt_s->close();
+
+    $ped = max(0, intval($tot['sum_pedida'] ?? 0));
+    $ent = max(0, intval($tot['sum_entregada'] ?? 0));
+    $pen = max(0, intval($tot['sum_pendiente'] ?? 0));
+
+    $stmt_p = $conexion->prepare("SELECT estado FROM pedidos WHERE id = ? LIMIT 1");
+    $stmt_p->bind_param("i", $pedido_id);
+    $stmt_p->execute();
+    $p_row = $stmt_p->get_result()->fetch_assoc();
+    $stmt_p->close();
+
+    $estado_actual = $p_row['estado'] ?? 'pendiente';
+    $nuevo_estado = $estado_actual;
+
+    if ($estado_actual !== 'cancelado') {
+        if ($pen === 0 && ($ent > 0 || $ped === 0)) {
+            $nuevo_estado = 'completado';
+        } elseif ($ent > 0 && $pen > 0) {
+            $nuevo_estado = 'parcial';
+        } elseif ($ent === 0 && $pen > 0) {
+            $nuevo_estado = 'pendiente';
+        }
+    }
+
+    $stmt_u = $conexion->prepare("
+        UPDATE pedidos
+        SET total_piezas = ?,
+            total_entregadas = ?,
+            total_pendientes = ?,
+            estado = ?
+        WHERE id = ? AND deleted_at IS NULL
+    ");
+    $stmt_u->bind_param("iiisi", $ped, $ent, $pen, $nuevo_estado, $pedido_id);
+    $stmt_u->execute();
+    $stmt_u->close();
+}
+
 // ─── GET: Obtener detalle de un pedido (JSON para modal) ────
 if ($_SERVER['REQUEST_METHOD'] === 'GET' && $accion === 'detalle') {
     header('Content-Type: application/json; charset=utf-8');
@@ -79,8 +129,16 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit();
 }
 
+$is_ajax = (isset($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest')
+    || (strpos($_SERVER['HTTP_ACCEPT'] ?? '', 'application/json') !== false);
+
 $csrf = $_POST['csrf_token'] ?? '';
 if (empty($csrf) || !hash_equals($_SESSION['csrf_pedidos'], $csrf)) {
+    if ($is_ajax) {
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['ok' => false, 'error' => 'Token CSRF inválido']);
+        exit();
+    }
     header('Location: index.php?modulo=pedidos&error=csrf');
     exit();
 }
@@ -162,6 +220,221 @@ if ($accion === 'crear_pedido') {
     } catch (Exception $e) {
         $conexion->rollback();
         header('Location: index.php?modulo=pedidos&error=db');
+        exit();
+    }
+}
+
+// ─── POST: Editar cantidad pedida de una partida ───────────
+if ($accion === 'editar_partida') {
+    header('Content-Type: application/json; charset=utf-8');
+    $detalle_id  = intval($_POST['detalle_id'] ?? 0);
+    $nueva_cant  = intval($_POST['cantidad_pedida'] ?? 0);
+
+    if ($detalle_id <= 0 || $nueva_cant <= 0) {
+        echo json_encode(['ok' => false, 'error' => 'Cantidad inválida']);
+        exit();
+    }
+
+    $conexion->begin_transaction();
+    try {
+        $stmt = $conexion->prepare("
+            SELECT pd.id, pd.pedido_id, pd.cantidad_pedida, pd.cantidad_entregada, pd.cantidad_cancelada, p.estado
+            FROM pedido_detalle pd
+            JOIN pedidos p ON pd.pedido_id = p.id
+            WHERE pd.id = ? AND p.deleted_at IS NULL
+            LIMIT 1
+        ");
+        $stmt->bind_param("i", $detalle_id);
+        $stmt->execute();
+        $det = $stmt->get_result()->fetch_assoc();
+        $stmt->close();
+
+        if (!$det) {
+            throw new Exception('Partida no encontrada');
+        }
+        if ($det['estado'] === 'cancelado') {
+            throw new Exception('No se puede editar un pedido cancelado');
+        }
+
+        $ent = intval($det['cantidad_entregada']);
+        $can = intval($det['cantidad_cancelada']);
+        if ($nueva_cant < ($ent + $can)) {
+            throw new Exception("La cantidad no puede ser menor a lo ya entregado ($ent) y cancelado ($can)");
+        }
+
+        $nueva_pend = max(0, $nueva_cant - $ent - $can);
+        $nuevo_est  = ($nueva_pend === 0) ? 'completado' : 'produccion';
+
+        $stmt_u = $conexion->prepare("
+            UPDATE pedido_detalle
+            SET cantidad_pedida = ?,
+                cantidad_pendiente = ?,
+                estatus = ?
+            WHERE id = ?
+        ");
+        $stmt_u->bind_param("iisi", $nueva_cant, $nueva_pend, $nuevo_est, $detalle_id);
+        if (!$stmt_u->execute()) {
+            throw new Exception($stmt_u->error);
+        }
+        $stmt_u->close();
+
+        $pedido_id = intval($det['pedido_id']);
+        recalcularTotalesPedido($conexion, $pedido_id);
+
+        $conexion->commit();
+        echo json_encode(['ok' => true, 'pedido_id' => $pedido_id]);
+        exit();
+    } catch (Exception $e) {
+        $conexion->rollback();
+        echo json_encode(['ok' => false, 'error' => $e->getMessage()]);
+        exit();
+    }
+}
+
+// ─── POST: Quitar / cancelar pendiente de una partida ───────
+if ($accion === 'quitar_partida') {
+    header('Content-Type: application/json; charset=utf-8');
+    $detalle_id = intval($_POST['detalle_id'] ?? 0);
+
+    if ($detalle_id <= 0) {
+        echo json_encode(['ok' => false, 'error' => 'Partida inválida']);
+        exit();
+    }
+
+    $conexion->begin_transaction();
+    try {
+        $stmt = $conexion->prepare("
+            SELECT pd.id, pd.pedido_id, pd.cantidad_pedida, pd.cantidad_entregada,
+                   pd.cantidad_pendiente, pd.cantidad_cancelada, p.estado
+            FROM pedido_detalle pd
+            JOIN pedidos p ON pd.pedido_id = p.id
+            WHERE pd.id = ? AND p.deleted_at IS NULL
+            LIMIT 1
+        ");
+        $stmt->bind_param("i", $detalle_id);
+        $stmt->execute();
+        $det = $stmt->get_result()->fetch_assoc();
+        $stmt->close();
+
+        if (!$det) {
+            throw new Exception('Partida no encontrada');
+        }
+
+        $pend = intval($det['cantidad_pendiente']);
+        if ($pend <= 0) {
+            throw new Exception('Esta partida ya no tiene piezas pendientes');
+        }
+
+        $ent = intval($det['cantidad_entregada']);
+        $nueva_can = intval($det['cantidad_cancelada']) + $pend;
+        $nueva_ped = ($ent === 0) ? $ent : intval($det['cantidad_pedida']);
+        $nuevo_est = ($ent > 0) ? 'completado' : 'cancelado';
+
+        if ($ent === 0) {
+            $nueva_ped = 0;
+        }
+
+        $stmt_u = $conexion->prepare("
+            UPDATE pedido_detalle
+            SET cantidad_pedida = ?,
+                cantidad_pendiente = 0,
+                cantidad_cancelada = ?,
+                estatus = ?
+            WHERE id = ?
+        ");
+        $stmt_u->bind_param("iisi", $nueva_ped, $nueva_can, $nuevo_est, $detalle_id);
+        if (!$stmt_u->execute()) {
+            throw new Exception($stmt_u->error);
+        }
+        $stmt_u->close();
+
+        $pedido_id = intval($det['pedido_id']);
+        recalcularTotalesPedido($conexion, $pedido_id);
+
+        $conexion->commit();
+        echo json_encode(['ok' => true, 'pedido_id' => $pedido_id]);
+        exit();
+    } catch (Exception $e) {
+        $conexion->rollback();
+        echo json_encode(['ok' => false, 'error' => $e->getMessage()]);
+        exit();
+    }
+}
+
+// ─── POST: Agregar personaje a un pedido existente ──────────
+if ($accion === 'agregar_partida') {
+    header('Content-Type: application/json; charset=utf-8');
+    $pedido_id   = intval($_POST['pedido_id'] ?? 0);
+    $producto_id = intval($_POST['producto_id'] ?? 0);
+    $cantidad    = intval($_POST['cantidad'] ?? 0);
+    $precio      = floatval($_POST['precio_unitario'] ?? 300);
+
+    if ($pedido_id <= 0 || $producto_id <= 0 || $cantidad <= 0) {
+        echo json_encode(['ok' => false, 'error' => 'Selecciona un personaje y una cantidad válida']);
+        exit();
+    }
+    if ($precio < 0) $precio = 300;
+
+    $conexion->begin_transaction();
+    try {
+        $stmt_p = $conexion->prepare("SELECT id, estado FROM pedidos WHERE id = ? AND deleted_at IS NULL LIMIT 1");
+        $stmt_p->bind_param("i", $pedido_id);
+        $stmt_p->execute();
+        $p_row = $stmt_p->get_result()->fetch_assoc();
+        $stmt_p->close();
+
+        if (!$p_row) {
+            throw new Exception('Pedido no encontrado');
+        }
+        if ($p_row['estado'] === 'cancelado') {
+            throw new Exception('No se pueden agregar modelos a un pedido cancelado');
+        }
+
+        $stmt_ex = $conexion->prepare("
+            SELECT id, cantidad_pedida, cantidad_pendiente
+            FROM pedido_detalle
+            WHERE pedido_id = ? AND producto_id = ?
+            LIMIT 1
+        ");
+        $stmt_ex->bind_param("ii", $pedido_id, $producto_id);
+        $stmt_ex->execute();
+        $ex = $stmt_ex->get_result()->fetch_assoc();
+        $stmt_ex->close();
+
+        if ($ex) {
+            $det_id = intval($ex['id']);
+            $stmt_up = $conexion->prepare("
+                UPDATE pedido_detalle
+                SET cantidad_pedida = cantidad_pedida + ?,
+                    cantidad_pendiente = cantidad_pendiente + ?,
+                    estatus = 'produccion'
+                WHERE id = ?
+            ");
+            $stmt_up->bind_param("iii", $cantidad, $cantidad, $det_id);
+            if (!$stmt_up->execute()) {
+                throw new Exception($stmt_up->error);
+            }
+            $stmt_up->close();
+        } else {
+            $stmt_ins = $conexion->prepare("
+                INSERT INTO pedido_detalle (pedido_id, producto_id, cantidad_pedida, cantidad_entregada, cantidad_pendiente, cantidad_cancelada, estado_produccion, estatus, precio_unitario)
+                VALUES (?, ?, ?, 0, ?, 0, 'sin_programar', 'produccion', ?)
+            ");
+            $stmt_ins->bind_param("iiiid", $pedido_id, $producto_id, $cantidad, $cantidad, $precio);
+            if (!$stmt_ins->execute()) {
+                throw new Exception($stmt_ins->error);
+            }
+            $stmt_ins->close();
+        }
+
+        recalcularTotalesPedido($conexion, $pedido_id);
+
+        $conexion->commit();
+        echo json_encode(['ok' => true, 'pedido_id' => $pedido_id]);
+        exit();
+    } catch (Exception $e) {
+        $conexion->rollback();
+        echo json_encode(['ok' => false, 'error' => $e->getMessage()]);
         exit();
     }
 }
