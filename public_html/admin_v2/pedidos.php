@@ -1325,7 +1325,13 @@ function imprimirPedidoPDF(id) {
                 return;
             }
             const p = data.pedido;
-            const filas = data.items.map(it => {
+            const itemsActivos = data.items.filter(it => {
+                const ped = parseInt(it.cantidad_pedida || 0, 10);
+                const ent = parseInt(it.cantidad_entregada || 0, 10);
+                const pen = parseInt(it.cantidad_pendiente || 0, 10);
+                return (ped > 0 || ent > 0 || pen > 0);
+            });
+            const filas = itemsActivos.map(it => {
                 const ped = parseInt(it.cantidad_pedida || 0, 10);
                 const ent = parseInt(it.cantidad_entregada || 0, 10);
                 const pen = parseInt(it.cantidad_pendiente || 0, 10);
