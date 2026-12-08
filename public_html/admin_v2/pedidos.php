@@ -78,6 +78,7 @@ if (!empty($params)) {
 }
 $stmt_list->execute();
 $pedidos_res = $stmt_list->get_result();
+$total_pedidos_mostrados = $pedidos_res->num_rows;
 
 // ─── Catálogos para filtros y modal ─────────────────────────
 $clientes_arr = [];
@@ -103,7 +104,7 @@ $estado_badges = [
     'pendiente'  => 'bg-amber-100 text-amber-800',
     'parcial'    => 'pb-badge-turquoise',
     'completado' => 'bg-emerald-100 text-emerald-800',
-    'cancelado'  => 'bg-slate-200 text-slate-600',
+    'cancelado'  => 'bg-slate-100 text-slate-500',
 ];
 ?>
 
@@ -130,103 +131,130 @@ $estado_badges = [
     </div>
 <?php endif; ?>
 
-<!-- Encabezado y botón principal -->
-<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
+<!-- 1. Tarjetas KPI -->
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+        <div class="flex items-center justify-between mb-2">
+            <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Pendientes</span>
+            <i class="fa-solid fa-clock text-amber-500 text-base"></i>
+        </div>
+        <div class="text-2xl font-black text-slate-900"><?= number_format($kpi_ped['pendientes']) ?></div>
+        <div class="text-xs text-slate-400 mt-1">sin surtir aún</div>
+    </div>
+
+    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+        <div class="flex items-center justify-between mb-2">
+            <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Entrega Parcial</span>
+            <i class="fa-solid fa-truck-fast text-base" style="color: var(--pb-pink);"></i>
+        </div>
+        <div class="text-2xl font-black pb-subtitle"><?= number_format($kpi_ped['parciales']) ?></div>
+        <div class="text-xs text-slate-400 mt-1">con saldo pendiente</div>
+    </div>
+
+    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+        <div class="flex items-center justify-between mb-2">
+            <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Piezas por Surtir</span>
+            <i class="fa-solid fa-box-open text-base" style="color: var(--pb-purple);"></i>
+        </div>
+        <div class="text-2xl font-black pb-title"><?= number_format($kpi_ped['piezas_pen']) ?></div>
+        <div class="text-xs text-slate-400 mt-1">en pedidos activos</div>
+    </div>
+
+    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+        <div class="flex items-center justify-between mb-2">
+            <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Completados</span>
+            <i class="fa-solid fa-circle-check text-emerald-600 text-base"></i>
+        </div>
+        <div class="text-2xl font-black text-emerald-600"><?= number_format($kpi_ped['completados']) ?></div>
+        <div class="text-xs text-slate-400 mt-1">entregados al 100%</div>
+    </div>
+</div>
+
+<!-- 2. Encabezado de sección y botón principal -->
+<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
     <div>
-        <h2 class="text-xl font-bold pb-title">Gestión de Pedidos</h2>
-        <p class="text-xs text-slate-500">Control de pedidos, entregas parciales y conexión directa con Ventas.</p>
+        <h2 class="text-xl font-black text-slate-900">Pedidos</h2>
+        <p class="text-xs text-slate-500"><?= number_format($total_pedidos_mostrados) ?> pedidos registrados</p>
     </div>
     <button type="button" onclick="abrirModalNuevoPedido()"
             class="pb-btn-primary inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm shadow-sm transition">
-        <i class="fa-solid fa-plus"></i> Nuevo Pedido
+        <i class="fa-solid fa-plus"></i> Nuevo pedido
     </button>
 </div>
 
-<!-- Tarjetas KPI -->
-<div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-    <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
-        <div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Pendientes</div>
-        <div class="text-2xl font-bold pb-title mt-1"><?= number_format($kpi_ped['pendientes']) ?></div>
-        <div class="text-xs text-slate-500 mt-0.5">Sin surtir aún</div>
-    </div>
-    <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
-        <div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Entrega Parcial</div>
-        <div class="text-2xl font-bold pb-subtitle mt-1"><?= number_format($kpi_ped['parciales']) ?></div>
-        <div class="text-xs text-slate-500 mt-0.5">Con saldo pendiente</div>
-    </div>
-    <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
-        <div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Piezas por Surtir</div>
-        <div class="text-2xl font-bold pb-title mt-1"><?= number_format($kpi_ped['piezas_pen']) ?></div>
-        <div class="text-xs text-slate-500 mt-0.5">En pedidos activos</div>
-    </div>
-    <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
-        <div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Completados</div>
-        <div class="text-2xl font-bold text-emerald-700 mt-1"><?= number_format($kpi_ped['completados']) ?></div>
-        <div class="text-xs text-slate-500 mt-0.5">Entregados al 100%</div>
-    </div>
-</div>
-
-<!-- Filtros -->
-<form method="GET" action="index.php" class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm mb-6">
+<!-- 3. Barra de filtros -->
+<form method="GET" action="index.php" class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm mb-6">
     <input type="hidden" name="modulo" value="pedidos">
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-        <input type="text" name="buscar" value="<?= htmlspecialchars($buscar) ?>" placeholder="Buscar folio o cliente..."
-               class="border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-[#6A0973]">
-
-        <select name="estado" class="border border-slate-200 rounded-xl px-3 py-2 text-sm bg-white focus:outline-none">
-            <option value="">Todos los estados</option>
-            <option value="pendiente"  <?= $estado_f === 'pendiente'  ? 'selected' : '' ?>>Pendiente</option>
-            <option value="parcial"    <?= $estado_f === 'parcial'    ? 'selected' : '' ?>>Parcial</option>
-            <option value="completado" <?= $estado_f === 'completado' ? 'selected' : '' ?>>Completado</option>
-            <option value="cancelado"  <?= $estado_f === 'cancelado'  ? 'selected' : '' ?>>Cancelado</option>
-        </select>
-
-        <select name="origen" class="border border-slate-200 rounded-xl px-3 py-2 text-sm bg-white focus:outline-none">
-            <option value="">Todos los orígenes</option>
-            <?php foreach ($origen_labels as $k => $lbl): ?>
-                <option value="<?= $k ?>" <?= $origen_f === $k ? 'selected' : '' ?>><?= $lbl ?></option>
-            <?php endforeach; ?>
-        </select>
-
-        <select name="cliente_id" class="border border-slate-200 rounded-xl px-3 py-2 text-sm bg-white focus:outline-none">
-            <option value="0">Todos los clientes</option>
-            <?php foreach ($clientes_arr as $c): ?>
-                <option value="<?= intval($c['id']) ?>" <?= $cliente_f === intval($c['id']) ? 'selected' : '' ?>>
-                    <?= htmlspecialchars($c['nombre_negocio'] ?: $c['contacto']) ?>
-                </option>
-            <?php endforeach; ?>
-        </select>
-
-        <div class="flex gap-2">
-            <button type="submit" class="pb-btn-purple flex-1 px-4 py-2 rounded-xl text-sm font-bold transition">
-                <i class="fa-solid fa-filter mr-1"></i> Filtrar
-            </button>
-            <a href="index.php?modulo=pedidos" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-sm font-bold transition" title="Limpiar">
-                <i class="fa-solid fa-rotate-left"></i>
-            </a>
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Buscar</label>
+            <input type="text" name="buscar" value="<?= htmlspecialchars($buscar) ?>" placeholder="Folio o cliente..."
+                   class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-slate-400">
         </div>
+
+        <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Estado</label>
+            <select name="estado" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-white focus:outline-none">
+                <option value="">Todos</option>
+                <option value="pendiente"  <?= $estado_f === 'pendiente'  ? 'selected' : '' ?>>Pendiente</option>
+                <option value="parcial"    <?= $estado_f === 'parcial'    ? 'selected' : '' ?>>Parcial</option>
+                <option value="completado" <?= $estado_f === 'completado' ? 'selected' : '' ?>>Completado</option>
+                <option value="cancelado"  <?= $estado_f === 'cancelado'  ? 'selected' : '' ?>>Cancelado</option>
+            </select>
+        </div>
+
+        <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Origen</label>
+            <select name="origen" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-white focus:outline-none">
+                <option value="">Todos</option>
+                <?php foreach ($origen_labels as $k => $lbl): ?>
+                    <option value="<?= $k ?>" <?= $origen_f === $k ? 'selected' : '' ?>><?= $lbl ?></option>
+                <?php endforeach; ?>
+            </select>
+        </div>
+
+        <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Cliente</label>
+            <select name="cliente_id" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-white focus:outline-none">
+                <option value="0">Todos</option>
+                <?php foreach ($clientes_arr as $c): ?>
+                    <option value="<?= intval($c['id']) ?>" <?= $cliente_f === intval($c['id']) ? 'selected' : '' ?>>
+                        <?= htmlspecialchars($c['nombre_negocio'] ?: $c['contacto']) ?>
+                    </option>
+                <?php endforeach; ?>
+            </select>
+        </div>
+    </div>
+
+    <div class="flex items-center justify-end gap-4 mt-4">
+        <a href="index.php?modulo=pedidos" class="text-xs font-bold text-slate-600 hover:text-slate-900 transition">
+            Limpiar
+        </a>
+        <button type="submit" class="inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition">
+            <i class="fa-solid fa-magnifying-glass"></i> Filtrar
+        </button>
     </div>
 </form>
 
-<!-- Tabla de Pedidos -->
+<!-- 4. Tabla de Pedidos -->
 <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
     <div class="overflow-x-auto">
         <table class="w-full text-sm text-left">
-            <thead class="pb-table-head text-xs uppercase tracking-wider">
+            <thead class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-400 uppercase tracking-wider">
                 <tr>
-                    <th class="px-4 py-3">Folio</th>
-                    <th class="px-4 py-3">Cliente</th>
-                    <th class="px-4 py-3">Fecha</th>
-                    <th class="px-4 py-3">Origen</th>
-                    <th class="px-4 py-3">Avance</th>
-                    <th class="px-4 py-3">Estado</th>
-                    <th class="px-4 py-3 text-right">Acciones</th>
+                    <th class="px-5 py-3.5">Folio</th>
+                    <th class="px-5 py-3.5">Cliente</th>
+                    <th class="px-5 py-3.5">Fecha</th>
+                    <th class="px-5 py-3.5">Origen</th>
+                    <th class="px-5 py-3.5">Avance</th>
+                    <th class="px-5 py-3.5">Estado</th>
+                    <th class="px-5 py-3.5 text-right">Acciones</th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-slate-100">
                 <?php if ($pedidos_res->num_rows === 0): ?>
                     <tr>
-                        <td colspan="7" class="px-4 py-10 text-center text-slate-400">
+                        <td colspan="7" class="px-5 py-10 text-center text-slate-400">
                             No se encontraron pedidos con los filtros actuales.
                         </td>
                     </tr>
@@ -238,40 +266,40 @@ $estado_badges = [
                         $pct = min(100, round(($ent / $tot) * 100));
                         $badge = $estado_badges[$p['estado']] ?? 'bg-slate-100 text-slate-600';
                     ?>
-                        <tr class="hover:bg-slate-50 transition">
-                            <td class="px-4 py-3 font-bold pb-title whitespace-nowrap">
+                        <tr class="hover:bg-slate-50/70 transition">
+                            <td class="px-5 py-3.5 font-bold pb-subtitle whitespace-nowrap">
                                 <?= htmlspecialchars($p['folio_pedido']) ?>
                             </td>
-                            <td class="px-4 py-3">
-                                <div class="font-semibold text-slate-800"><?= htmlspecialchars($p['nombre_negocio'] ?: 'Sin cliente') ?></div>
+                            <td class="px-5 py-3.5">
+                                <div class="font-bold text-slate-800"><?= htmlspecialchars($p['nombre_negocio'] ?: 'Sin cliente') ?></div>
                                 <?php if (!empty($p['contacto'])): ?>
                                     <div class="text-xs text-slate-400"><?= htmlspecialchars($p['contacto']) ?></div>
                                 <?php endif; ?>
                             </td>
-                            <td class="px-4 py-3 text-xs text-slate-600 whitespace-nowrap">
+                            <td class="px-5 py-3.5 text-xs text-slate-600 whitespace-nowrap">
                                 <?= date('d/m/Y H:i', strtotime($p['fecha_pedido'])) ?>
                             </td>
-                            <td class="px-4 py-3 text-xs font-semibold text-slate-600 whitespace-nowrap">
+                            <td class="px-5 py-3.5 text-xs font-medium text-slate-600 whitespace-nowrap">
                                 <?= htmlspecialchars($origen_labels[$p['origen']] ?? $p['origen']) ?>
                             </td>
-                            <td class="px-4 py-3 min-w-[140px]">
+                            <td class="px-5 py-3.5 min-w-[140px]">
                                 <div class="flex justify-between text-xs font-bold mb-1">
                                     <span class="text-slate-700"><?= $ent ?> / <?= intval($p['total_piezas']) ?> pzas</span>
                                     <span class="text-slate-400"><?= $pct ?>%</span>
                                 </div>
-                                <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                                <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
                                     <div class="h-full rounded-full" style="width: <?= $pct ?>%; background-color: var(--pb-turquoise);"></div>
                                 </div>
                             </td>
-                            <td class="px-4 py-3 whitespace-nowrap">
-                                <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold uppercase <?= $badge ?>">
+                            <td class="px-5 py-3.5 whitespace-nowrap">
+                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase <?= $badge ?>">
                                     <?= htmlspecialchars($p['estado']) ?>
                                 </span>
                             </td>
-                            <td class="px-4 py-3 text-right whitespace-nowrap">
+                            <td class="px-5 py-3.5 text-right whitespace-nowrap">
                                 <div class="inline-flex items-center gap-1.5">
                                     <button type="button" onclick="verDetallePedido(<?= intval($p['id']) ?>)"
-                                            class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition" title="Ver detalle">
+                                            class="w-8 h-8 inline-flex items-center justify-center rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs transition" title="Ver detalle">
                                         <i class="fa-solid fa-eye"></i>
                                     </button>
                                     <?php if (in_array($p['estado'], ['pendiente', 'parcial'], true) && $pen > 0): ?>
@@ -284,7 +312,7 @@ $estado_badges = [
                                             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf_pedidos) ?>">
                                             <input type="hidden" name="accion" value="cancelar_pedido">
                                             <input type="hidden" name="pedido_id" value="<?= intval($p['id']) ?>">
-                                            <button type="submit" class="px-2.5 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-xs font-bold transition" title="Cancelar pedido">
+                                            <button type="submit" class="w-8 h-8 inline-flex items-center justify-center rounded-lg bg-slate-100 hover:bg-red-100 text-slate-500 hover:text-red-600 text-xs transition" title="Cancelar pedido">
                                                 <i class="fa-solid fa-ban"></i>
                                             </button>
                                         </form>
@@ -303,9 +331,9 @@ $estado_badges = [
 <!-- Modal: Nuevo Pedido -->
 <div id="modal-nuevo-pedido" class="hidden fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl shadow-xl w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden">
-        <div class="pb-table-head px-5 py-4 flex items-center justify-between">
-            <h3 class="font-bold text-base"><i class="fa-solid fa-box-open mr-2"></i>Nuevo Pedido</h3>
-            <button type="button" onclick="cerrarModalNuevoPedido()" class="text-white/80 hover:text-white text-lg">
+        <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+            <h3 class="font-bold text-base pb-title"><i class="fa-solid fa-box-open mr-2"></i>Nuevo Pedido</h3>
+            <button type="button" onclick="cerrarModalNuevoPedido()" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-red-100 text-slate-600 hover:text-red-600 transition">
                 <i class="fa-solid fa-xmark"></i>
             </button>
         </div>
@@ -346,7 +374,7 @@ $estado_badges = [
 
                 <div>
                     <div class="flex items-center justify-between mb-2">
-                        <label class="text-xs font-bold pb-title uppercase tracking-wider">Productos del pedido</label>
+                        <label class="text-xs font-bold text-slate-700 uppercase tracking-wider">Productos del pedido</label>
                         <button type="button" onclick="agregarFilaProducto()"
                                 class="pb-badge-turquoise px-3 py-1 rounded-lg text-xs font-bold transition">
                             <i class="fa-solid fa-plus mr-1"></i> Agregar modelo
@@ -357,7 +385,7 @@ $estado_badges = [
             </div>
 
             <div class="px-5 py-4 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                <div class="text-sm font-bold pb-title">
+                <div class="text-sm font-bold text-slate-800">
                     Total: <span id="resumen-piezas">0</span> piezas &nbsp;|&nbsp; Est. $<span id="resumen-monto">0.00</span>
                 </div>
                 <div class="flex gap-2 justify-end">
@@ -376,9 +404,9 @@ $estado_badges = [
 <!-- Modal: Detalle de Pedido -->
 <div id="modal-detalle-pedido" class="hidden fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl shadow-xl w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden">
-        <div class="pb-table-head px-5 py-4 flex items-center justify-between">
-            <h3 id="det-titulo" class="font-bold text-base">Detalle del Pedido</h3>
-            <button type="button" onclick="cerrarModalDetalle()" class="text-white/80 hover:text-white text-lg">
+        <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+            <h3 id="det-titulo" class="font-bold text-base pb-title">Detalle del Pedido</h3>
+            <button type="button" onclick="cerrarModalDetalle()" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-red-100 text-slate-600 hover:text-red-600 transition">
                 <i class="fa-solid fa-xmark"></i>
             </button>
         </div>
@@ -488,14 +516,14 @@ function verDetallePedido(id) {
             html += `
                 <div class="overflow-x-auto border border-slate-200 rounded-xl">
                     <table class="w-full text-xs text-left">
-                        <thead class="pb-table-head">
+                        <thead class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-400 uppercase">
                             <tr>
-                                <th class="px-3 py-2">Modelo</th>
-                                <th class="px-3 py-2 text-center">Stock</th>
-                                <th class="px-3 py-2 text-center">Ped.</th>
-                                <th class="px-3 py-2 text-center">Ent.</th>
-                                <th class="px-3 py-2 text-center">Pend.</th>
-                                <th class="px-3 py-2">Producción</th>
+                                <th class="px-3 py-2.5">Modelo</th>
+                                <th class="px-3 py-2.5 text-center">Stock</th>
+                                <th class="px-3 py-2.5 text-center">Ped.</th>
+                                <th class="px-3 py-2.5 text-center">Ent.</th>
+                                <th class="px-3 py-2.5 text-center">Pend.</th>
+                                <th class="px-3 py-2.5">Producción</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100">
