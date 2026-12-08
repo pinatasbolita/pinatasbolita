@@ -421,6 +421,7 @@ $estado_badges = [
 
 <script>
 const PB_PRODUCTOS = <?= json_encode($productos_arr, JSON_UNESCAPED_UNICODE) ?>;
+let DETALLE_ACTUAL = null;
 
 function abrirModalNuevoPedido() {
     const cont = document.getElementById('contenedor-partidas');
@@ -484,6 +485,10 @@ function cerrarModalDetalle() {
     document.getElementById('modal-detalle-pedido').classList.add('hidden');
 }
 
+function fmtDinero(v) {
+    return '$' + Number(v || 0).toLocaleString('es-MX', {minimumFractionDigits: 0, maximumFractionDigits: 0});
+}
+
 function verDetallePedido(id) {
     const modal = document.getElementById('modal-detalle-pedido');
     const cuerpo = document.getElementById('det-cuerpo');
@@ -498,33 +503,22 @@ function verDetallePedido(id) {
                 cuerpo.innerHTML = '<div class="text-red-600 font-bold">' + escapeHtml(data.error || 'Error') + '</div>';
                 return;
             }
+            DETALLE_ACTUAL = data;
             const p = data.pedido;
             document.getElementById('det-titulo').textContent = 'Pedido ' + p.folio_pedido;
 
-            // Calcular disponibilidad real para este pedido (piezas, personajes y monto)
-            let pzasDispHoy = 0;
-            let persDispHoy = 0;
-            let persPendTot = 0;
-            let montoDispHoy = 0;
             let montoPendTot = 0;
-
+            let persPendTot = 0;
             data.items.forEach(it => {
-                const stock = Math.max(0, parseInt(it.cantidad_disponible || 0, 10));
-                const pend  = Math.max(0, parseInt(it.cantidad_pendiente || 0, 10));
+                const pend = Math.max(0, parseInt(it.cantidad_pendiente || 0, 10));
                 const precio = parseFloat(it.precio_unitario || 0) > 0 ? parseFloat(it.precio_unitario) : 300;
                 if (pend > 0) {
                     persPendTot++;
-                    const surtible = Math.min(stock, pend);
-                    if (surtible > 0) {
-                        persDispHoy++;
-                        pzasDispHoy += surtible;
-                        montoDispHoy += surtible * precio;
-                    }
                     montoPendTot += pend * precio;
                 }
             });
 
-            const fmtDinero = v => '$' + v.toLocaleString('es-MX', {minimumFractionDigits: 0, maximumFractionDigits: 0});
+            const activo = (p.estado === 'pendiente' || p.estado === 'parcial') && parseInt(p.total_pendientes || 0, 10) > 0;
 
             let html = `
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-4 bg-slate-50 p-3.5 rounded-xl border border-slate-200 text-xs">
@@ -539,14 +533,14 @@ function verDetallePedido(id) {
                         <div class="text-slate-500 mt-0.5">${p.total_pendientes} pzas pendientes (${fmtDinero(montoPendTot)})</div>
                     </div>
                     <div>
-                        <span class="text-slate-400 font-bold block">DISPONIBLE HOY (PIEZAS)</span>
-                        <strong class="text-emerald-600 text-sm">${pzasDispHoy} pzas listas</strong>
-                        <div class="text-slate-500 mt-0.5">${persDispHoy} de ${persPendTot} personajes con stock</div>
+                        <span class="text-slate-400 font-bold block">SELECCIONADO PARA SURTIR</span>
+                        <strong id="det-pzas-disp" class="text-emerald-600 text-sm">0 pzas listas</strong>
+                        <div id="det-pers-disp" class="text-slate-500 mt-0.5">0 de ${persPendTot} personajes</div>
                     </div>
                     <div>
-                        <span class="text-slate-400 font-bold block">DISPONIBLE HOY (MONTO)</span>
-                        <strong class="text-emerald-600 text-sm">${fmtDinero(montoDispHoy)}</strong>
-                        <div class="text-slate-500 mt-0.5">${pzasDispHoy < parseInt(p.total_pendientes, 10) && pzasDispHoy > 0 ? 'Listo para entrega parcial' : (pzasDispHoy >= parseInt(p.total_pendientes, 10) && parseInt(p.total_pendientes, 10) > 0 ? 'Listo para surtir completo' : 'Sin stock para surtir')}</div>
+                        <span class="text-slate-400 font-bold block">MONTO A SURTIR HOY</span>
+                        <strong id="det-monto-disp" class="text-emerald-600 text-sm">$0</strong>
+                        <div id="det-msg-disp" class="text-slate-500 mt-0.5">Marca o desmarca modelos</div>
                     </div>
                 </div>
             `;
@@ -559,6 +553,9 @@ function verDetallePedido(id) {
                     <table class="w-full text-xs text-left">
                         <thead class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-400 uppercase">
                             <tr>
+                                <th class="px-3 py-2.5 text-center w-9">
+                                    ${activo ? '<input type="checkbox" id="chk-surtir-todos" checked onchange="toggleTodosSurtir(this.checked)" class="rounded border-slate-300 cursor-pointer" title="Seleccionar todos los disponibles">' : ''}
+                                </th>
                                 <th class="px-3 py-2.5">Modelo</th>
                                 <th class="px-3 py-2.5 text-center">Stock</th>
                                 <th class="px-3 py-2.5 text-center">Ped.</th>
@@ -572,10 +569,13 @@ function verDetallePedido(id) {
                         <tbody class="divide-y divide-slate-100">
             `;
             data.items.forEach(it => {
-                const stock   = Math.max(0, parseInt(it.cantidad_disponible || 0, 10));
-                const pend    = Math.max(0, parseInt(it.cantidad_pendiente || 0, 10));
-                const globalD = parseInt(it.demanda_global || 0, 10);
-                const enProd  = parseInt(it.en_produccion || 0, 10);
+                const stock    = Math.max(0, parseInt(it.cantidad_disponible || 0, 10));
+                const pend     = Math.max(0, parseInt(it.cantidad_pendiente || 0, 10));
+                const globalD  = parseInt(it.demanda_global || 0, 10);
+                const enProd   = parseInt(it.en_produccion || 0, 10);
+                const precio   = parseFloat(it.precio_unitario || 0) > 0 ? parseFloat(it.precio_unitario) : 300;
+                const surtible = Math.min(stock, pend);
+                const puedeSurtir = activo && surtible > 0;
 
                 let estatusBadge = '';
                 if (p.estado === 'cancelado') {
@@ -595,8 +595,15 @@ function verDetallePedido(id) {
                     ? `<span class="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 font-bold">${enProd} pzas</span>`
                     : '<span class="text-slate-300">—</span>';
 
+                const chkCell = puedeSurtir
+                    ? `<input type="checkbox" class="chk-surtir-item rounded border-slate-300 cursor-pointer" checked
+                              data-pid="${it.producto_id}" data-surtible="${surtible}" data-precio="${precio}"
+                              onchange="recalcularSeleccionDetalle()">`
+                    : `<input type="checkbox" disabled class="rounded border-slate-200 opacity-40">`;
+
                 html += `
-                    <tr>
+                    <tr class="hover:bg-slate-50/60">
+                        <td class="px-3 py-2.5 text-center">${chkCell}</td>
                         <td class="px-3 py-2.5 font-semibold text-slate-800">${escapeHtml(it.producto_nombre)}</td>
                         <td class="px-3 py-2.5 text-center font-bold ${stock >= pend ? 'text-emerald-600' : (stock > 0 ? 'text-amber-600' : 'text-red-600')}">${stock}</td>
                         <td class="px-3 py-2.5 text-center">${it.cantidad_pedida}</td>
@@ -611,27 +618,87 @@ function verDetallePedido(id) {
             html += '</tbody></table></div>';
             cuerpo.innerHTML = html;
 
-            let fHtml = '<button type="button" onclick="cerrarModalDetalle()" class="px-4 py-2 rounded-xl bg-slate-200 text-slate-700 text-sm font-bold">Cerrar</button>';
-            const totPend = parseInt(p.total_pendientes || 0, 10);
-            if ((p.estado === 'pendiente' || p.estado === 'parcial') && totPend > 0) {
-                let btnSurtir = '';
-                if (pzasDispHoy > 0 && pzasDispHoy < totPend) {
-                    btnSurtir = `<a href="index.php?modulo=ventas&pedido_id=${p.id}" class="pb-btn-primary px-4 py-2 rounded-xl text-sm font-bold"><i class="fa-solid fa-truck-fast mr-1"></i> Entrega parcial (${pzasDispHoy} pzas)</a>`;
-                } else if (pzasDispHoy >= totPend) {
-                    btnSurtir = `<a href="index.php?modulo=ventas&pedido_id=${p.id}" class="pb-btn-primary px-4 py-2 rounded-xl text-sm font-bold"><i class="fa-solid fa-cart-shopping mr-1"></i> Surtir completo (${pzasDispHoy} pzas)</a>`;
-                } else {
-                    btnSurtir = `<a href="index.php?modulo=ventas&pedido_id=${p.id}" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-500 text-sm font-bold" title="No hay stock disponible aún"><i class="fa-solid fa-cart-shopping mr-1"></i> Surtir en Ventas</a>`;
-                }
-                fHtml = `
-                    <a href="index.php?modulo=produccion" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold"><i class="fa-solid fa-hammer mr-1"></i> Ir a Producción</a>
-                    ${btnSurtir}
-                ` + fHtml;
-            }
-            footer.innerHTML = fHtml;
+            recalcularSeleccionDetalle();
         })
         .catch(() => {
             cuerpo.innerHTML = '<div class="text-red-600 font-bold">Error de conexión al cargar el detalle.</div>';
         });
+}
+
+function toggleTodosSurtir(marcar) {
+    document.querySelectorAll('.chk-surtir-item').forEach(chk => {
+        chk.checked = marcar;
+    });
+    recalcularSeleccionDetalle();
+}
+
+function recalcularSeleccionDetalle() {
+    if (!DETALLE_ACTUAL) return;
+    const p = DETALLE_ACTUAL.pedido;
+    const totPend = parseInt(p.total_pendientes || 0, 10);
+    const activo = (p.estado === 'pendiente' || p.estado === 'parcial') && totPend > 0;
+
+    let persPendTot = 0;
+    DETALLE_ACTUAL.items.forEach(it => {
+        if (parseInt(it.cantidad_pendiente || 0, 10) > 0) persPendTot++;
+    });
+
+    const checks = Array.from(document.querySelectorAll('.chk-surtir-item'));
+    let pzasSel = 0, persSel = 0, montoSel = 0;
+    const selectedIds = [];
+
+    checks.forEach(chk => {
+        if (chk.checked) {
+            const s = parseInt(chk.dataset.surtible || 0, 10);
+            const pr = parseFloat(chk.dataset.precio || 300);
+            pzasSel += s;
+            persSel++;
+            montoSel += s * pr;
+            selectedIds.push(chk.dataset.pid);
+        }
+    });
+
+    const chkTodos = document.getElementById('chk-surtir-todos');
+    if (chkTodos && checks.length > 0) {
+        chkTodos.checked = (persSel === checks.length);
+    }
+
+    const elPzas  = document.getElementById('det-pzas-disp');
+    const elPers  = document.getElementById('det-pers-disp');
+    const elMonto = document.getElementById('det-monto-disp');
+    const elMsg   = document.getElementById('det-msg-disp');
+
+    if (elPzas)  elPzas.textContent  = pzasSel + ' pzas listas';
+    if (elPers)  elPers.textContent  = persSel + ' de ' + persPendTot + ' personajes seleccionados';
+    if (elMonto) elMonto.textContent = fmtDinero(montoSel);
+    if (elMsg) {
+        if (pzasSel === 0) {
+            elMsg.textContent = 'Ningún modelo seleccionado';
+        } else if (pzasSel < totPend) {
+            elMsg.textContent = 'Listo para entrega parcial';
+        } else {
+            elMsg.textContent = 'Listo para surtir completo';
+        }
+    }
+
+    const footer = document.getElementById('det-footer');
+    let fHtml = '<button type="button" onclick="cerrarModalDetalle()" class="px-4 py-2 rounded-xl bg-slate-200 text-slate-700 text-sm font-bold">Cerrar</button>';
+    if (activo) {
+        const prodParam = selectedIds.length > 0 ? '&productos=' + encodeURIComponent(selectedIds.join(',')) : '';
+        let btnSurtir = '';
+        if (pzasSel > 0 && pzasSel < totPend) {
+            btnSurtir = `<a href="index.php?modulo=ventas&pedido_id=${p.id}${prodParam}" class="pb-btn-primary px-4 py-2 rounded-xl text-sm font-bold"><i class="fa-solid fa-truck-fast mr-1"></i> Entrega parcial (${pzasSel} pzas)</a>`;
+        } else if (pzasSel >= totPend && pzasSel > 0) {
+            btnSurtir = `<a href="index.php?modulo=ventas&pedido_id=${p.id}${prodParam}" class="pb-btn-primary px-4 py-2 rounded-xl text-sm font-bold"><i class="fa-solid fa-cart-shopping mr-1"></i> Surtir completo (${pzasSel} pzas)</a>`;
+        } else {
+            btnSurtir = `<span class="px-4 py-2 rounded-xl bg-slate-100 text-slate-400 text-sm font-bold cursor-not-allowed"><i class="fa-solid fa-cart-shopping mr-1"></i> Selecciona al menos 1 modelo</span>`;
+        }
+        fHtml = `
+            <a href="index.php?modulo=produccion" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold"><i class="fa-solid fa-hammer mr-1"></i> Ir a Producción</a>
+            ${btnSurtir}
+        ` + fHtml;
+    }
+    footer.innerHTML = fHtml;
 }
 
 function escapeHtml(str) {
