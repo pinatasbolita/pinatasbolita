@@ -1447,6 +1447,7 @@ function quitarPartidaPedido(detalleId, pendActual, entActual, nombreModelo) {
                 alert(res.error || 'No se pudo quitar la partida.');
                 return;
             }
+            alert(res.mensaje || 'Se eliminó un personaje del pedido.');
             verDetallePedido(PEDIDO_ID_ACTUAL);
         })
         .catch(() => alert('Error de conexión al quitar la partida.'));

@@ -58,6 +58,124 @@ function recalcularTotalesPedido(mysqli $conexion, int $pedido_id): void {
     $stmt_u->close();
 }
 
+function registrarAuditoriaPedido(mysqli $conexion, string $accion_audit, string $descripcion): void {
+    $candidatas = ['auditoria', 'auditoria_logs', 'bitacora_auditoria'];
+    $tabla = null;
+    foreach ($candidatas as $t) {
+        $t_esc = $conexion->real_escape_string($t);
+        $chk = $conexion->query("SHOW TABLES LIKE '{$t_esc}'");
+        if ($chk && $chk->num_rows > 0) {
+            $tabla = $t;
+            break;
+        }
+    }
+    if (!$tabla) {
+        return;
+    }
+
+    $cols_res = $conexion->query("SHOW COLUMNS FROM `{$tabla}`");
+    if (!$cols_res) {
+        return;
+    }
+    $cols = [];
+    while ($c = $cols_res->fetch_assoc()) {
+        $cols[$c['Field']] = true;
+    }
+
+    $uid = intval($_SESSION['usuario_id'] ?? $_SESSION['id'] ?? 0);
+    $unom = trim((string)($_SESSION['usuario_nombre'] ?? $_SESSION['nombre'] ?? $_SESSION['usuario'] ?? ''));
+    $ip = substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45);
+
+    $insert_cols = [];
+    $types = '';
+    $vals = [];
+
+    if (isset($cols['modulo'])) {
+        $insert_cols[] = '`modulo`';
+        $types .= 's';
+        $vals[] = 'pedidos';
+    }
+    if (isset($cols['accion'])) {
+        $insert_cols[] = '`accion`';
+        $types .= 's';
+        $vals[] = $accion_audit;
+    }
+    if (isset($cols['descripcion'])) {
+        $insert_cols[] = '`descripcion`';
+        $types .= 's';
+        $vals[] = $descripcion;
+    } elseif (isset($cols['detalle'])) {
+        $insert_cols[] = '`detalle`';
+        $types .= 's';
+        $vals[] = $descripcion;
+    } elseif (isset($cols['mensaje'])) {
+        $insert_cols[] = '`mensaje`';
+        $types .= 's';
+        $vals[] = $descripcion;
+    }
+
+    if (isset($cols['usuario_id']) && $uid > 0) {
+        $insert_cols[] = '`usuario_id`';
+        $types .= 'i';
+        $vals[] = $uid;
+    }
+    if (isset($cols['usuario']) && $unom !== '') {
+        $insert_cols[] = '`usuario`';
+        $types .= 's';
+        $vals[] = $unom;
+    } elseif (isset($cols['usuario_nombre']) && $unom !== '') {
+        $insert_cols[] = '`usuario_nombre`';
+        $types .= 's';
+        $vals[] = $unom;
+    }
+
+    if (isset($cols['ip']) && $ip !== '') {
+        $insert_cols[] = '`ip`';
+        $types .= 's';
+        $vals[] = $ip;
+    } elseif (isset($cols['ip_address']) && $ip !== '') {
+        $insert_cols[] = '`ip_address`';
+        $types .= 's';
+        $vals[] = $ip;
+    }
+
+    if (empty($insert_cols)) {
+        return;
+    }
+
+    $placeholders = implode(', ', array_fill(0, count($insert_cols), '?'));
+    $sql = "INSERT INTO `{$tabla}` (" . implode(', ', $insert_cols) . ") VALUES ({$placeholders})";
+    $stmt = $conexion->prepare($sql);
+    if ($stmt) {
+        $stmt->bind_param($types, ...$vals);
+        $stmt->execute();
+        $stmt->close();
+    }
+}
+
+function obtenerFolioYProducto(mysqli $conexion, int $pedido_id, int $producto_id): array {
+    $folio = '#' . $pedido_id;
+    $prod = '#' . $producto_id;
+
+    $sp = $conexion->prepare("SELECT folio_pedido FROM pedidos WHERE id = ? LIMIT 1");
+    if ($sp) {
+        $sp->bind_param("i", $pedido_id);
+        $sp->execute();
+        if ($r = $sp->get_result()->fetch_assoc()) $folio = $r['folio_pedido'] ?: $folio;
+        $sp->close();
+    }
+
+    $spr = $conexion->prepare("SELECT nombre FROM productos WHERE id = ? LIMIT 1");
+    if ($spr) {
+        $spr->bind_param("i", $producto_id);
+        $spr->execute();
+        if ($r = $spr->get_result()->fetch_assoc()) $prod = $r['nombre'] ?: $prod;
+        $spr->close();
+    }
+
+    return [$folio, $prod];
+}
+
 // ─── GET: Obtener detalle de un pedido (JSON para modal) ────
 if ($_SERVER['REQUEST_METHOD'] === 'GET' && $accion === 'detalle') {
     header('Content-Type: application/json; charset=utf-8');
@@ -214,6 +332,12 @@ if ($accion === 'crear_pedido') {
         }
         $stmt_det->close();
 
+        registrarAuditoriaPedido(
+            $conexion,
+            'crear_pedido',
+            "Creó el pedido {$folio} con {$total_piezas} piezas (" . count($partidas) . " modelos, origen {$origen})."
+        );
+
         $conexion->commit();
         header('Location: index.php?modulo=pedidos&ok=creado&folio=' . urlencode($folio));
         exit();
@@ -238,7 +362,7 @@ if ($accion === 'editar_partida') {
     $conexion->begin_transaction();
     try {
         $stmt = $conexion->prepare("
-            SELECT pd.id, pd.pedido_id, pd.cantidad_pedida, pd.cantidad_entregada, pd.cantidad_cancelada, p.estado
+            SELECT pd.id, pd.pedido_id, pd.producto_id, pd.cantidad_pedida, pd.cantidad_entregada, pd.cantidad_cancelada, p.estado
             FROM pedido_detalle pd
             JOIN pedidos p ON pd.pedido_id = p.id
             WHERE pd.id = ? AND p.deleted_at IS NULL
@@ -256,6 +380,7 @@ if ($accion === 'editar_partida') {
             throw new Exception('No se puede editar un pedido cancelado');
         }
 
+        $ped_anterior = intval($det['cantidad_pedida']);
         $ent = intval($det['cantidad_entregada']);
         $can = intval($det['cantidad_cancelada']);
         if ($nueva_cant < ($ent + $can)) {
@@ -279,10 +404,18 @@ if ($accion === 'editar_partida') {
         $stmt_u->close();
 
         $pedido_id = intval($det['pedido_id']);
+        $producto_id = intval($det['producto_id']);
         recalcularTotalesPedido($conexion, $pedido_id);
 
+        [$folio, $nom_prod] = obtenerFolioYProducto($conexion, $pedido_id, $producto_id);
+        registrarAuditoriaPedido(
+            $conexion,
+            'editar_partida_pedido',
+            "Modificó cantidad de '{$nom_prod}' en pedido {$folio}: {$ped_anterior} -> {$nueva_cant} pedidas (pendientes: {$nueva_pend})."
+        );
+
         $conexion->commit();
-        echo json_encode(['ok' => true, 'pedido_id' => $pedido_id]);
+        echo json_encode(['ok' => true, 'pedido_id' => $pedido_id, 'mensaje' => 'Cantidad actualizada en el pedido.']);
         exit();
     } catch (Exception $e) {
         $conexion->rollback();
@@ -304,7 +437,7 @@ if ($accion === 'quitar_partida') {
     $conexion->begin_transaction();
     try {
         $stmt = $conexion->prepare("
-            SELECT pd.id, pd.pedido_id, pd.cantidad_pedida, pd.cantidad_entregada,
+            SELECT pd.id, pd.pedido_id, pd.producto_id, pd.cantidad_pedida, pd.cantidad_entregada,
                    pd.cantidad_pendiente, pd.cantidad_cancelada, p.estado
             FROM pedido_detalle pd
             JOIN pedidos p ON pd.pedido_id = p.id
@@ -327,12 +460,8 @@ if ($accion === 'quitar_partida') {
 
         $ent = intval($det['cantidad_entregada']);
         $nueva_can = intval($det['cantidad_cancelada']) + $pend;
-        $nueva_ped = ($ent === 0) ? $ent : intval($det['cantidad_pedida']);
+        $nueva_ped = ($ent === 0) ? 0 : intval($det['cantidad_pedida']);
         $nuevo_est = ($ent > 0) ? 'completado' : 'cancelado';
-
-        if ($ent === 0) {
-            $nueva_ped = 0;
-        }
 
         $stmt_u = $conexion->prepare("
             UPDATE pedido_detalle
@@ -349,10 +478,18 @@ if ($accion === 'quitar_partida') {
         $stmt_u->close();
 
         $pedido_id = intval($det['pedido_id']);
+        $producto_id = intval($det['producto_id']);
         recalcularTotalesPedido($conexion, $pedido_id);
 
+        [$folio, $nom_prod] = obtenerFolioYProducto($conexion, $pedido_id, $producto_id);
+        registrarAuditoriaPedido(
+            $conexion,
+            'quitar_partida_pedido',
+            "Eliminó/canceló {$pend} piezas pendientes de '{$nom_prod}' en pedido {$folio} (entregadas conservadas: {$ent})."
+        );
+
         $conexion->commit();
-        echo json_encode(['ok' => true, 'pedido_id' => $pedido_id]);
+        echo json_encode(['ok' => true, 'pedido_id' => $pedido_id, 'mensaje' => 'Se eliminó un personaje del pedido.']);
         exit();
     } catch (Exception $e) {
         $conexion->rollback();
@@ -429,8 +566,15 @@ if ($accion === 'agregar_partida') {
 
         recalcularTotalesPedido($conexion, $pedido_id);
 
+        [$folio, $nom_prod] = obtenerFolioYProducto($conexion, $pedido_id, $producto_id);
+        registrarAuditoriaPedido(
+            $conexion,
+            'agregar_partida_pedido',
+            "Agregó {$cantidad} piezas de '{$nom_prod}' al pedido {$folio}."
+        );
+
         $conexion->commit();
-        echo json_encode(['ok' => true, 'pedido_id' => $pedido_id]);
+        echo json_encode(['ok' => true, 'pedido_id' => $pedido_id, 'mensaje' => 'Personaje agregado al pedido.']);
         exit();
     } catch (Exception $e) {
         $conexion->rollback();
@@ -473,6 +617,13 @@ if ($accion === 'cancelar_pedido') {
             throw new Exception($stmt_p->error);
         }
         $stmt_p->close();
+
+        [$folio, $_] = obtenerFolioYProducto($conexion, $pedido_id, 0);
+        registrarAuditoriaPedido(
+            $conexion,
+            'cancelar_pedido',
+            "Canceló el pedido {$folio} (se conservó el historial de entregas)."
+        );
 
         $conexion->commit();
         header('Location: index.php?modulo=pedidos&ok=cancelado');
