@@ -489,10 +489,61 @@ function fmtDinero(v) {
     return '$' + Number(v || 0).toLocaleString('es-MX', {minimumFractionDigits: 0, maximumFractionDigits: 0});
 }
 
+function renderFilaItem(it, estadoPedido, activo, esPendiente) {
+    const stock    = Math.max(0, parseInt(it.cantidad_disponible || 0, 10));
+    const pend     = Math.max(0, parseInt(it.cantidad_pendiente || 0, 10));
+    const globalD  = parseInt(it.demanda_global || 0, 10);
+    const enProd   = parseInt(it.en_produccion || 0, 10);
+    const precio   = parseFloat(it.precio_unitario || 0) > 0 ? parseFloat(it.precio_unitario) : 300;
+    const surtible = Math.min(stock, pend);
+    const puedeSurtir = activo && esPendiente && surtible > 0;
+
+    let estatusBadge = '';
+    if (estadoPedido === 'cancelado') {
+        estatusBadge = '<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 font-bold">Cancelado</span>';
+    } else if (!esPendiente || pend <= 0) {
+        estatusBadge = '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-bold">Entregado</span>';
+    } else if (stock >= pend) {
+        estatusBadge = '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-bold">Disponible</span>';
+    } else if (stock > 0) {
+        const faltan = pend - stock;
+        estatusBadge = `<span class="px-2 py-0.5 rounded-full pb-badge-turquoise font-bold">Parcial (faltan ${faltan})</span>`;
+    } else {
+        estatusBadge = `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold">Sin stock (faltan ${pend})</span>`;
+    }
+
+    const enProdCell = enProd > 0
+        ? `<span class="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 font-bold">${enProd} pzas</span>`
+        : '<span class="text-slate-300">—</span>';
+
+    const chkCell = puedeSurtir
+        ? `<input type="checkbox" class="chk-surtir-item rounded border-slate-300 cursor-pointer" checked
+                  data-pid="${it.producto_id}" data-surtible="${surtible}" data-precio="${precio}"
+                  onchange="recalcularSeleccionDetalle()">`
+        : `<input type="checkbox" disabled class="rounded border-slate-200 opacity-40">`;
+
+    const stockClass = !esPendiente
+        ? 'text-slate-500'
+        : (stock >= pend ? 'text-emerald-600' : (stock > 0 ? 'text-amber-600' : 'text-red-600'));
+
+    return `
+        <tr class="${esPendiente ? 'hover:bg-slate-50/60' : 'bg-slate-50/40 text-slate-500'}">
+            <td class="px-3 py-2 text-center">${chkCell}</td>
+            <td class="px-3 py-2 font-semibold ${esPendiente ? 'text-slate-800' : 'text-slate-600'}">${escapeHtml(it.producto_nombre)}</td>
+            <td class="px-3 py-2 text-center font-bold ${stockClass}">${stock}</td>
+            <td class="px-3 py-2 text-center">${it.cantidad_pedida}</td>
+            <td class="px-3 py-2 text-center">${it.cantidad_entregada}</td>
+            <td class="px-3 py-2 text-center font-bold ${pend > 0 ? 'pb-subtitle' : 'text-slate-400'}">${pend}</td>
+            <td class="px-3 py-2 text-center font-bold text-slate-700">${esPendiente ? globalD : '—'}</td>
+            <td class="px-3 py-2 text-center">${esPendiente ? enProdCell : '<span class="text-slate-300">—</span>'}</td>
+            <td class="px-3 py-2 whitespace-nowrap">${estatusBadge}</td>
+        </tr>
+    `;
+}
+
 function verDetallePedido(id) {
     const modal = document.getElementById('modal-detalle-pedido');
     const cuerpo = document.getElementById('det-cuerpo');
-    const footer = document.getElementById('det-footer');
     cuerpo.innerHTML = '<div class="py-8 text-center text-slate-400">Cargando detalle...</div>';
     modal.classList.remove('hidden');
 
@@ -507,15 +558,15 @@ function verDetallePedido(id) {
             const p = data.pedido;
             document.getElementById('det-titulo').textContent = 'Pedido ' + p.folio_pedido;
 
+            const cmpAlf = (a, b) => String(a.producto_nombre || '').localeCompare(String(b.producto_nombre || ''), 'es', {sensitivity: 'base'});
+            const pendientesItems = data.items.filter(it => Math.max(0, parseInt(it.cantidad_pendiente || 0, 10)) > 0).sort(cmpAlf);
+            const entregadosItems = data.items.filter(it => Math.max(0, parseInt(it.cantidad_pendiente || 0, 10)) <= 0).sort(cmpAlf);
+
             let montoPendTot = 0;
-            let persPendTot = 0;
-            data.items.forEach(it => {
+            pendientesItems.forEach(it => {
                 const pend = Math.max(0, parseInt(it.cantidad_pendiente || 0, 10));
                 const precio = parseFloat(it.precio_unitario || 0) > 0 ? parseFloat(it.precio_unitario) : 300;
-                if (pend > 0) {
-                    persPendTot++;
-                    montoPendTot += pend * precio;
-                }
+                montoPendTot += pend * precio;
             });
 
             const activo = (p.estado === 'pendiente' || p.estado === 'parcial') && parseInt(p.total_pendientes || 0, 10) > 0;
@@ -535,7 +586,7 @@ function verDetallePedido(id) {
                     <div>
                         <span class="text-slate-400 font-bold block">SELECCIONADO PARA SURTIR</span>
                         <strong id="det-pzas-disp" class="text-emerald-600 text-sm">0 pzas listas</strong>
-                        <div id="det-pers-disp" class="text-slate-500 mt-0.5">0 de ${persPendTot} personajes</div>
+                        <div id="det-pers-disp" class="text-slate-500 mt-0.5">0 de ${pendientesItems.length} personajes</div>
                     </div>
                     <div>
                         <span class="text-slate-400 font-bold block">MONTO A SURTIR HOY</span>
@@ -548,76 +599,60 @@ function verDetallePedido(id) {
                 html += `<div class="mb-4 p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900"><strong>Notas:</strong> ${escapeHtml(p.notas)}</div>`;
             }
 
-            html += `
-                <div class="overflow-x-auto border border-slate-200 rounded-xl">
-                    <table class="w-full text-xs text-left">
-                        <thead class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-400 uppercase">
-                            <tr>
-                                <th class="px-3 py-2.5 text-center w-9">
-                                    ${activo ? '<input type="checkbox" id="chk-surtir-todos" checked onchange="toggleTodosSurtir(this.checked)" class="rounded border-slate-300 cursor-pointer" title="Seleccionar todos los disponibles">' : ''}
-                                </th>
-                                <th class="px-3 py-2.5">Modelo</th>
-                                <th class="px-3 py-2.5 text-center">Stock</th>
-                                <th class="px-3 py-2.5 text-center">Ped.</th>
-                                <th class="px-3 py-2.5 text-center">Ent.</th>
-                                <th class="px-3 py-2.5 text-center">Pend.</th>
-                                <th class="px-3 py-2.5 text-center" title="Pendientes sumando todos los pedidos activos">Dem. Global</th>
-                                <th class="px-3 py-2.5 text-center" title="Piezas actualmente asignadas en Producción">En Prod.</th>
-                                <th class="px-3 py-2.5">Estatus</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-slate-100">
-            `;
-            data.items.forEach(it => {
-                const stock    = Math.max(0, parseInt(it.cantidad_disponible || 0, 10));
-                const pend     = Math.max(0, parseInt(it.cantidad_pendiente || 0, 10));
-                const globalD  = parseInt(it.demanda_global || 0, 10);
-                const enProd   = parseInt(it.en_produccion || 0, 10);
-                const precio   = parseFloat(it.precio_unitario || 0) > 0 ? parseFloat(it.precio_unitario) : 300;
-                const surtible = Math.min(stock, pend);
-                const puedeSurtir = activo && surtible > 0;
-
-                let estatusBadge = '';
-                if (p.estado === 'cancelado') {
-                    estatusBadge = '<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 font-bold">Cancelado</span>';
-                } else if (pend <= 0) {
-                    estatusBadge = '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-bold">Entregado</span>';
-                } else if (stock >= pend) {
-                    estatusBadge = '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-bold">Disponible</span>';
-                } else if (stock > 0) {
-                    const faltan = pend - stock;
-                    estatusBadge = `<span class="px-2 py-0.5 rounded-full pb-badge-turquoise font-bold">Parcial (faltan ${faltan})</span>`;
-                } else {
-                    estatusBadge = `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold">Sin stock (faltan ${pend})</span>`;
-                }
-
-                const enProdCell = enProd > 0
-                    ? `<span class="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 font-bold">${enProd} pzas</span>`
-                    : '<span class="text-slate-300">—</span>';
-
-                const chkCell = puedeSurtir
-                    ? `<input type="checkbox" class="chk-surtir-item rounded border-slate-300 cursor-pointer" checked
-                              data-pid="${it.producto_id}" data-surtible="${surtible}" data-precio="${precio}"
-                              onchange="recalcularSeleccionDetalle()">`
-                    : `<input type="checkbox" disabled class="rounded border-slate-200 opacity-40">`;
-
-                html += `
-                    <tr class="hover:bg-slate-50/60">
-                        <td class="px-3 py-2.5 text-center">${chkCell}</td>
-                        <td class="px-3 py-2.5 font-semibold text-slate-800">${escapeHtml(it.producto_nombre)}</td>
-                        <td class="px-3 py-2.5 text-center font-bold ${stock >= pend ? 'text-emerald-600' : (stock > 0 ? 'text-amber-600' : 'text-red-600')}">${stock}</td>
-                        <td class="px-3 py-2.5 text-center">${it.cantidad_pedida}</td>
-                        <td class="px-3 py-2.5 text-center">${it.cantidad_entregada}</td>
-                        <td class="px-3 py-2.5 text-center font-bold pb-subtitle">${pend}</td>
-                        <td class="px-3 py-2.5 text-center font-bold text-slate-700">${globalD}</td>
-                        <td class="px-3 py-2.5 text-center">${enProdCell}</td>
-                        <td class="px-3 py-2.5 whitespace-nowrap">${estatusBadge}</td>
+            const theadHtml = `
+                <thead class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-400 uppercase">
+                    <tr>
+                        <th class="px-3 py-2 text-center w-9">
+                            ${activo ? '<input type="checkbox" id="chk-surtir-todos" checked onchange="toggleTodosSurtir(this.checked)" class="rounded border-slate-300 cursor-pointer" title="Seleccionar todos los disponibles">' : ''}
+                        </th>
+                        <th class="px-3 py-2">Modelo</th>
+                        <th class="px-3 py-2 text-center">Stock</th>
+                        <th class="px-3 py-2 text-center">Ped.</th>
+                        <th class="px-3 py-2 text-center">Ent.</th>
+                        <th class="px-3 py-2 text-center">Pend.</th>
+                        <th class="px-3 py-2 text-center" title="Pendientes sumando todos los pedidos activos">Dem. Global</th>
+                        <th class="px-3 py-2 text-center" title="Piezas actualmente asignadas en Producción">En Prod.</th>
+                        <th class="px-3 py-2">Estatus</th>
                     </tr>
-                `;
-            });
-            html += '</tbody></table></div>';
-            cuerpo.innerHTML = html;
+                </thead>
+            `;
 
+            // Sección 1: Pendientes ordenados alfabéticamente
+            html += `<div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-black uppercase tracking-wider pb-title"><i class="fa-solid fa-hourglass-half mr-1.5"></i>Pendientes de entrega (${pendientesItems.length})</span>
+                <span class="text-[11px] text-slate-400">Orden alfabético</span>
+            </div>`;
+
+            if (pendientesItems.length > 0) {
+                html += `<div class="overflow-x-auto border border-slate-200 rounded-xl mb-5"><table class="w-full text-xs text-left">${theadHtml}<tbody class="divide-y divide-slate-100">`;
+                pendientesItems.forEach(it => { html += renderFilaItem(it, p.estado, activo, true); });
+                html += '</tbody></table></div>';
+            } else {
+                html += `<div class="p-4 mb-5 rounded-xl bg-emerald-50/60 border border-emerald-200 text-xs text-emerald-800 font-semibold">No hay piezas pendientes en este pedido.</div>`;
+            }
+
+            // Sección 2: Ya entregados ordenados alfabéticamente
+            if (entregadosItems.length > 0) {
+                html += `
+                    <details class="group border border-slate-200 rounded-xl overflow-hidden bg-slate-50/40">
+                        <summary class="px-4 py-2.5 bg-slate-100/80 cursor-pointer flex items-center justify-between text-xs font-bold text-slate-600 select-none">
+                            <span><i class="fa-solid fa-circle-check text-emerald-600 mr-1.5"></i>Ya entregados (${entregadosItems.length} modelos)</span>
+                            <span class="text-[11px] text-slate-400 group-open:hidden">Mostrar</span>
+                            <span class="text-[11px] text-slate-400 hidden group-open:inline">Ocultar</span>
+                        </summary>
+                        <div class="overflow-x-auto border-t border-slate-200 bg-white">
+                            <table class="w-full text-xs text-left">
+                                ${theadHtml}
+                                <tbody class="divide-y divide-slate-100">
+                                    ${entregadosItems.map(it => renderFilaItem(it, p.estado, false, false)).join('')}
+                                </tbody>
+                            </table>
+                        </div>
+                    </details>
+                `;
+            }
+
+            cuerpo.innerHTML = html;
             recalcularSeleccionDetalle();
         })
         .catch(() => {
@@ -638,10 +673,7 @@ function recalcularSeleccionDetalle() {
     const totPend = parseInt(p.total_pendientes || 0, 10);
     const activo = (p.estado === 'pendiente' || p.estado === 'parcial') && totPend > 0;
 
-    let persPendTot = 0;
-    DETALLE_ACTUAL.items.forEach(it => {
-        if (parseInt(it.cantidad_pendiente || 0, 10) > 0) persPendTot++;
-    });
+    const persPendTot = DETALLE_ACTUAL.items.filter(it => Math.max(0, parseInt(it.cantidad_pendiente || 0, 10)) > 0).length;
 
     const checks = Array.from(document.querySelectorAll('.chk-surtir-item'));
     let pzasSel = 0, persSel = 0, montoSel = 0;
