@@ -403,7 +403,7 @@ $estado_badges = [
 
 <!-- Modal: Detalle de Pedido -->
 <div id="modal-detalle-pedido" class="hidden fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl shadow-xl w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden">
         <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
             <h3 id="det-titulo" class="font-bold text-base pb-title">Detalle del Pedido</h3>
             <button type="button" onclick="cerrarModalDetalle()" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-red-100 text-slate-600 hover:text-red-600 transition">
@@ -413,7 +413,7 @@ $estado_badges = [
         <div id="det-cuerpo" class="flex-1 overflow-y-auto p-5 text-sm">
             Cargando...
         </div>
-        <div id="det-footer" class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex justify-end gap-2">
+        <div id="det-footer" class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex flex-wrap justify-end gap-2">
             <button type="button" onclick="cerrarModalDetalle()" class="px-4 py-2 rounded-xl bg-slate-200 text-slate-700 text-sm font-bold">Cerrar</button>
         </div>
     </div>
@@ -421,7 +421,6 @@ $estado_badges = [
 
 <script>
 const PB_PRODUCTOS = <?= json_encode($productos_arr, JSON_UNESCAPED_UNICODE) ?>;
-const PB_CSRF      = <?= json_encode($csrf_pedidos) ?>;
 
 function abrirModalNuevoPedido() {
     const cont = document.getElementById('contenedor-partidas');
@@ -523,29 +522,47 @@ function verDetallePedido(id) {
                                 <th class="px-3 py-2.5 text-center">Ped.</th>
                                 <th class="px-3 py-2.5 text-center">Ent.</th>
                                 <th class="px-3 py-2.5 text-center">Pend.</th>
-                                <th class="px-3 py-2.5">Producción</th>
+                                <th class="px-3 py-2.5 text-center" title="Pendientes sumando todos los pedidos activos">Dem. Global</th>
+                                <th class="px-3 py-2.5 text-center" title="Piezas actualmente asignadas en Producción">En Prod.</th>
+                                <th class="px-3 py-2.5">Estatus</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100">
             `;
             data.items.forEach(it => {
-                const pend = parseInt(it.cantidad_pendiente || 0, 10);
-                const disabled = (pend <= 0 || p.estado === 'cancelado') ? 'disabled' : '';
+                const stock   = parseInt(it.cantidad_disponible || 0, 10);
+                const pend    = parseInt(it.cantidad_pendiente || 0, 10);
+                const globalD = parseInt(it.demanda_global || 0, 10);
+                const enProd  = parseInt(it.en_produccion || 0, 10);
+
+                let estatusBadge = '';
+                if (p.estado === 'cancelado') {
+                    estatusBadge = '<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 font-bold">Cancelado</span>';
+                } else if (pend <= 0) {
+                    estatusBadge = '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-bold">Entregado</span>';
+                } else if (stock >= globalD) {
+                    estatusBadge = '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-bold">Disponible</span>';
+                } else if ((stock + enProd) >= globalD) {
+                    estatusBadge = '<span class="px-2 py-0.5 rounded-full pb-badge-turquoise font-bold">Cubierto c/ prod.</span>';
+                } else {
+                    const faltan = globalD - (stock + enProd);
+                    estatusBadge = `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold">Faltan ${faltan}</span>`;
+                }
+
+                const enProdCell = enProd > 0
+                    ? `<span class="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 font-bold">${enProd} pzas</span>`
+                    : '<span class="text-slate-300">—</span>';
+
                 html += `
                     <tr>
-                        <td class="px-3 py-2 font-semibold text-slate-800">${escapeHtml(it.producto_nombre)}</td>
-                        <td class="px-3 py-2 text-center font-bold ${parseInt(it.cantidad_disponible,10) >= pend ? 'text-emerald-600' : 'text-red-600'}">${it.cantidad_disponible}</td>
-                        <td class="px-3 py-2 text-center">${it.cantidad_pedida}</td>
-                        <td class="px-3 py-2 text-center">${it.cantidad_entregada}</td>
-                        <td class="px-3 py-2 text-center font-bold pb-subtitle">${pend}</td>
-                        <td class="px-3 py-2">
-                            <select ${disabled} onchange="actualizarEstadoProd(${it.id}, this.value)"
-                                    class="border border-slate-200 rounded-lg px-2 py-1 text-xs bg-white">
-                                <option value="sin_programar" ${it.estado_produccion === 'sin_programar' ? 'selected' : ''}>Sin programar</option>
-                                <option value="en_produccion" ${it.estado_produccion === 'en_produccion' ? 'selected' : ''}>En producción</option>
-                                <option value="terminado"     ${it.estado_produccion === 'terminado'     ? 'selected' : ''}>Terminado</option>
-                            </select>
-                        </td>
+                        <td class="px-3 py-2.5 font-semibold text-slate-800">${escapeHtml(it.producto_nombre)}</td>
+                        <td class="px-3 py-2.5 text-center font-bold ${stock >= pend ? 'text-emerald-600' : 'text-red-600'}">${stock}</td>
+                        <td class="px-3 py-2.5 text-center">${it.cantidad_pedida}</td>
+                        <td class="px-3 py-2.5 text-center">${it.cantidad_entregada}</td>
+                        <td class="px-3 py-2.5 text-center font-bold pb-subtitle">${pend}</td>
+                        <td class="px-3 py-2.5 text-center font-bold text-slate-700">${globalD}</td>
+                        <td class="px-3 py-2.5 text-center">${enProdCell}</td>
+                        <td class="px-3 py-2.5 whitespace-nowrap">${estatusBadge}</td>
                     </tr>
                 `;
             });
@@ -554,26 +571,15 @@ function verDetallePedido(id) {
 
             let fHtml = '<button type="button" onclick="cerrarModalDetalle()" class="px-4 py-2 rounded-xl bg-slate-200 text-slate-700 text-sm font-bold">Cerrar</button>';
             if ((p.estado === 'pendiente' || p.estado === 'parcial') && parseInt(p.total_pendientes, 10) > 0) {
-                fHtml = `<a href="index.php?modulo=ventas&pedido_id=${p.id}" class="pb-btn-primary px-4 py-2 rounded-xl text-sm font-bold"><i class="fa-solid fa-cart-shopping mr-1"></i> Surtir en Ventas</a>` + fHtml;
+                fHtml = `
+                    <a href="index.php?modulo=produccion" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold"><i class="fa-solid fa-hammer mr-1"></i> Ir a Producción</a>
+                    <a href="index.php?modulo=ventas&pedido_id=${p.id}" class="pb-btn-primary px-4 py-2 rounded-xl text-sm font-bold"><i class="fa-solid fa-cart-shopping mr-1"></i> Surtir en Ventas</a>
+                ` + fHtml;
             }
             footer.innerHTML = fHtml;
         })
         .catch(() => {
             cuerpo.innerHTML = '<div class="text-red-600 font-bold">Error de conexión al cargar el detalle.</div>';
-        });
-}
-
-function actualizarEstadoProd(detalleId, nuevoEstado) {
-    const fd = new FormData();
-    fd.append('csrf_token', PB_CSRF);
-    fd.append('accion', 'estado_produccion');
-    fd.append('detalle_id', detalleId);
-    fd.append('estado_produccion', nuevoEstado);
-
-    fetch('pedidos_acciones.php', { method: 'POST', body: fd })
-        .then(r => r.json())
-        .then(res => {
-            if (!res.ok) alert('No se pudo actualizar el estado de producción.');
         });
 }
 

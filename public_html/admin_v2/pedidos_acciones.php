@@ -38,9 +38,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && $accion === 'detalle') {
 
     $stmt_d = $conexion->prepare("
         SELECT pd.id, pd.producto_id, pd.cantidad_pedida, pd.cantidad_entregada,
-               pd.cantidad_pendiente, pd.cantidad_cancelada, pd.estado_produccion,
-               pd.estatus, pd.precio_unitario,
-               pr.nombre AS producto_nombre, pr.codigo_interno, pr.cantidad_disponible
+               pd.cantidad_pendiente, pd.cantidad_cancelada, pd.precio_unitario,
+               pr.nombre AS producto_nombre, pr.codigo_interno, pr.cantidad_disponible,
+               COALESCE((
+                   SELECT SUM(pa.cantidad)
+                   FROM produccion_asignaciones pa
+                   WHERE pa.producto_id = pd.producto_id
+                     AND pa.estatus IN ('Pendiente', 'En Proceso')
+                     AND pa.deleted_at IS NULL
+               ), 0) AS en_produccion,
+               COALESCE((
+                   SELECT SUM(pd2.cantidad_pendiente)
+                   FROM pedido_detalle pd2
+                   JOIN pedidos p2 ON pd2.pedido_id = p2.id
+                   WHERE pd2.producto_id = pd.producto_id
+                     AND p2.estado IN ('pendiente', 'parcial')
+                     AND p2.deleted_at IS NULL
+               ), 0) AS demanda_global
         FROM pedido_detalle pd
         JOIN productos pr ON pd.producto_id = pr.id
         WHERE pd.pedido_id = ?
@@ -67,11 +81,6 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 
 $csrf = $_POST['csrf_token'] ?? '';
 if (empty($csrf) || !hash_equals($_SESSION['csrf_pedidos'], $csrf)) {
-    if ($accion === 'estado_produccion') {
-        header('Content-Type: application/json; charset=utf-8');
-        echo json_encode(['ok' => false, 'error' => 'Token CSRF inválido']);
-        exit();
-    }
     header('Location: index.php?modulo=pedidos&error=csrf');
     exit();
 }
@@ -95,7 +104,6 @@ if ($accion === 'crear_pedido') {
         exit();
     }
 
-    // Agrupar productos repetidos
     $partidas = [];
     foreach ($prod_ids as $idx => $pid_raw) {
         $pid  = intval($pid_raw);
@@ -156,28 +164,6 @@ if ($accion === 'crear_pedido') {
         header('Location: index.php?modulo=pedidos&error=db');
         exit();
     }
-}
-
-// ─── POST: Actualizar estado de producción de una partida ───
-if ($accion === 'estado_produccion') {
-    header('Content-Type: application/json; charset=utf-8');
-    $detalle_id = intval($_POST['detalle_id'] ?? 0);
-    $estado_p   = $_POST['estado_produccion'] ?? '';
-    $validos    = ['sin_programar', 'en_produccion', 'terminado'];
-
-    if ($detalle_id <= 0 || !in_array($estado_p, $validos, true)) {
-        echo json_encode(['ok' => false, 'error' => 'Datos inválidos']);
-        exit();
-    }
-
-    $estatus = ($estado_p === 'terminado') ? 'listo' : 'produccion';
-    $stmt = $conexion->prepare("UPDATE pedido_detalle SET estado_produccion = ?, estatus = ? WHERE id = ? AND cantidad_pendiente > 0");
-    $stmt->bind_param("ssi", $estado_p, $estatus, $detalle_id);
-    $ok = $stmt->execute();
-    $stmt->close();
-
-    echo json_encode(['ok' => $ok]);
-    exit();
 }
 
 // ─── POST: Cancelar pedido (conserva historial) ─────────────
