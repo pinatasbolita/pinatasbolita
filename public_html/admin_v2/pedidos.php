@@ -457,6 +457,10 @@ if ($vista_activa === 'pedidos') {
                                             class="w-8 h-8 inline-flex items-center justify-center rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs transition" title="Ver detalle">
                                         <i class="fa-solid fa-eye"></i>
                                     </button>
+                                    <button type="button" onclick="imprimirPedidoPDF(<?= intval($p['id']) ?>)"
+                                            class="w-8 h-8 inline-flex items-center justify-center rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs transition" title="Generar / Imprimir PDF">
+                                        <i class="fa-solid fa-file-pdf"></i>
+                                    </button>
                                     <?php if (in_array($p['estado'], ['pendiente', 'parcial'], true) && $pen > 0): ?>
                                         <a href="index.php?modulo=ventas&pedido_id=<?= intval($p['id']) ?>"
                                            class="pb-btn-primary px-3 py-1.5 rounded-lg text-xs font-bold transition" title="Surtir y generar venta">
@@ -600,9 +604,9 @@ if ($vista_activa === 'pedidos') {
 </div>
 <?php endif; ?>
 
-<!-- Modal: Nuevo Pedido -->
+<!-- Modal: Nuevo Pedido (Texto / PDF + Revisión + Manual) -->
 <div id="modal-nuevo-pedido" class="hidden fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl shadow-xl w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden">
         <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
             <h3 class="font-bold text-base pb-title"><i class="fa-solid fa-box-open mr-2"></i>Nuevo Pedido</h3>
             <button type="button" onclick="cerrarModalNuevoPedido()" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-red-100 text-slate-600 hover:text-red-600 transition">
@@ -610,11 +614,12 @@ if ($vista_activa === 'pedidos') {
             </button>
         </div>
 
-        <form method="POST" action="pedidos_acciones.php" class="flex flex-col flex-1 min-h-0">
+        <form method="POST" action="pedidos_acciones.php" onsubmit="return validarEnvioPedido()" class="flex flex-col flex-1 min-h-0">
             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf_pedidos) ?>">
             <input type="hidden" name="accion" value="crear_pedido">
 
-            <div class="flex-1 overflow-y-auto p-5 space-y-4">
+            <div class="flex-1 overflow-y-auto p-5 space-y-5">
+                <!-- Paso 1: Cliente y Origen -->
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1">Cliente *</label>
@@ -629,30 +634,67 @@ if ($vista_activa === 'pedidos') {
                     </div>
                     <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1">Origen</label>
-                        <select name="origen" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-white">
-                            <option value="manual">Manual</option>
+                        <select id="nuevo-pedido-origen" name="origen" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-white">
                             <option value="wa_texto">WhatsApp Texto</option>
+                            <option value="manual">Manual</option>
                             <option value="wa_imagen">WhatsApp Imagen</option>
                             <option value="web">Sitio Web</option>
                         </select>
                     </div>
                 </div>
 
-                <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1">Notas (opcional)</label>
-                    <textarea name="notas" rows="2" placeholder="Fecha de entrega deseada, observaciones de envío..."
-                              class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm"></textarea>
+                <!-- Paso 2: Importar desde Texto o PDF -->
+                <div class="bg-slate-50/80 border border-slate-200 rounded-2xl p-4 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                            <span class="text-xs font-black uppercase tracking-wider pb-title">
+                                <i class="fa-solid fa-wand-magic-sparkles mr-1"></i> Captura rápida por Texto o PDF
+                            </span>
+                            <p class="text-[11px] text-slate-500">Pega el mensaje del cliente o sube un PDF con texto; revisa las coincidencias abajo antes de guardar.</p>
+                        </div>
+                        <label class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-xs font-bold text-slate-700 cursor-pointer transition">
+                            <i class="fa-solid fa-file-pdf text-rose-600"></i>
+                            <span>Subir PDF</span>
+                            <input type="file" id="input-pdf-pedido" accept="application/pdf,.pdf" class="hidden" onchange="procesarPDFPedido(this)">
+                        </label>
+                    </div>
+
+                    <textarea id="texto-pedido-crudo" rows="3"
+                              placeholder="Ejemplo:&#10;Cinnamoroll 2&#10;Harry Potter 3&#10;2x Elsa"
+                              class="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs bg-white focus:outline-none focus:border-slate-400"></textarea>
+
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <span id="estado-parser-texto" class="text-[11px] text-slate-500"></span>
+                        <div class="flex items-center gap-2">
+                            <button type="button" onclick="limpiarParserTexto()" class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-600 hover:text-slate-900">
+                                Limpiar texto
+                            </button>
+                            <button type="button" onclick="analizarTextoPedido()" class="pb-btn-primary px-4 py-1.5 rounded-xl text-xs font-bold shadow-sm">
+                                <i class="fa-solid fa-magnifying-glass-chart mr-1"></i> Analizar y previsualizar
+                            </button>
+                        </div>
+                    </div>
                 </div>
 
+                <!-- Paso 3: Partidas revisables / manuales -->
                 <div>
-                    <div class="flex items-center justify-between mb-2">
-                        <label class="text-xs font-bold text-slate-700 uppercase tracking-wider">Productos del pedido</label>
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                        <div>
+                            <label class="text-xs font-bold text-slate-700 uppercase tracking-wider">Partidas del pedido (revisión y ajuste)</label>
+                            <span id="aviso-revision-partidas" class="ml-2 text-[11px] text-slate-400"></span>
+                        </div>
                         <button type="button" onclick="agregarFilaProducto()"
                                 class="pb-badge-turquoise px-3 py-1 rounded-lg text-xs font-bold transition">
                             <i class="fa-solid fa-plus mr-1"></i> Agregar modelo
                         </button>
                     </div>
                     <div id="contenedor-partidas" class="space-y-2"></div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Notas (opcional)</label>
+                    <textarea name="notas" rows="2" placeholder="Fecha de entrega deseada, observaciones de envío..."
+                              class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm"></textarea>
                 </div>
             </div>
 
@@ -691,7 +733,12 @@ if ($vista_activa === 'pedidos') {
     </div>
 </div>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script>
+if (window.pdfjsLib && window.pdfjsLib.GlobalWorkerOptions) {
+    window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+}
+
 const PB_PRODUCTOS = <?= json_encode($productos_arr, JSON_UNESCAPED_UNICODE) ?>;
 const PB_CSRF      = <?= json_encode($csrf_pedidos) ?>;
 let DETALLE_ACTUAL = null;
@@ -707,45 +754,317 @@ function cerrarModalNuevoPedido() {
     document.getElementById('modal-nuevo-pedido').classList.add('hidden');
 }
 
-function agregarFilaProducto() {
+function limpiarParserTexto() {
+    const ta = document.getElementById('texto-pedido-crudo');
+    const st = document.getElementById('estado-parser-texto');
+    if (ta) ta.value = '';
+    if (st) st.textContent = '';
+}
+
+function normalizarTexto(s) {
+    return String(s || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/[^a-z0-9\s]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+}
+
+function buscarCoincidenciaProducto(textoCrudo) {
+    const limpio = normalizarTexto(textoCrudo);
+    if (!limpio) return { id: '', nivel: 'sin_match', sugerencia: '' };
+
+    const tokens = limpio.split(' ').filter(t => t.length >= 2 && !['pza', 'pzas', 'pieza', 'piezas', 'pinata', 'pinatas', 'de', 'el', 'la', 'los', 'las', 'un', 'una'].includes(t));
+
+    let mejorId = '';
+    let mejorScore = 0;
+    let mejorNombre = '';
+
+    PB_PRODUCTOS.forEach(pr => {
+        const nomNorm = normalizarTexto(pr.nombre);
+        const codNorm = normalizarTexto(pr.codigo_interno);
+        let score = 0;
+
+        if (codNorm && limpio === codNorm) {
+            score = 100;
+        } else if (nomNorm === limpio) {
+            score = 95;
+        } else if (nomNorm.includes(limpio) && limpio.length >= 3) {
+            score = 82;
+        } else if (limpio.includes(nomNorm) && nomNorm.length >= 3) {
+            score = 78;
+        } else if (tokens.length > 0) {
+            let hits = 0;
+            tokens.forEach(tk => {
+                if (nomNorm.includes(tk) || (codNorm && codNorm.includes(tk))) {
+                    hits++;
+                }
+            });
+            if (hits > 0) {
+                score = Math.round((hits / tokens.length) * 70);
+            }
+        }
+
+        if (score > mejorScore) {
+            mejorScore = score;
+            mejorId = String(pr.id);
+            mejorNombre = pr.nombre;
+        }
+    });
+
+    if (mejorScore >= 75) {
+        return { id: mejorId, nivel: 'ok', sugerencia: mejorNombre };
+    }
+    if (mejorScore >= 45) {
+        return { id: mejorId, nivel: 'revisar', sugerencia: mejorNombre };
+    }
+    return { id: '', nivel: 'sin_match', sugerencia: '' };
+}
+
+function extraerLineaCantidadYNombre(lineaRaw) {
+    let l = String(lineaRaw || '')
+        .replace(/^[\s•\-*·▪▸►\d+.)]+/, '')
+        .trim();
+    if (!l) return null;
+
+    // Ignorar encabezados obvios de saludo o despedida corta sin números
+    const norm = normalizarTexto(l);
+    if (/^(hola|buenos dias|buenas tardes|buenas noches|gracias|pedido|lista|porfa|por favor)$/.test(norm)) {
+        return null;
+    }
+
+    let cant = 1;
+    let nombrePart = l;
+
+    // Patrón 1: "2x Harry Potter", "2 x Harry Potter", "2 Harry Potter" al inicio
+    let mInicio = l.match(/^(\d+)\s*[xX*]?\s+(.+)$/);
+    if (mInicio) {
+        cant = Math.max(1, parseInt(mInicio[1], 10));
+        nombrePart = mInicio[2].trim();
+    } else {
+        // Patrón 2: "Harry Potter 3", "Harry Potter x3", "Harry Potter: 3", "Harry Potter (3 pzas)" al final
+        let mFin = l.match(/^(.+?)[\s:–—-]+(\d+)\s*(?:pzas?|piezas?|x)?$/i);
+        if (!mFin) {
+            mFin = l.match(/^(.+?)\s+x?\s*(\d+)$/i);
+        }
+        if (mFin) {
+            const posibleNombre = mFin[1].trim();
+            if (/[a-zA-ZáéíóúÁÉÍÓÚñÑ]/.test(posibleNombre)) {
+                nombrePart = posibleNombre;
+                cant = Math.max(1, parseInt(mFin[2], 10));
+            }
+        }
+    }
+
+    nombrePart = nombrePart.replace(/\(.*?\)/g, '').replace(/\b(pzas?|piezas?)\b/gi, '').trim();
+    if (!nombrePart) return null;
+
+    return { cantidad: cant, nombreTexto: nombrePart, original: lineaRaw.trim() };
+}
+
+function analizarTextoPedido() {
+    const ta = document.getElementById('texto-pedido-crudo');
+    const st = document.getElementById('estado-parser-texto');
+    const raw = (ta ? ta.value : '').trim();
+    if (!raw) {
+        if (st) st.innerHTML = '<span class="text-amber-700 font-semibold">Pega primero una lista o texto para analizar.</span>';
+        return;
+    }
+
+    // Separar por saltos de línea o puntos y comas
+    const fragmentos = raw.split(/\r?\n|;/);
+    const parseados = [];
+
+    fragmentos.forEach(frag => {
+        // Si una línea tiene comas y parece lista separada por comas (ej. "Elsa 2, Woody 3")
+        const partesComa = (frag.match(/,/g) || []).length >= 1 && !/\d/.test(frag.split(',')[0])
+            ? [frag]
+            : frag.split(',');
+
+        partesComa.forEach(sub => {
+            const item = extraerLineaCantidadYNombre(sub);
+            if (!item) return;
+            const match = buscarCoincidenciaProducto(item.nombreTexto);
+            parseados.push({
+                cantidad: item.cantidad,
+                nombreTexto: item.nombreTexto,
+                productoId: match.id,
+                nivel: match.nivel,
+                sugerencia: match.sugerencia
+            });
+        });
+    });
+
+    if (parseados.length === 0) {
+        if (st) st.innerHTML = '<span class="text-red-600 font-semibold">No se detectaron partidas con nombre y cantidad.</span>';
+        return;
+    }
+
+    const cont = document.getElementById('contenedor-partidas');
+    cont.innerHTML = '';
+
+    let okCount = 0, revCount = 0, errCount = 0;
+    parseados.forEach(p => {
+        if (p.nivel === 'ok') okCount++;
+        else if (p.nivel === 'revisar') revCount++;
+        else errCount++;
+
+        agregarFilaProducto({
+            productoId: p.productoId,
+            cantidad: p.cantidad,
+            precio: 300.00,
+            textoDetectado: p.nombreTexto,
+            nivel: p.nivel
+        });
+    });
+
+    const origenSel = document.getElementById('nuevo-pedido-origen');
+    if (origenSel && origenSel.value === 'manual') {
+        origenSel.value = 'wa_texto';
+    }
+
+    if (st) {
+        st.innerHTML = `<span class="font-bold text-slate-700">Detectadas ${parseados.length} partidas:</span> `
+            + `<span class="text-emerald-700 font-bold">${okCount} claras</span> · `
+            + `<span class="text-amber-700 font-bold">${revCount} por confirmar</span> · `
+            + `<span class="text-red-600 font-bold">${errCount} sin coincidencia</span>`;
+    }
+}
+
+function procesarPDFPedido(input) {
+    const file = input.files && input.files[0];
+    const st = document.getElementById('estado-parser-texto');
+    if (!file) return;
+
+    if (!window.pdfjsLib) {
+        if (st) st.innerHTML = '<span class="text-amber-700 font-semibold">No se cargó el lector PDF; pega el texto manualmente en el cuadro.</span>';
+        input.value = '';
+        return;
+    }
+
+    if (st) st.innerHTML = '<span class="text-slate-600 font-semibold"><i class="fa-solid fa-spinner fa-spin mr-1"></i>Leyendo PDF...</span>';
+
+    const reader = new FileReader();
+    reader.onload = async function() {
+        try {
+            const typedarray = new Uint8Array(this.result);
+            const pdf = await window.pdfjsLib.getDocument({ data: typedarray }).promise;
+            let textoCompleto = '';
+
+            for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+                const page = await pdf.getPage(pageNum);
+                const content = await page.getTextContent();
+                const lineasPagina = content.items.map(it => it.str).join(' ');
+                textoCompleto += lineasPagina + '\n';
+            }
+
+            const limpio = textoCompleto.replace(/[ \t]+/g, ' ').trim();
+            if (!limpio) {
+                if (st) st.innerHTML = '<span class="text-amber-700 font-semibold">El PDF parece ser imagen/escaneado sin texto seleccionable. Pega o escribe las partidas arriba.</span>';
+                input.value = '';
+                return;
+            }
+
+            const ta = document.getElementById('texto-pedido-crudo');
+            if (ta) {
+                ta.value = limpio;
+            }
+            analizarTextoPedido();
+        } catch (err) {
+            if (st) st.innerHTML = '<span class="text-red-600 font-semibold">No se pudo leer el PDF. Pega el texto en el recuadro para analizarlo.</span>';
+        } finally {
+            input.value = '';
+        }
+    };
+    reader.readAsArrayBuffer(file);
+}
+
+function agregarFilaProducto(cfg = {}) {
     const cont = document.getElementById('contenedor-partidas');
     const row = document.createElement('div');
-    row.className = 'grid grid-cols-12 gap-2 items-center bg-slate-50 p-2 rounded-xl border border-slate-200';
+
+    const nivel = cfg.nivel || 'manual';
+    let borderClass = 'border-slate-200 bg-slate-50';
+    let badgeHtml = '';
+    if (nivel === 'ok') {
+        borderClass = 'border-emerald-200 bg-emerald-50/40';
+        badgeHtml = `<span class="text-[10px] font-bold text-emerald-700">Texto: "${escapeHtml(cfg.textoDetectado || '')}"</span>`;
+    } else if (nivel === 'revisar') {
+        borderClass = 'border-amber-200 bg-amber-50/50';
+        badgeHtml = `<span class="text-[10px] font-bold text-amber-800">Sugerencia de "${escapeHtml(cfg.textoDetectado || '')}" — confirma</span>`;
+    } else if (nivel === 'sin_match') {
+        borderClass = 'border-red-200 bg-red-50/40';
+        badgeHtml = `<span class="text-[10px] font-bold text-red-600">No reconocido: "${escapeHtml(cfg.textoDetectado || '')}" — selecciona modelo</span>`;
+    }
+
+    row.className = `p-2.5 rounded-xl border ${borderClass}`;
 
     let opts = '<option value="">-- Selecciona modelo --</option>';
     PB_PRODUCTOS.forEach(p => {
         const stock = parseInt(p.cantidad_disponible || 0, 10);
-        opts += `<option value="${p.id}">${escapeHtml(p.nombre)} [Stock: ${stock}]</option>`;
+        const sel = (String(cfg.productoId || '') === String(p.id)) ? 'selected' : '';
+        opts += `<option value="${p.id}" ${sel}>${escapeHtml(p.nombre)} [Stock: ${stock}]</option>`;
     });
 
+    const cantVal   = parseInt(cfg.cantidad || 1, 10);
+    const precioVal = (parseFloat(cfg.precio ?? 300)).toFixed(2);
+
     row.innerHTML = `
-        <div class="col-span-12 sm:col-span-6">
-            <select name="producto_id[]" required class="w-full border border-slate-200 rounded-lg px-2 py-1.5 text-xs bg-white">${opts}</select>
+        <div class="grid grid-cols-12 gap-2 items-center">
+            <div class="col-span-12 sm:col-span-6">
+                <select name="producto_id[]" required onchange="limpiarAlertaFila(this)" class="w-full border border-slate-200 rounded-lg px-2 py-1.5 text-xs bg-white">${opts}</select>
+            </div>
+            <div class="col-span-5 sm:col-span-2">
+                <input type="number" name="cantidad[]" min="1" value="${cantVal > 0 ? cantVal : 1}" required oninput="recalcularResumen()"
+                       class="w-full border border-slate-200 rounded-lg px-2 py-1.5 text-xs text-center font-bold bg-white" placeholder="Cant.">
+            </div>
+            <div class="col-span-5 sm:col-span-3">
+                <input type="number" name="precio_unitario[]" min="0" step="0.01" value="${precioVal}" required oninput="recalcularResumen()"
+                       class="w-full border border-slate-200 rounded-lg px-2 py-1.5 text-xs text-right bg-white" placeholder="Precio">
+            </div>
+            <div class="col-span-2 sm:col-span-1 text-right">
+                <button type="button" onclick="this.closest('.rounded-xl').remove(); recalcularResumen();"
+                        class="w-8 h-8 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-xs">
+                    <i class="fa-solid fa-trash"></i>
+                </button>
+            </div>
         </div>
-        <div class="col-span-5 sm:col-span-2">
-            <input type="number" name="cantidad[]" min="1" value="1" required oninput="recalcularResumen()"
-                   class="w-full border border-slate-200 rounded-lg px-2 py-1.5 text-xs text-center font-bold" placeholder="Cant.">
-        </div>
-        <div class="col-span-5 sm:col-span-3">
-            <input type="number" name="precio_unitario[]" min="0" step="0.01" value="300.00" required oninput="recalcularResumen()"
-                   class="w-full border border-slate-200 rounded-lg px-2 py-1.5 text-xs text-right" placeholder="Precio">
-        </div>
-        <div class="col-span-2 sm:col-span-1 text-right">
-            <button type="button" onclick="this.closest('.grid').remove(); recalcularResumen();"
-                    class="w-8 h-8 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-xs">
-                <i class="fa-solid fa-trash"></i>
-            </button>
-        </div>
+        ${badgeHtml ? `<div class="mt-1">${badgeHtml}</div>` : ''}
     `;
     cont.appendChild(row);
     recalcularResumen();
 }
 
+function limpiarAlertaFila(selectEl) {
+    if (!selectEl || !selectEl.value) return;
+    const box = selectEl.closest('.rounded-xl');
+    if (box) {
+        box.className = 'p-2.5 rounded-xl border border-slate-200 bg-slate-50';
+    }
+}
+
+function validarEnvioPedido() {
+    const selects = Array.from(document.querySelectorAll('#contenedor-partidas select[name="producto_id[]"]'));
+    if (selects.length === 0) {
+        alert('Agrega al menos un modelo al pedido antes de guardar.');
+        return false;
+    }
+    for (const s of selects) {
+        if (!s.value) {
+            s.focus();
+            alert('Hay una partida sin modelo seleccionado. Selecciona un personaje o bórrala con el bote de basura.');
+            return false;
+        }
+    }
+    return true;
+}
+
 function recalcularResumen() {
     let piezas = 0, monto = 0;
-    document.querySelectorAll('#contenedor-partidas > .grid').forEach(r => {
-        const c = parseInt(r.querySelector('input[name="cantidad[]"]').value || 0, 10);
-        const p = parseFloat(r.querySelector('input[name="precio_unitario[]"]').value || 0);
+    document.querySelectorAll('#contenedor-partidas > .rounded-xl').forEach(r => {
+        const c = parseInt(r.querySelector('input[name="cantidad[]"]')?.value || 0, 10);
+        const p = parseFloat(r.querySelector('input[name="precio_unitario[]"]')?.value || 0);
         if (c > 0) {
             piezas += c;
             monto += c * p;
@@ -998,6 +1317,46 @@ function verDetallePedido(id) {
         });
 }
 
+function imprimirPedidoPDF(id) {
+    fetch('pedidos_acciones.php?accion=detalle&id=' + encodeURIComponent(id))
+        .then(r => r.json())
+        .then(data => {
+            if (!data.ok) {
+                alert(data.error || 'No se pudo generar el PDF.');
+                return;
+            }
+            const p = data.pedido;
+            const filas = data.items.map(it => {
+                const ped = parseInt(it.cantidad_pedida || 0, 10);
+                const ent = parseInt(it.cantidad_entregada || 0, 10);
+                const pen = parseInt(it.cantidad_pendiente || 0, 10);
+                return `<tr>
+                    <td style="padding:8px;border-bottom:1px solid #e2e8f0;">${escapeHtml(it.producto_nombre)}</td>
+                    <td style="padding:8px;border-bottom:1px solid #e2e8f0;text-align:center;">${ped}</td>
+                    <td style="padding:8px;border-bottom:1px solid #e2e8f0;text-align:center;">${ent}</td>
+                    <td style="padding:8px;border-bottom:1px solid #e2e8f0;text-align:center;font-weight:bold;">${pen}</td>
+                </tr>`;
+            }).join('');
+
+            const w = window.open('', '_blank', 'width=820,height=700');
+            if (!w) {
+                alert('Permite las ventanas emergentes para ver o guardar el PDF.');
+                return;
+            }
+            w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(p.folio_pedido)}</title>
+                <style>body{font-family:Poppins,Arial,sans-serif;padding:28px;color:#0f172a;} h1{margin:0 0 6px;color:#6A0973;font-size:22px;} .meta{font-size:13px;color:#475569;margin-bottom:18px;} table{width:100%;border-collapse:collapse;font-size:13px;} th{background:#f8fafc;text-align:left;padding:8px;border-bottom:2px solid #cbd5e1;font-size:11px;text-transform:uppercase;color:#64748b;} @media print{.noprint{display:none;}}</style>
+                </head><body>
+                <div class="noprint" style="margin-bottom:16px;"><button onclick="window.print()" style="padding:8px 16px;background:#6A0973;color:#fff;border:0;border-radius:8px;font-weight:bold;cursor:pointer;">Imprimir / Guardar como PDF</button></div>
+                <h1>Pedido ${escapeHtml(p.folio_pedido)}</h1>
+                <div class="meta"><strong>Cliente:</strong> ${escapeHtml(p.nombre_negocio || 'Sin cliente')} &nbsp;|&nbsp; <strong>Estado:</strong> ${escapeHtml(String(p.estado || '').toUpperCase())} &nbsp;|&nbsp; <strong>Avance:</strong> ${p.total_entregadas} / ${p.total_piezas} pzas (${p.total_pendientes} pend.)</div>
+                ${p.notas ? `<div style="background:#fffbeb;border:1px solid #fde68a;padding:10px 12px;border-radius:8px;margin-bottom:16px;font-size:12px;"><strong>Notas:</strong> ${escapeHtml(p.notas)}</div>` : ''}
+                <table><thead><tr><th>Modelo</th><th style="text-align:center;">Pedido</th><th style="text-align:center;">Entregado</th><th style="text-align:center;">Pendiente</th></tr></thead><tbody>${filas}</tbody></table>
+                </body></html>`);
+            w.document.close();
+        })
+        .catch(() => alert('Error al obtener los datos del pedido.'));
+}
+
 function toggleFormAgregarPartida() {
     const box = document.getElementById('box-agregar-partida');
     if (box) box.classList.toggle('hidden');
@@ -1142,7 +1501,12 @@ function recalcularSeleccionDetalle() {
     }
 
     const footer = document.getElementById('det-footer');
-    let fHtml = '<button type="button" onclick="cerrarModalDetalle()" class="px-4 py-2 rounded-xl bg-slate-200 text-slate-700 text-sm font-bold">Cerrar</button>';
+    let fHtml = `
+        <button type="button" onclick="imprimirPedidoPDF(${p.id})" class="px-4 py-2 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 text-sm font-bold">
+            <i class="fa-solid fa-file-pdf text-rose-600 mr-1"></i> PDF
+        </button>
+        <button type="button" onclick="cerrarModalDetalle()" class="px-4 py-2 rounded-xl bg-slate-200 text-slate-700 text-sm font-bold">Cerrar</button>
+    `;
     if (activo) {
         const prodParam = selectedIds.length > 0 ? '&productos=' + encodeURIComponent(selectedIds.join(',')) : '';
         let btnSurtir = '';
