@@ -867,48 +867,59 @@ function extraerLineaCantidadYNombre(lineaRaw) {
 }
 
 function analizarTextoPedido() {
-    const ta = document.getElementById('texto-pedido-crudo');
-    const st = document.getElementById('estado-parser-texto');
-    const raw = (ta ? ta.value : '').trim();
+    const ta = document.getElementById("texto-pedido-crudo");
+    const st = document.getElementById("estado-parser-texto");
+    const raw = (ta ? ta.value : "").trim();
     if (!raw) {
-        if (st) st.innerHTML = '<span class="text-amber-700 font-semibold">Pega primero una lista o texto para analizar.</span>';
+        if (st) st.innerHTML = `<span class="text-amber-700 font-semibold">Pega primero una lista o texto para analizar.</span>`;
         return;
     }
 
-    const fragmentos = raw.split(/\r?\n|;/);
+    const fragmentos = raw.split(/\r?\n|;|•|\|/);
     const parseados = [];
+    const reInlinePairs = /([A-Za-zÁÉÍÓÚÑáéíóúñ][A-Za-zÁÉÍÓÚÑáéíóúñ0-9\s\.\-\/]*?)\s+(?:x\s*)?(\d{1,3})(?=(?:\s+[A-Za-zÁÉÍÓÚÑáéíóúñ])|$)/g;
 
     fragmentos.forEach(frag => {
-        const partesComa = (frag.match(/,/g) || []).length >= 1 && !/\d/.test(frag.split(',')[0])
+        const partesComa = (frag.match(/,/g) || []).length >= 1 && !/\d/.test(frag.split(",")[0])
             ? [frag]
-            : frag.split(',');
+            : frag.split(",");
 
         partesComa.forEach(sub => {
-            const item = extraerLineaCantidadYNombre(sub);
-            if (!item) return;
-            const match = buscarCoincidenciaProducto(item.nombreTexto);
-            parseados.push({
-                cantidad: item.cantidad,
-                nombreTexto: item.nombreTexto,
-                productoId: match.id,
-                nivel: match.nivel,
-                sugerencia: match.sugerencia
+            const subLimpio = sub.trim();
+            if (!subLimpio) return;
+
+            const inlineMatches = [...subLimpio.matchAll(reInlinePairs)];
+            const segmentos = inlineMatches.length > 1
+                ? inlineMatches.map(m => `${m[1].trim()} ${m[2]}`)
+                : [subLimpio];
+
+            segmentos.forEach(seg => {
+                const item = extraerLineaCantidadYNombre(seg);
+                if (!item) return;
+                const match = buscarCoincidenciaProducto(item.nombreTexto);
+                parseados.push({
+                    cantidad: item.cantidad,
+                    nombreTexto: item.nombreTexto,
+                    productoId: match.id,
+                    nivel: match.nivel,
+                    sugerencia: match.sugerencia
+                });
             });
         });
     });
 
     if (parseados.length === 0) {
-        if (st) st.innerHTML = '<span class="text-red-600 font-semibold">No se detectaron partidas con nombre y cantidad.</span>';
+        if (st) st.innerHTML = `<span class="text-red-600 font-semibold">No se detectaron partidas con nombre y cantidad.</span>`;
         return;
     }
 
-    const cont = document.getElementById('contenedor-partidas');
-    cont.innerHTML = '';
+    const cont = document.getElementById("contenedor-partidas");
+    cont.innerHTML = "";
 
     let okCount = 0, revCount = 0, errCount = 0;
     parseados.forEach(p => {
-        if (p.nivel === 'ok') okCount++;
-        else if (p.nivel === 'revisar') revCount++;
+        if (p.nivel === "ok") okCount++;
+        else if (p.nivel === "revisar") revCount++;
         else errCount++;
 
         agregarFilaProducto({
@@ -920,9 +931,9 @@ function analizarTextoPedido() {
         });
     });
 
-    const origenSel = document.getElementById('nuevo-pedido-origen');
-    if (origenSel && origenSel.value === 'manual') {
-        origenSel.value = 'wa_texto';
+    const origenSel = document.getElementById("nuevo-pedido-origen");
+    if (origenSel && origenSel.value === "manual") {
+        origenSel.value = "wa_texto";
     }
 
     if (st) {
@@ -935,47 +946,61 @@ function analizarTextoPedido() {
 
 function procesarPDFPedido(input) {
     const file = input.files && input.files[0];
-    const st = document.getElementById('estado-parser-texto');
+    const st = document.getElementById("estado-parser-texto");
     if (!file) return;
 
     if (!window.pdfjsLib) {
-        if (st) st.innerHTML = '<span class="text-amber-700 font-semibold">No se cargó el lector PDF; pega el texto manualmente.</span>';
-        input.value = '';
+        if (st) st.innerHTML = `<span class="text-amber-700 font-semibold">No se cargó el lector PDF; pega el texto manualmente.</span>`;
+        input.value = "";
         return;
     }
 
-    if (st) st.innerHTML = '<span class="text-slate-600 font-semibold"><i class="fa-solid fa-spinner fa-spin mr-1"></i>Leyendo PDF...</span>';
+    if (st) st.innerHTML = `<span class="text-slate-600 font-semibold"><i class="fa-solid fa-spinner fa-spin mr-1"></i>Leyendo PDF...</span>`;
 
     const reader = new FileReader();
     reader.onload = async function() {
         try {
             const typedarray = new Uint8Array(this.result);
             const pdf = await window.pdfjsLib.getDocument({ data: typedarray }).promise;
-            let textoCompleto = '';
+            const lineasTotales = [];
 
             for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
                 const page = await pdf.getPage(pageNum);
                 const content = await page.getTextContent();
-                const lineasPagina = content.items.map(it => it.str).join(' ');
-                textoCompleto += lineasPagina + '\n';
+                let lastY = null;
+                let lineaActual = "";
+
+                for (const it of (content.items || [])) {
+                    const str = String(it.str || "").trim();
+                    if (!str) continue;
+                    const y = Array.isArray(it.transform) ? Math.round(it.transform[5]) : null;
+                    if (lastY !== null && y !== null && Math.abs(y - lastY) > 4) {
+                        if (lineaActual.trim()) lineasTotales.push(lineaActual.trim());
+                        lineaActual = str;
+                    } else {
+                        lineaActual += (lineaActual ? " " : "") + str;
+                    }
+                    if (y !== null) lastY = y;
+                }
+                if (lineaActual.trim()) lineasTotales.push(lineaActual.trim());
             }
 
-            const limpio = textoCompleto.replace(/[ \t]+/g, ' ').trim();
+            const limpio = lineasTotales.join("\n").trim();
             if (!limpio) {
-                if (st) st.innerHTML = '<span class="text-amber-700 font-semibold">El PDF es imagen/escaneo sin texto seleccionable. Pega o escribe las partidas.</span>';
-                input.value = '';
+                if (st) st.innerHTML = `<span class="text-amber-700 font-semibold">El PDF es imagen/escaneo sin texto seleccionable. Pega o escribe las partidas.</span>`;
+                input.value = "";
                 return;
             }
 
-            const ta = document.getElementById('texto-pedido-crudo');
+            const ta = document.getElementById("texto-pedido-crudo");
             if (ta) {
                 ta.value = limpio;
             }
             analizarTextoPedido();
         } catch (err) {
-            if (st) st.innerHTML = '<span class="text-red-600 font-semibold">No se pudo leer el PDF. Pega el texto para analizarlo.</span>';
+            if (st) st.innerHTML = `<span class="text-red-600 font-semibold">No se pudo leer el PDF. Pega el texto para analizarlo.</span>`;
         } finally {
-            input.value = '';
+            input.value = "";
         }
     };
     reader.readAsArrayBuffer(file);
