@@ -944,6 +944,47 @@ function segmentarPartidasTexto(rawText) {
     return partidas;
 }
 
+function actualizarResumenPartidas() {
+    const cont = document.getElementById('contenedor-partidas');
+    const modEl = document.getElementById('resumen-modelos');
+    const pzaEl = document.getElementById('resumen-piezas');
+    if (!cont) return;
+    const filas = [...cont.querySelectorAll('[data-fila-partida]')];
+    let modelos = 0;
+    let piezas = 0;
+    for (const fila of filas) {
+        const sel = fila.querySelector('select');
+        const inp = fila.querySelector('input[type="number"]');
+        const cant = Math.max(1, parseInt(inp ? inp.value : 1, 10) || 1);
+        if (sel && sel.value) modelos++;
+        piezas += cant;
+    }
+    if (modEl) modEl.textContent = String(modelos);
+    if (pzaEl) pzaEl.textContent = String(piezas);
+}
+
+function agregarFilaProducto(productoId = '', cantidad = 1, textoCrudo = '') {
+    const cont = document.getElementById('contenedor-partidas');
+    if (!cont) return;
+    const cantNum = Math.max(1, parseInt(cantidad, 10) || 1);
+    const prods = Array.isArray(window.PB_PRODUCTOS) ? window.PB_PRODUCTOS : [];
+    const optionsHtml = ['<option value="">-- Seleccionar modelo --</option>']
+        .concat(prods.map(p => {
+            const sel = String(p.id) === String(productoId) ? ' selected' : '';
+            const stock = (p.cantidad_disponible !== undefined) ? ` [Stock: ${p.cantidad_disponible}]` : '';
+            const nomEsc = String(p.nombre || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+            return `<option value="${p.id}"${sel}>${nomEsc}${stock}</option>`;
+        }))
+        .join('');
+    const crudoEsc = String(textoCrudo || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    const fila = document.createElement('div');
+    fila.setAttribute('data-fila-partida', '');
+    fila.className = 'p-3 rounded-xl border border-slate-200 bg-slate-50/70 space-y-1.5';
+    fila.innerHTML = `<div class="flex items-center gap-2"><select name="producto_id[]" onchange="actualizarResumenPartidas()" class="flex-1 border border-slate-200 rounded-xl px-3 py-2 text-xs bg-white focus:outline-none focus:border-slate-400">${optionsHtml}</select><input type="number" name="cantidad[]" min="1" value="${cantNum}" oninput="actualizarResumenPartidas()" class="w-20 border border-slate-200 rounded-xl px-2.5 py-2 text-xs text-center font-bold bg-white focus:outline-none focus:border-slate-400"><button type="button" onclick="this.closest('[data-fila-partida]').remove(); actualizarResumenPartidas();" class="px-2.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-bold transition" title="Quitar"><i class="fa-solid fa-trash"></i></button></div>${crudoEsc ? `<div class="text-[11px] text-slate-500">Texto: <span class="font-medium text-slate-700">"${crudoEsc}"</span></div>` : ''}`;
+    cont.appendChild(fila);
+    actualizarResumenPartidas();
+}
+
 function analizarTextoPedido() {
     const ta = document.getElementById('texto-pedido-crudo');
     const estado = document.getElementById('estado-parser-texto');
@@ -964,6 +1005,7 @@ function analizarTextoPedido() {
     let revisar = 0;
     let sinMatch = 0;
 
+    const contPrev=document.getElementById("contenedor-partidas"); if(contPrev){ const unicas=[...contPrev.querySelectorAll("[data-fila-partida]")]; if(unicas.length===1 && !unicas[0].querySelector("select")?.value) unicas[0].remove(); }
     for (const det of detectadas) {
         const prod = buscarProductoMatch(det.nombre);
         if (prod) {
