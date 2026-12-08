@@ -8,6 +8,18 @@ if (empty($_SESSION['csrf_pedidos'])) {
 
 $accion = $_REQUEST['accion'] ?? '';
 
+function obtenerColumnasTabla(mysqli $conexion, string $tabla): array {
+    $cols = [];
+    $t_esc = $conexion->real_escape_string($tabla);
+    $res = $conexion->query("SHOW COLUMNS FROM `{$t_esc}`");
+    if ($res) {
+        while ($row = $res->fetch_assoc()) {
+            $cols[$row['Field']] = true;
+        }
+    }
+    return $cols;
+}
+
 function recalcularTotalesPedido(mysqli $conexion, int $pedido_id): void {
     $stmt_s = $conexion->prepare("
         SELECT
@@ -73,13 +85,9 @@ function registrarAuditoriaPedido(mysqli $conexion, string $accion_audit, string
         return;
     }
 
-    $cols_res = $conexion->query("SHOW COLUMNS FROM `{$tabla}`");
-    if (!$cols_res) {
+    $cols = obtenerColumnasTabla($conexion, $tabla);
+    if (empty($cols)) {
         return;
-    }
-    $cols = [];
-    while ($c = $cols_res->fetch_assoc()) {
-        $cols[$c['Field']] = true;
     }
 
     $uid = intval($_SESSION['usuario_id'] ?? $_SESSION['id'] ?? 0);
@@ -206,7 +214,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && $accion === 'detalle') {
 
     $stmt_d = $conexion->prepare("
         SELECT pd.id, pd.producto_id, pd.cantidad_pedida, pd.cantidad_entregada,
-               pd.cantidad_pendiente, pd.cantidad_cancelada, pd.precio_unitario,
+               pd.cantidad_pendiente, pd.cantidad_cancelada, pd.estatus, pd.precio_unitario,
                pr.nombre AS producto_nombre, pr.codigo_interno, pr.cantidad_disponible,
                COALESCE((
                    SELECT SUM(pa.cantidad)
@@ -259,6 +267,252 @@ if (empty($csrf) || !hash_equals($_SESSION['csrf_pedidos'], $csrf)) {
     }
     header('Location: index.php?modulo=pedidos&error=csrf');
     exit();
+}
+
+// ─── POST: Generar venta desde pedido (stock disponible) ────
+if ($accion === 'generar_venta_pedido') {
+    header('Content-Type: application/json; charset=utf-8');
+    $pedido_id = intval($_POST['pedido_id'] ?? 0);
+    $productos_raw = trim((string)($_POST['productos'] ?? ''));
+
+    if ($pedido_id <= 0) {
+        echo json_encode(['ok' => false, 'error' => 'Pedido inválido']);
+        exit();
+    }
+
+    $filtro_ids = [];
+    if ($productos_raw !== '') {
+        foreach (explode(',', $productos_raw) as $pid_str) {
+            $pid_i = intval(trim($pid_str));
+            if ($pid_i > 0) $filtro_ids[$pid_i] = true;
+        }
+    }
+
+    $conexion->begin_transaction();
+    try {
+        $stmt_p = $conexion->prepare("
+            SELECT id, folio_pedido, cliente_id, estado, total_pendientes
+            FROM pedidos
+            WHERE id = ? AND deleted_at IS NULL
+            LIMIT 1
+            FOR UPDATE
+        ");
+        $stmt_p->bind_param("i", $pedido_id);
+        $stmt_p->execute();
+        $ped_row = $stmt_p->get_result()->fetch_assoc();
+        $stmt_p->close();
+
+        if (!$ped_row) {
+            throw new Exception('Pedido no encontrado');
+        }
+        if (!in_array($ped_row['estado'], ['pendiente', 'parcial'], true)) {
+            throw new Exception('El pedido no está disponible para surtir');
+        }
+
+        $stmt_d = $conexion->prepare("
+            SELECT pd.id, pd.producto_id, pd.cantidad_pedida, pd.cantidad_entregada,
+                   pd.cantidad_pendiente, pd.precio_unitario,
+                   GREATEST(0, COALESCE(pr.cantidad_disponible, 0)) AS stock_disp,
+                   pr.nombre AS producto_nombre
+            FROM pedido_detalle pd
+            JOIN productos pr ON pd.producto_id = pr.id
+            WHERE pd.pedido_id = ? AND pd.cantidad_pendiente > 0
+            ORDER BY pd.id ASC
+            FOR UPDATE
+        ");
+        $stmt_d->bind_param("i", $pedido_id);
+        $stmt_d->execute();
+        $res_d = $stmt_d->get_result();
+
+        $lineas_surtir = [];
+        $total_piezas_venta = 0;
+        $monto_total_venta = 0.0;
+
+        while ($row = $res_d->fetch_assoc()) {
+            $pid = intval($row['producto_id']);
+            if (!empty($filtro_ids) && !isset($filtro_ids[$pid])) {
+                continue;
+            }
+            $pend = max(0, intval($row['cantidad_pendiente']));
+            $stock = max(0, intval($row['stock_disp']));
+            $surtir = min($pend, $stock);
+            if ($surtir <= 0) {
+                continue;
+            }
+            $precio = floatval($row['precio_unitario'] ?? 0);
+            if ($precio <= 0) $precio = 300.0;
+            $subtotal = $surtir * $precio;
+
+            $lineas_surtir[] = [
+                'det_id' => intval($row['id']),
+                'producto_id' => $pid,
+                'producto_nombre' => $row['producto_nombre'],
+                'surtir' => $surtir,
+                'nuevo_ent' => intval($row['cantidad_entregada']) + $surtir,
+                'nuevo_pend' => max(0, $pend - $surtir),
+                'precio' => $precio,
+                'subtotal' => $subtotal,
+            ];
+            $total_piezas_venta += $surtir;
+            $monto_total_venta += $subtotal;
+        }
+        $stmt_d->close();
+
+        if (empty($lineas_surtir) || $total_piezas_venta <= 0) {
+            throw new Exception('No hay stock disponible para los modelos seleccionados del pedido');
+        }
+
+        $folio_venta = 'PB-' . date('YmdHis');
+        $cliente_id = intval($ped_row['cliente_id'] ?? 0);
+        $folio_pedido = (string)($ped_row['folio_pedido'] ?? ('#' . $pedido_id));
+
+        $v_cols = obtenerColumnasTabla($conexion, 'ventas');
+        if (empty($v_cols)) {
+            throw new Exception('No se encontró la tabla ventas');
+        }
+
+        $v_ins = [];
+        $v_types = '';
+        $v_vals = [];
+
+        if (isset($v_cols['folio_venta'])) {
+            $v_ins[] = '`folio_venta`'; $v_types .= 's'; $v_vals[] = $folio_venta;
+        } elseif (isset($v_cols['folio'])) {
+            $v_ins[] = '`folio`'; $v_types .= 's'; $v_vals[] = $folio_venta;
+        }
+
+        if (isset($v_cols['cliente_id'])) {
+            $v_ins[] = '`cliente_id`'; $v_types .= 'i'; $v_vals[] = $cliente_id;
+        }
+        if (isset($v_cols['pedido_id'])) {
+            $v_ins[] = '`pedido_id`'; $v_types .= 'i'; $v_vals[] = $pedido_id;
+        }
+        if (isset($v_cols['total_piezas'])) {
+            $v_ins[] = '`total_piezas`'; $v_types .= 'i'; $v_vals[] = $total_piezas_venta;
+        }
+        if (isset($v_cols['total'])) {
+            $v_ins[] = '`total`'; $v_types .= 'd'; $v_vals[] = $monto_total_venta;
+        } elseif (isset($v_cols['monto_total'])) {
+            $v_ins[] = '`monto_total`'; $v_types .= 'd'; $v_vals[] = $monto_total_venta;
+        }
+        if (isset($v_cols['estado_pago'])) {
+            $v_ins[] = '`estado_pago`'; $v_types .= 's'; $v_vals[] = 'pendiente';
+        } elseif (isset($v_cols['estatus'])) {
+            $v_ins[] = '`estatus`'; $v_types .= 's'; $v_vals[] = 'pendiente';
+        }
+        if (isset($v_cols['notas'])) {
+            $v_ins[] = '`notas`'; $v_types .= 's'; $v_vals[] = 'Generada desde pedido ' . $folio_pedido;
+        }
+
+        if (empty($v_ins)) {
+            throw new Exception('Estructura de tabla ventas incompatible');
+        }
+
+        $sql_v = "INSERT INTO `ventas` (" . implode(', ', $v_ins) . ") VALUES (" . implode(', ', array_fill(0, count($v_ins), '?')) . ")";
+        $stmt_v = $conexion->prepare($sql_v);
+        if (!$stmt_v) {
+            throw new Exception($conexion->error);
+        }
+        $stmt_v->bind_param($v_types, ...$v_vals);
+        if (!$stmt_v->execute()) {
+            throw new Exception($stmt_v->error);
+        }
+        $venta_id = intval($conexion->insert_id);
+        $stmt_v->close();
+
+        $vd_cols = obtenerColumnasTabla($conexion, 'venta_detalle');
+        $tiene_vd = !empty($vd_cols);
+        $stmt_vd = null;
+
+        if ($tiene_vd) {
+            $vd_ins = [];
+            $vd_types = '';
+            if (isset($vd_cols['venta_id'])) { $vd_ins[] = '`venta_id`'; $vd_types .= 'i'; }
+            if (isset($vd_cols['producto_id'])) { $vd_ins[] = '`producto_id`'; $vd_types .= 'i'; }
+            if (isset($vd_cols['cantidad'])) { $vd_ins[] = '`cantidad`'; $vd_types .= 'i'; }
+            if (isset($vd_cols['precio_unitario'])) { $vd_ins[] = '`precio_unitario`'; $vd_types .= 'd'; }
+            if (isset($vd_cols['subtotal'])) { $vd_ins[] = '`subtotal`'; $vd_types .= 'd'; }
+
+            if (!empty($vd_ins)) {
+                $sql_vd = "INSERT INTO `venta_detalle` (" . implode(', ', $vd_ins) . ") VALUES (" . implode(', ', array_fill(0, count($vd_ins), '?')) . ")";
+                $stmt_vd = $conexion->prepare($sql_vd);
+            }
+        }
+
+        $stmt_upd_prod = $conexion->prepare("
+            UPDATE productos
+            SET cantidad_disponible = GREATEST(0, COALESCE(cantidad_disponible, 0) - ?)
+            WHERE id = ?
+        ");
+        $stmt_upd_det = $conexion->prepare("
+            UPDATE pedido_detalle
+            SET cantidad_entregada = ?,
+                cantidad_pendiente = ?,
+                estatus = ?
+            WHERE id = ?
+        ");
+
+        foreach ($lineas_surtir as $ln) {
+            $surt = $ln['surtir'];
+            $pid = $ln['producto_id'];
+            $det_id = $ln['det_id'];
+            $n_ent = $ln['nuevo_ent'];
+            $n_pend = $ln['nuevo_pend'];
+            $n_est = ($n_pend === 0) ? 'completado' : 'produccion';
+
+            $stmt_upd_prod->bind_param("ii", $surt, $pid);
+            if (!$stmt_upd_prod->execute()) {
+                throw new Exception($stmt_upd_prod->error);
+            }
+
+            $stmt_upd_det->bind_param("iisi", $n_ent, $n_pend, $n_est, $det_id);
+            if (!$stmt_upd_det->execute()) {
+                throw new Exception($stmt_upd_det->error);
+            }
+
+            if ($stmt_vd) {
+                $vd_vals = [];
+                if (isset($vd_cols['venta_id'])) $vd_vals[] = $venta_id;
+                if (isset($vd_cols['producto_id'])) $vd_vals[] = $pid;
+                if (isset($vd_cols['cantidad'])) $vd_vals[] = $surt;
+                if (isset($vd_cols['precio_unitario'])) $vd_vals[] = $ln['precio'];
+                if (isset($vd_cols['subtotal'])) $vd_vals[] = $ln['subtotal'];
+                if (!empty($vd_vals)) {
+                    $stmt_vd->bind_param($vd_types, ...$vd_vals);
+                    if (!$stmt_vd->execute()) {
+                        throw new Exception($stmt_vd->error);
+                    }
+                }
+            }
+        }
+
+        $stmt_upd_prod->close();
+        $stmt_upd_det->close();
+        if ($stmt_vd) $stmt_vd->close();
+
+        recalcularTotalesPedido($conexion, $pedido_id);
+
+        registrarAuditoriaPedido(
+            $conexion,
+            'generar_venta_pedido',
+            "Generó venta {$folio_venta} ({$total_piezas_venta} piezas, $" . number_format($monto_total_venta, 2) . ") desde pedido {$folio_pedido}."
+        );
+
+        $conexion->commit();
+        echo json_encode([
+            'ok' => true,
+            'folio_venta' => $folio_venta,
+            'venta_id' => $venta_id,
+            'piezas' => $total_piezas_venta,
+            'monto' => $monto_total_venta,
+            'pedido_id' => $pedido_id,
+        ]);
+        exit();
+    } catch (Exception $e) {
+        $conexion->rollback();
+        echo json_encode(['ok' => false, 'error' => $e->getMessage()]);
+        exit();
+    }
 }
 
 // ─── POST: Crear nuevo pedido ───────────────────────────────

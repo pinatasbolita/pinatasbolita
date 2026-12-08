@@ -1546,11 +1546,47 @@ function recalcularSeleccionDetalle() {
 function irASurtirPedido(pedidoId, prodCsv) {
     const pid = parseInt(pedidoId || 0, 10);
     if (!pid) return;
-    let url = `index.php?modulo=ventas&pedido_id=${pid}`;
-    if (prodCsv) {
-        url += `&productos=${encodeURIComponent(prodCsv)}`;
+
+    const checks = Array.from(document.querySelectorAll('#det-cuerpo .chk-surtir-item'));
+    let pzasSel = 0;
+    const ids = [];
+    checks.forEach(chk => {
+        if (chk.checked) {
+            pzasSel += parseInt(chk.dataset.surtible || 0, 10);
+            ids.push(chk.dataset.pid);
+        }
+    });
+
+    const csvFinal = ids.length > 0 ? ids.join(',') : (prodCsv || '');
+    if (pzasSel <= 0) {
+        alert('No hay stock disponible seleccionado para generar la venta.');
+        return;
     }
-    window.location.assign(url);
+
+    const okConf = confirm(`¿Generar venta con ${pzasSel} piezas disponibles seleccionadas de este pedido?\n\nSe descontará el inventario y se actualizará el avance del pedido.`);
+    if (!okConf) return;
+
+    const fd = new FormData();
+    fd.append('csrf_token', PB_CSRF);
+    fd.append('accion', 'generar_venta_pedido');
+    fd.append('pedido_id', pid);
+    fd.append('productos', csvFinal);
+
+    fetch('pedidos_acciones.php', { method: 'POST', body: fd })
+        .then(r => r.json())
+        .then(res => {
+            if (!res.ok) {
+                alert(res.error || 'No se pudo generar la venta.');
+                return;
+            }
+            const montoFmt = Number(res.monto || 0).toLocaleString('es-MX', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+            alert(`¡Venta generada con éxito!\n\nFolio: ${res.folio_venta}\nPiezas: ${res.piezas} | Monto: $${montoFmt}\n\nSe descontó el inventario y se actualizó el pedido.`);
+            verDetallePedido(pid);
+            if (confirm('¿Deseas ir ahora al módulo de Ventas para ver o cobrar la venta?') ) {
+                window.location.assign('index.php?modulo=ventas');
+            }
+        })
+        .catch(() => alert('Error de conexión al generar la venta.'));
 }
 
 function escapeHtml(str) {
