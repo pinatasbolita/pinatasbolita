@@ -4,6 +4,8 @@ if (empty($_SESSION['csrf_pedidos'])) {
 }
 $csrf_pedidos = $_SESSION['csrf_pedidos'];
 
+$accion_vista = trim($_GET['accion'] ?? '');
+$es_vista_nuevo = ($accion_vista === 'nuevo');
 $vista_activa = (($_GET['vista'] ?? 'pedidos') === 'demanda') ? 'demanda' : 'pedidos';
 
 // ─── Filtros (vista Pedidos) ───────────────────────────────
@@ -40,7 +42,7 @@ if ($r_kpi) {
     $kpi_ped['completados'] = intval($row_k['completados'] ?? 0);
 }
 
-// ─── Catálogos para filtros y modal ─────────────────────────
+// ─── Catálogos para filtros y captura ──────────────────────
 $clientes_arr = [];
 $r_cli = $conexion->query("SELECT id, nombre_negocio, contacto FROM clientes WHERE deleted_at IS NULL ORDER BY nombre_negocio ASC");
 if ($r_cli) {
@@ -67,7 +69,7 @@ $estado_badges = [
     'cancelado'  => 'bg-slate-100 text-slate-500',
 ];
 
-// ─── Datos según pestaña activa ────────────────────────────
+// ─── Datos según vista activa ──────────────────────────────
 $pedidos_res = null;
 $total_pedidos_mostrados = 0;
 $stmt_list = null;
@@ -80,122 +82,124 @@ $kpi_dem = [
     'demanda_total'    => 0,
 ];
 
-if ($vista_activa === 'pedidos') {
-    $where  = ["p.deleted_at IS NULL"];
-    $params = [];
-    $types  = "";
+if (!$es_vista_nuevo) {
+    if ($vista_activa === 'pedidos') {
+        $where  = ["p.deleted_at IS NULL"];
+        $params = [];
+        $types  = "";
 
-    if ($buscar !== '') {
-        $where[] = "(p.folio_pedido LIKE ? OR c.nombre_negocio LIKE ? OR c.contacto LIKE ?)";
-        $like = '%' . $buscar . '%';
-        $params[] = $like; $params[] = $like; $params[] = $like;
-        $types .= "sss";
-    }
-    if (in_array($estado_f, ['pendiente', 'parcial', 'completado', 'cancelado'], true)) {
-        $where[] = "p.estado = ?";
-        $params[] = $estado_f;
-        $types .= "s";
-    }
-    if (in_array($origen_f, ['wa_texto', 'wa_imagen', 'web', 'manual'], true)) {
-        $where[] = "p.origen = ?";
-        $params[] = $origen_f;
-        $types .= "s";
-    }
-    if ($cliente_f > 0) {
-        $where[] = "p.cliente_id = ?";
-        $params[] = $cliente_f;
-        $types .= "i";
-    }
+        if ($buscar !== '') {
+            $where[] = "(p.folio_pedido LIKE ? OR c.nombre_negocio LIKE ? OR c.contacto LIKE ?)";
+            $like = '%' . $buscar . '%';
+            $params[] = $like; $params[] = $like; $params[] = $like;
+            $types .= "sss";
+        }
+        if (in_array($estado_f, ['pendiente', 'parcial', 'completado', 'cancelado'], true)) {
+            $where[] = "p.estado = ?";
+            $params[] = $estado_f;
+            $types .= "s";
+        }
+        if (in_array($origen_f, ['wa_texto', 'wa_imagen', 'web', 'manual'], true)) {
+            $where[] = "p.origen = ?";
+            $params[] = $origen_f;
+            $types .= "s";
+        }
+        if ($cliente_f > 0) {
+            $where[] = "p.cliente_id = ?";
+            $params[] = $cliente_f;
+            $types .= "i";
+        }
 
-    $sql_list = "
-        SELECT p.id, p.folio_pedido, p.cliente_id, p.fecha_pedido, p.origen, p.estado,
-               p.total_piezas, p.total_entregadas, p.total_pendientes, p.notas,
-               c.nombre_negocio, c.contacto
-        FROM pedidos p
-        LEFT JOIN clientes c ON p.cliente_id = c.id
-        WHERE " . implode(" AND ", $where) . "
-        ORDER BY FIELD(p.estado, 'pendiente', 'parcial', 'completado', 'cancelado'), p.fecha_pedido DESC
-        LIMIT 150
-    ";
+        $sql_list = "
+            SELECT p.id, p.folio_pedido, p.cliente_id, p.fecha_pedido, p.origen, p.estado,
+                   p.total_piezas, p.total_entregadas, p.total_pendientes, p.notas,
+                   c.nombre_negocio, c.contacto
+            FROM pedidos p
+            LEFT JOIN clientes c ON p.cliente_id = c.id
+            WHERE " . implode(" AND ", $where) . "
+            ORDER BY FIELD(p.estado, 'pendiente', 'parcial', 'completado', 'cancelado'), p.fecha_pedido DESC
+            LIMIT 150
+        ";
 
-    $stmt_list = $conexion->prepare($sql_list);
-    if (!empty($params)) {
-        $stmt_list->bind_param($types, ...$params);
-    }
-    $stmt_list->execute();
-    $pedidos_res = $stmt_list->get_result();
-    $total_pedidos_mostrados = $pedidos_res->num_rows;
-} else {
-    $sql_dem = "
-        SELECT
-            pr.id AS producto_id,
-            pr.nombre AS producto_nombre,
-            pr.codigo_interno,
-            GREATEST(0, COALESCE(pr.cantidad_disponible, 0)) AS stock_actual,
-            COALESCE(SUM(pd.cantidad_pendiente), 0) AS demanda_pedidos,
-            COUNT(DISTINCT pd.pedido_id) AS num_pedidos,
-            COALESCE((
-                SELECT SUM(pa.cantidad)
-                FROM produccion_asignaciones pa
-                WHERE pa.producto_id = pr.id
-                  AND pa.estatus IN ('Pendiente', 'En Proceso')
-                  AND pa.deleted_at IS NULL
-            ), 0) AS en_produccion
-        FROM pedido_detalle pd
-        JOIN pedidos p ON pd.pedido_id = p.id
-        JOIN productos pr ON pd.producto_id = pr.id
-        WHERE p.estado IN ('pendiente', 'parcial')
-          AND p.deleted_at IS NULL
-          AND pd.cantidad_pendiente > 0
-        GROUP BY pr.id, pr.nombre, pr.codigo_interno, pr.cantidad_disponible
-        HAVING demanda_pedidos > 0
-        ORDER BY pr.nombre ASC
-    ";
-    $r_dem = $conexion->query($sql_dem);
-    $todas_dem = [];
-    if ($r_dem) {
-        while ($d = $r_dem->fetch_assoc()) {
-            $dem_p   = max(0, intval($d['demanda_pedidos']));
-            $stock_a = max(0, intval($d['stock_actual']));
-            $en_pr   = max(0, intval($d['en_produccion']));
-            $falt_n  = max(0, $dem_p - $stock_a - $en_pr);
+        $stmt_list = $conexion->prepare($sql_list);
+        if (!empty($params)) {
+            $stmt_list->bind_param($types, ...$params);
+        }
+        $stmt_list->execute();
+        $pedidos_res = $stmt_list->get_result();
+        $total_pedidos_mostrados = $pedidos_res->num_rows;
+    } else {
+        $sql_dem = "
+            SELECT
+                pr.id AS producto_id,
+                pr.nombre AS producto_nombre,
+                pr.codigo_interno,
+                GREATEST(0, COALESCE(pr.cantidad_disponible, 0)) AS stock_actual,
+                COALESCE(SUM(pd.cantidad_pendiente), 0) AS demanda_pedidos,
+                COUNT(DISTINCT pd.pedido_id) AS num_pedidos,
+                COALESCE((
+                    SELECT SUM(pa.cantidad)
+                    FROM produccion_asignaciones pa
+                    WHERE pa.producto_id = pr.id
+                      AND pa.estatus IN ('Pendiente', 'En Proceso')
+                      AND pa.deleted_at IS NULL
+                ), 0) AS en_produccion
+            FROM pedido_detalle pd
+            JOIN pedidos p ON pd.pedido_id = p.id
+            JOIN productos pr ON pd.producto_id = pr.id
+            WHERE p.estado IN ('pendiente', 'parcial')
+              AND p.deleted_at IS NULL
+              AND pd.cantidad_pendiente > 0
+            GROUP BY pr.id, pr.nombre, pr.codigo_interno, pr.cantidad_disponible
+            HAVING demanda_pedidos > 0
+            ORDER BY pr.nombre ASC
+        ";
+        $r_dem = $conexion->query($sql_dem);
+        $todas_dem = [];
+        if ($r_dem) {
+            while ($d = $r_dem->fetch_assoc()) {
+                $dem_p   = max(0, intval($d['demanda_pedidos']));
+                $stock_a = max(0, intval($d['stock_actual']));
+                $en_pr   = max(0, intval($d['en_produccion']));
+                $falt_n  = max(0, $dem_p - $stock_a - $en_pr);
 
-            $kpi_dem['demanda_total']  += $dem_p;
-            $kpi_dem['piezas_en_prod'] += $en_pr;
-            $kpi_dem['piezas_faltantes'] += $falt_n;
-            if ($falt_n > 0) {
-                $kpi_dem['modelos_faltante']++;
+                $kpi_dem['demanda_total']  += $dem_p;
+                $kpi_dem['piezas_en_prod'] += $en_pr;
+                $kpi_dem['piezas_faltantes'] += $falt_n;
+                if ($falt_n > 0) {
+                    $kpi_dem['modelos_faltante']++;
+                }
+
+                $d['demanda_pedidos'] = $dem_p;
+                $d['stock_actual']    = $stock_a;
+                $d['en_produccion']   = $en_pr;
+                $d['faltante_neto']   = $falt_n;
+                $d['num_pedidos']     = intval($d['num_pedidos']);
+                $todas_dem[] = $d;
             }
-
-            $d['demanda_pedidos'] = $dem_p;
-            $d['stock_actual']    = $stock_a;
-            $d['en_produccion']   = $en_pr;
-            $d['faltante_neto']   = $falt_n;
-            $d['num_pedidos']     = intval($d['num_pedidos']);
-            $todas_dem[] = $d;
         }
-    }
 
-    usort($todas_dem, function ($a, $b) {
-        if ($a['faltante_neto'] !== $b['faltante_neto']) {
-            return $b['faltante_neto'] <=> $a['faltante_neto'];
-        }
-        return strcasecmp($a['producto_nombre'], $b['producto_nombre']);
-    });
+        usort($todas_dem, function ($a, $b) {
+            if ($a['faltante_neto'] !== $b['faltante_neto']) {
+                return $b['faltante_neto'] <=> $a['faltante_neto'];
+            }
+            return strcasecmp($a['producto_nombre'], $b['producto_nombre']);
+        });
 
-    foreach ($todas_dem as $d) {
-        if ($dem_solo_faltante && $d['faltante_neto'] <= 0) {
-            continue;
-        }
-        if ($dem_buscar !== '') {
-            $q = mb_strtolower($dem_buscar, 'UTF-8');
-            $n = mb_strtolower((string)$d['producto_nombre'], 'UTF-8');
-            $c = mb_strtolower((string)$d['codigo_interno'], 'UTF-8');
-            if (mb_strpos($n, $q) === false && mb_strpos($c, $q) === false) {
+        foreach ($todas_dem as $d) {
+            if ($dem_solo_faltante && $d['faltante_neto'] <= 0) {
                 continue;
             }
+            if ($dem_buscar !== '') {
+                $q = mb_strtolower($dem_buscar, 'UTF-8');
+                $n = mb_strtolower((string)$d['producto_nombre'], 'UTF-8');
+                $c = mb_strtolower((string)$d['codigo_interno'], 'UTF-8');
+                if (mb_strpos($n, $q) === false && mb_strpos($c, $q) === false) {
+                    continue;
+                }
+            }
+            $demanda_filas[] = $d;
         }
-        $demanda_filas[] = $d;
     }
 }
 ?>
@@ -223,7 +227,123 @@ if ($vista_activa === 'pedidos') {
     </div>
 <?php endif; ?>
 
-<!-- 1. Tarjetas KPI -->
+<?php if ($es_vista_nuevo): ?>
+<!-- ══ PÁGINA DEDICADA: CAPTURA DE NUEVO PEDIDO ══════════════════════════════════════════════ -->
+<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-5">
+    <div>
+        <h2 class="text-xl font-black text-slate-900">Nuevo Pedido</h2>
+        <p class="text-xs text-slate-500">Captura rápida por texto o PDF, revisa los personajes y guarda sin perder controles de vista</p>
+    </div>
+    <a href="index.php?modulo=pedidos"
+       class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-bold text-xs transition">
+        <i class="fa-solid fa-arrow-left"></i> Volver a Pedidos
+    </a>
+</div>
+
+<form method="POST" action="pedidos_acciones.php" onsubmit="return validarEnvioPedido()" class="space-y-5">
+    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf_pedidos) ?>">
+    <input type="hidden" name="accion" value="crear_pedido">
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <!-- Columna izquierda: Datos del pedido + Texto/PDF -->
+        <div class="lg:col-span-5 space-y-4">
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-3.5">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Cliente *</label>
+                        <select name="cliente_id" required class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-white focus:outline-none focus:border-slate-400">
+                            <option value="">-- Selecciona un cliente --</option>
+                            <?php foreach ($clientes_arr as $c): ?>
+                                <option value="<?= intval($c['id']) ?>">
+                                    <?= htmlspecialchars($c['nombre_negocio'] ?: $c['contacto']) ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Origen</label>
+                        <select id="nuevo-pedido-origen" name="origen" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-white focus:outline-none focus:border-slate-400">
+                            <option value="wa_texto">WhatsApp Texto</option>
+                            <option value="manual">Manual</option>
+                            <option value="wa_imagen">WhatsApp Imagen</option>
+                            <option value="web">Sitio Web</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Notas (opcional)</label>
+                        <textarea name="notas" rows="2" placeholder="Fecha de entrega deseada, observaciones de envío..."
+                                  class="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-slate-400"></textarea>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                    <div>
+                        <span class="text-xs font-black uppercase tracking-wider pb-title">
+                            <i class="fa-solid fa-wand-magic-sparkles mr-1"></i> Texto o PDF
+                        </span>
+                        <p class="text-[11px] text-slate-500">Pega lista de WhatsApp o sube PDF con texto.</p>
+                    </div>
+                    <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs font-bold text-slate-700 cursor-pointer transition">
+                        <i class="fa-solid fa-file-pdf text-rose-600"></i>
+                        <span>Subir PDF</span>
+                        <input type="file" id="input-pdf-pedido" accept="application/pdf,.pdf" class="hidden" onchange="procesarPDFPedido(this)">
+                    </label>
+                </div>
+
+                <textarea id="texto-pedido-crudo" rows="4"
+                          placeholder="Ejemplo:&#10;Cinnamoroll 2&#10;Harry Potter 3&#10;2x Elsa"
+                          class="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs bg-slate-50/50 focus:bg-white focus:outline-none focus:border-slate-400"></textarea>
+
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <button type="button" onclick="limpiarParserTexto()" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-600 transition">
+                        Limpiar
+                    </button>
+                    <button type="button" onclick="analizarTextoPedido()" class="pb-btn-primary px-4 py-1.5 rounded-xl text-xs font-bold shadow-sm">
+                        <i class="fa-solid fa-magnifying-glass-chart mr-1"></i> Analizar texto
+                    </button>
+                </div>
+                <div id="estado-parser-texto" class="text-[11px] text-slate-500 min-h-[16px]"></div>
+            </div>
+        </div>
+
+        <!-- Columna derecha: Partidas del pedido -->
+        <div class="lg:col-span-7 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col">
+            <div class="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-slate-100">
+                <div>
+                    <h3 class="text-xs font-black text-slate-800 uppercase tracking-wider">Partidas del pedido</h3>
+                    <p class="text-[11px] text-slate-400">Revisa modelo, cantidad o elimina renglones antes de guardar</p>
+                </div>
+                <button type="button" onclick="agregarFilaProducto()"
+                        class="pb-badge-turquoise px-3 py-1.5 rounded-xl text-xs font-bold transition shrink-0">
+                    <i class="fa-solid fa-plus mr-1"></i> Agregar modelo
+                </button>
+            </div>
+
+            <div id="contenedor-partidas" class="space-y-2"></div>
+
+            <div class="mt-5 pt-4 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div class="text-sm font-black text-slate-800">
+                    Total: <span id="resumen-modelos" class="pb-title">0</span> modelos &nbsp;|&nbsp; <span id="resumen-piezas" class="pb-subtitle">0</span> piezas
+                </div>
+                <div class="flex items-center gap-2 justify-end">
+                    <a href="index.php?modulo=pedidos" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">
+                        Cancelar
+                    </a>
+                    <button type="submit" class="pb-btn-primary px-5 py-2.5 rounded-xl text-xs font-bold shadow-sm transition">
+                        <i class="fa-solid fa-floppy-disk mr-1"></i> Guardar Pedido
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</form>
+
+<?php else: ?>
+<!-- ══ VISTA PRINCIPAL: PEDIDOS Y DEMANDA POR PERSONAJE ═══════════════════════════════════════ -->
 <?php if ($vista_activa === 'pedidos'): ?>
 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
     <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
@@ -302,7 +422,7 @@ if ($vista_activa === 'pedidos') {
 </div>
 <?php endif; ?>
 
-<!-- 2. Encabezado de sección, pestañas y botón principal -->
+<!-- Encabezado, pestañas y botón principal -->
 <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
     <div>
         <h2 class="text-xl font-black text-slate-900">Pedidos</h2>
@@ -325,15 +445,14 @@ if ($vista_activa === 'pedidos') {
                 <i class="fa-solid fa-hammer"></i> Ir a Producción
             </a>
         <?php endif; ?>
-        <button type="button" onclick="abrirModalNuevoPedido()"
-                class="pb-btn-primary inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm shadow-sm transition">
+        <a href="index.php?modulo=pedidos&accion=nuevo"
+           class="pb-btn-primary inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm shadow-sm transition">
             <i class="fa-solid fa-plus"></i> Nuevo pedido
-        </button>
+        </a>
     </div>
 </div>
 
 <?php if ($vista_activa === 'pedidos'): ?>
-<!-- 3. Barra de filtros (Pedidos) -->
 <form method="GET" action="index.php" class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm mb-6">
     <input type="hidden" name="modulo" value="pedidos">
     <input type="hidden" name="vista" value="pedidos">
@@ -391,7 +510,6 @@ if ($vista_activa === 'pedidos') {
     </div>
 </form>
 
-<!-- 4. Tabla de Pedidos -->
 <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
     <div class="overflow-x-auto">
         <table class="w-full text-sm text-left">
@@ -488,7 +606,6 @@ if ($vista_activa === 'pedidos') {
 <?php if ($stmt_list) $stmt_list->close(); ?>
 
 <?php else: ?>
-<!-- 3. Barra de filtros (Demanda por personaje) -->
 <form method="GET" action="index.php" class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm mb-6">
     <input type="hidden" name="modulo" value="pedidos">
     <input type="hidden" name="vista" value="demanda">
@@ -523,7 +640,6 @@ if ($vista_activa === 'pedidos') {
     </div>
 </form>
 
-<!-- 4. Tabla de Demanda Acumulada por Personaje -->
 <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
     <div class="overflow-x-auto">
         <table class="w-full text-sm text-left">
@@ -603,117 +719,7 @@ if ($vista_activa === 'pedidos') {
     </div>
 </div>
 <?php endif; ?>
-
-<!-- Modal: Nuevo Pedido (Texto / PDF + Revisión + Manual) -->
-<div id="modal-nuevo-pedido" class="hidden fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl shadow-xl w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden">
-        <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
-            <h3 class="font-bold text-base pb-title"><i class="fa-solid fa-box-open mr-2"></i>Nuevo Pedido</h3>
-            <button type="button" onclick="cerrarModalNuevoPedido()" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-red-100 text-slate-600 hover:text-red-600 transition">
-                <i class="fa-solid fa-xmark"></i>
-            </button>
-        </div>
-
-        <form method="POST" action="pedidos_acciones.php" onsubmit="return validarEnvioPedido()" class="flex flex-col flex-1 min-h-0">
-            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf_pedidos) ?>">
-            <input type="hidden" name="accion" value="crear_pedido">
-
-            <div class="flex-1 overflow-y-auto p-5 space-y-5">
-                <!-- Paso 1: Cliente y Origen -->
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                        <label class="block text-xs font-bold text-slate-700 mb-1">Cliente *</label>
-                        <select name="cliente_id" required class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-white">
-                            <option value="">-- Selecciona un cliente --</option>
-                            <?php foreach ($clientes_arr as $c): ?>
-                                <option value="<?= intval($c['id']) ?>">
-                                    <?= htmlspecialchars($c['nombre_negocio'] ?: $c['contacto']) ?>
-                                </option>
-                            <?php endforeach; ?>
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block text-xs font-bold text-slate-700 mb-1">Origen</label>
-                        <select id="nuevo-pedido-origen" name="origen" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-white">
-                            <option value="wa_texto">WhatsApp Texto</option>
-                            <option value="manual">Manual</option>
-                            <option value="wa_imagen">WhatsApp Imagen</option>
-                            <option value="web">Sitio Web</option>
-                        </select>
-                    </div>
-                </div>
-
-                <!-- Paso 2: Importar desde Texto o PDF -->
-                <div class="bg-slate-50/80 border border-slate-200 rounded-2xl p-4 space-y-3">
-                    <div class="flex flex-wrap items-center justify-between gap-2">
-                        <div>
-                            <span class="text-xs font-black uppercase tracking-wider pb-title">
-                                <i class="fa-solid fa-wand-magic-sparkles mr-1"></i> Captura rápida por Texto o PDF
-                            </span>
-                            <p class="text-[11px] text-slate-500">Pega el mensaje del cliente o sube un PDF con texto; revisa las coincidencias abajo antes de guardar.</p>
-                        </div>
-                        <label class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-xs font-bold text-slate-700 cursor-pointer transition">
-                            <i class="fa-solid fa-file-pdf text-rose-600"></i>
-                            <span>Subir PDF</span>
-                            <input type="file" id="input-pdf-pedido" accept="application/pdf,.pdf" class="hidden" onchange="procesarPDFPedido(this)">
-                        </label>
-                    </div>
-
-                    <textarea id="texto-pedido-crudo" rows="3"
-                              placeholder="Ejemplo:&#10;Cinnamoroll 2&#10;Harry Potter 3&#10;2x Elsa"
-                              class="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs bg-white focus:outline-none focus:border-slate-400"></textarea>
-
-                    <div class="flex flex-wrap items-center justify-between gap-2">
-                        <span id="estado-parser-texto" class="text-[11px] text-slate-500"></span>
-                        <div class="flex items-center gap-2">
-                            <button type="button" onclick="limpiarParserTexto()" class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-600 hover:text-slate-900">
-                                Limpiar texto
-                            </button>
-                            <button type="button" onclick="analizarTextoPedido()" class="pb-btn-primary px-4 py-1.5 rounded-xl text-xs font-bold shadow-sm">
-                                <i class="fa-solid fa-magnifying-glass-chart mr-1"></i> Analizar y previsualizar
-                            </button>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Paso 3: Partidas revisables / manuales -->
-                <div>
-                    <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
-                        <div>
-                            <label class="text-xs font-bold text-slate-700 uppercase tracking-wider">Partidas del pedido (revisión y ajuste)</label>
-                            <span id="aviso-revision-partidas" class="ml-2 text-[11px] text-slate-400"></span>
-                        </div>
-                        <button type="button" onclick="agregarFilaProducto()"
-                                class="pb-badge-turquoise px-3 py-1 rounded-lg text-xs font-bold transition">
-                            <i class="fa-solid fa-plus mr-1"></i> Agregar modelo
-                        </button>
-                    </div>
-                    <div id="contenedor-partidas" class="space-y-2"></div>
-                </div>
-
-                <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1">Notas (opcional)</label>
-                    <textarea name="notas" rows="2" placeholder="Fecha de entrega deseada, observaciones de envío..."
-                              class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm"></textarea>
-                </div>
-            </div>
-
-            <div class="px-5 py-4 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                <div class="text-sm font-bold text-slate-800">
-                    Total: <span id="resumen-modelos">0</span> modelos &nbsp;|&nbsp; <span id="resumen-piezas">0</span> piezas
-                </div>
-                <div class="flex gap-2 justify-end">
-                    <button type="button" onclick="cerrarModalNuevoPedido()" class="px-4 py-2 rounded-xl bg-slate-200 text-slate-700 text-sm font-bold">
-                        Cancelar
-                    </button>
-                    <button type="submit" class="pb-btn-primary px-5 py-2 rounded-xl text-sm font-bold shadow-sm">
-                        <i class="fa-solid fa-floppy-disk mr-1"></i> Guardar Pedido
-                    </button>
-                </div>
-            </div>
-        </form>
-    </div>
-</div>
+<?php endif; ?>
 
 <!-- Modal: Detalle de Pedido -->
 <div id="modal-detalle-pedido" class="hidden fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
@@ -741,17 +747,17 @@ if (window.pdfjsLib && window.pdfjsLib.GlobalWorkerOptions) {
 
 const PB_PRODUCTOS = <?= json_encode($productos_arr, JSON_UNESCAPED_UNICODE) ?>;
 const PB_CSRF      = <?= json_encode($csrf_pedidos) ?>;
+const ES_VISTA_NUEVO = <?= $es_vista_nuevo ? 'true' : 'false' ?>;
 let DETALLE_ACTUAL = null;
 let PEDIDO_ID_ACTUAL = 0;
 
-function abrirModalNuevoPedido() {
-    const cont = document.getElementById('contenedor-partidas');
-    if (cont.children.length === 0) agregarFilaProducto();
-    document.getElementById('modal-nuevo-pedido').classList.remove('hidden');
-}
-
-function cerrarModalNuevoPedido() {
-    document.getElementById('modal-nuevo-pedido').classList.add('hidden');
+if (ES_VISTA_NUEVO) {
+    document.addEventListener('DOMContentLoaded', () => {
+        const cont = document.getElementById('contenedor-partidas');
+        if (cont && cont.children.length === 0) {
+            agregarFilaProducto();
+        }
+    });
 }
 
 function limpiarParserTexto() {
@@ -828,7 +834,6 @@ function extraerLineaCantidadYNombre(lineaRaw) {
         .trim();
     if (!l) return null;
 
-    // Ignorar encabezados obvios de saludo o despedida corta sin números
     const norm = normalizarTexto(l);
     if (/^(hola|buenos dias|buenas tardes|buenas noches|gracias|pedido|lista|porfa|por favor)$/.test(norm)) {
         return null;
@@ -837,13 +842,11 @@ function extraerLineaCantidadYNombre(lineaRaw) {
     let cant = 1;
     let nombrePart = l;
 
-    // Patrón 1: "2x Harry Potter", "2 x Harry Potter", "2 Harry Potter" al inicio
     let mInicio = l.match(/^(\d+)\s*[xX*]?\s+(.+)$/);
     if (mInicio) {
         cant = Math.max(1, parseInt(mInicio[1], 10));
         nombrePart = mInicio[2].trim();
     } else {
-        // Patrón 2: "Harry Potter 3", "Harry Potter x3", "Harry Potter: 3", "Harry Potter (3 pzas)" al final
         let mFin = l.match(/^(.+?)[\s:–—-]+(\d+)\s*(?:pzas?|piezas?|x)?$/i);
         if (!mFin) {
             mFin = l.match(/^(.+?)\s+x?\s*(\d+)$/i);
@@ -872,12 +875,10 @@ function analizarTextoPedido() {
         return;
     }
 
-    // Separar por saltos de línea o puntos y comas
     const fragmentos = raw.split(/\r?\n|;/);
     const parseados = [];
 
     fragmentos.forEach(frag => {
-        // Si una línea tiene comas y parece lista separada por comas (ej. "Elsa 2, Woody 3")
         const partesComa = (frag.match(/,/g) || []).length >= 1 && !/\d/.test(frag.split(',')[0])
             ? [frag]
             : frag.split(',');
@@ -925,10 +926,10 @@ function analizarTextoPedido() {
     }
 
     if (st) {
-        st.innerHTML = `<span class="font-bold text-slate-700">Detectadas ${parseados.length} partidas:</span> `
+        st.innerHTML = `<span class="font-bold text-slate-700">${parseados.length} partidas:</span> `
             + `<span class="text-emerald-700 font-bold">${okCount} claras</span> · `
-            + `<span class="text-amber-700 font-bold">${revCount} por confirmar</span> · `
-            + `<span class="text-red-600 font-bold">${errCount} sin coincidencia</span>`;
+            + `<span class="text-amber-700 font-bold">${revCount} revisar</span> · `
+            + `<span class="text-red-600 font-bold">${errCount} sin match</span>`;
     }
 }
 
@@ -938,7 +939,7 @@ function procesarPDFPedido(input) {
     if (!file) return;
 
     if (!window.pdfjsLib) {
-        if (st) st.innerHTML = '<span class="text-amber-700 font-semibold">No se cargó el lector PDF; pega el texto manualmente en el cuadro.</span>';
+        if (st) st.innerHTML = '<span class="text-amber-700 font-semibold">No se cargó el lector PDF; pega el texto manualmente.</span>';
         input.value = '';
         return;
     }
@@ -961,7 +962,7 @@ function procesarPDFPedido(input) {
 
             const limpio = textoCompleto.replace(/[ \t]+/g, ' ').trim();
             if (!limpio) {
-                if (st) st.innerHTML = '<span class="text-amber-700 font-semibold">El PDF parece ser imagen/escaneado sin texto seleccionable. Pega o escribe las partidas arriba.</span>';
+                if (st) st.innerHTML = '<span class="text-amber-700 font-semibold">El PDF es imagen/escaneo sin texto seleccionable. Pega o escribe las partidas.</span>';
                 input.value = '';
                 return;
             }
@@ -972,7 +973,7 @@ function procesarPDFPedido(input) {
             }
             analizarTextoPedido();
         } catch (err) {
-            if (st) st.innerHTML = '<span class="text-red-600 font-semibold">No se pudo leer el PDF. Pega el texto en el recuadro para analizarlo.</span>';
+            if (st) st.innerHTML = '<span class="text-red-600 font-semibold">No se pudo leer el PDF. Pega el texto para analizarlo.</span>';
         } finally {
             input.value = '';
         }
@@ -982,6 +983,7 @@ function procesarPDFPedido(input) {
 
 function agregarFilaProducto(cfg = {}) {
     const cont = document.getElementById('contenedor-partidas');
+    if (!cont) return;
     const row = document.createElement('div');
 
     const nivel = cfg.nivel || 'manual';
