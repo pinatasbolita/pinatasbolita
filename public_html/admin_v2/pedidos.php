@@ -866,216 +866,734 @@ function extraerLineaCantidadYNombre(lineaRaw) {
     return { cantidad: cant, nombreTexto: nombrePart, original: lineaRaw.trim() };
 }
 
-function normalizarTextoMatch(str) {
-    return String(str || '')
-        .toLowerCase()
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .replace(/[^a-z0-9\s]/g, ' ' )
-        .replace(/\s+/g, ' ')
-        .trim();
-}
-
-function buscarProductoMatch(nombreCandidato) {
-    const norm = normalizarTextoMatch(nombreCandidato);
-    if (!norm || !Array.isArray(window.PB_PRODUCTOS)) return null;
-    let exacto = null;
-    let parcial = null;
-    for (const p of window.PB_PRODUCTOS) {
-        const pn = normalizarTextoMatch(p.nombre || '');
-        if (!pn) continue;
-        if (pn === norm) return p;
-        if (!exacto && (pn.includes(norm) || norm.includes(pn))) {
-            if (!parcial || pn.length < normalizarTextoMatch(parcial.nombre).length) {
-                parcial = p;
-            }
-        }
-    }
-    return exacto || parcial;
-}
-
-function segmentarPartidasTexto(rawText) {
-    const limpio = String(rawText || '').replace(/\r\n/g, '\n').replace(/\r/g, '\n').trim();
-    if (!limpio) return [];
-    const chunks = limpio.split(/[\n|•;]+/);
-    const partidas = [];
-    const reTrailing = /^(.*?)\s+(?:x\s*)?(\d{1,3})$/i;
-    const reLeading  = /^(?:(\d{1,3})\s*x?\s+)(.+)$/i;
-    const reInlinePairs = /([A-Za-zÁÉÍÓÚÑáéíóúñ][A-Za-zÁÉÍÓÚÑáéíóúñ0-9\s\.\-\/]*?)\s+(?:x\s*)?(\d{1,3})(?=(?:\s+[A-Za-zÁÉÍÓÚÑáéíóúñ])|$)/g;
-
-    for (const rawChunk of chunks) {
-        const chunk = rawChunk.replace(/^[\s\-\*\•\d\)\.]+/, '').trim();
-        if (!chunk) continue;
-
-        let m = chunk.match(reLeading);
-        if (m) {
-            const cant = parseInt(m[1], 10);
-            const nom = m[2].trim();
-            if (nom && cant > 0) {
-                partidas.push({ nombre: nom, cantidad: cant, crudo: chunk });
-                continue;
-            }
-        }
-
-        m = chunk.match(reTrailing);
-        if (m && m[1].trim() && !/^\d+$/.test(m[1].trim())) {
-            const nom = m[1].trim();
-            const cant = parseInt(m[2], 10);
-            if (cant > 0) {
-                partidas.push({ nombre: nom, cantidad: cant, crudo: chunk });
-                continue;
-            }
-        }
-
-        const matches = [...chunk.matchAll(reInlinePairs)];
-        if (matches.length > 1) {
-            for (const item of matches) {
-                const nom = String(item[1] || '').replace(/^[\s,:-]+|[\s,:-]+$/g, '').trim();
-                const cant = parseInt(item[2], 10);
-                if (nom && cant > 0) {
-                    partidas.push({ nombre: nom, cantidad: cant, crudo: `${nom} ${cant}` });
-                }
-            }
-            continue;
-        }
-
-        partidas.push({ nombre: chunk, cantidad: 1, crudo: chunk });
-    }
-    return partidas;
-}
-
-function actualizarResumenPartidas() {
-    const cont = document.getElementById('contenedor-partidas');
-    const modEl = document.getElementById('resumen-modelos');
-    const pzaEl = document.getElementById('resumen-piezas');
-    if (!cont) return;
-    const filas = [...cont.querySelectorAll('[data-fila-partida]')];
-    let modelos = 0;
-    let piezas = 0;
-    for (const fila of filas) {
-        const sel = fila.querySelector('select');
-        const inp = fila.querySelector('input[type="number"]');
-        const cant = Math.max(1, parseInt(inp ? inp.value : 1, 10) || 1);
-        if (sel && sel.value) modelos++;
-        piezas += cant;
-    }
-    if (modEl) modEl.textContent = String(modelos);
-    if (pzaEl) pzaEl.textContent = String(piezas);
-}
-
-function agregarFilaProducto(productoId = '', cantidad = 1, textoCrudo = '') {
-    const cont = document.getElementById('contenedor-partidas');
-    if (!cont) return;
-    const cantNum = Math.max(1, parseInt(cantidad, 10) || 1);
-    const prods = Array.isArray(window.PB_PRODUCTOS) ? window.PB_PRODUCTOS : [];
-    const optionsHtml = ['<option value="">-- Seleccionar modelo --</option>']
-        .concat(prods.map(p => {
-            const sel = String(p.id) === String(productoId) ? ' selected' : '';
-            const stock = (p.cantidad_disponible !== undefined) ? ` [Stock: ${p.cantidad_disponible}]` : '';
-            const nomEsc = String(p.nombre || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-            return `<option value="${p.id}"${sel}>${nomEsc}${stock}</option>`;
-        }))
-        .join('');
-    const crudoEsc = String(textoCrudo || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-    const fila = document.createElement('div');
-    fila.setAttribute('data-fila-partida', '');
-    fila.className = 'p-3 rounded-xl border border-slate-200 bg-slate-50/70 space-y-1.5';
-    fila.innerHTML = `<div class="flex items-center gap-2"><select name="producto_id[]" onchange="actualizarResumenPartidas()" class="flex-1 border border-slate-200 rounded-xl px-3 py-2 text-xs bg-white focus:outline-none focus:border-slate-400">${optionsHtml}</select><input type="number" name="cantidad[]" min="1" value="${cantNum}" oninput="actualizarResumenPartidas()" class="w-20 border border-slate-200 rounded-xl px-2.5 py-2 text-xs text-center font-bold bg-white focus:outline-none focus:border-slate-400"><button type="button" onclick="this.closest('[data-fila-partida]').remove(); actualizarResumenPartidas();" class="px-2.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-bold transition" title="Quitar"><i class="fa-solid fa-trash"></i></button></div>${crudoEsc ? `<div class="text-[11px] text-slate-500">Texto: <span class="font-medium text-slate-700">"${crudoEsc}"</span></div>` : ''}`;
-    cont.appendChild(fila);
-    actualizarResumenPartidas();
-}
-
 function analizarTextoPedido() {
     const ta = document.getElementById('texto-pedido-crudo');
-    const estado = document.getElementById('estado-parser-texto');
-    if (!ta) return;
-    const txt = ta.value.trim();
-    if (!txt) {
-        if (estado) estado.textContent = 'Pega una lista o sube un PDF primero.';
+    const st = document.getElementById('estado-parser-texto');
+    const raw = (ta ? ta.value : '').trim();
+    if (!raw) {
+        if (st) st.innerHTML = '<span class="text-amber-700 font-semibold">Pega primero una lista o texto para analizar.</span>';
         return;
     }
 
-    const detectadas = segmentarPartidasTexto(txt);
-    if (!detectadas.length) {
-        if (estado) estado.textContent = 'No se detectaron partidas válidas.';
+    const fragmentos = raw.split(/\r?\n|;/);
+    const parseados = [];
+
+    fragmentos.forEach(frag => {
+        const partesComa = (frag.match(/,/g) || []).length >= 1 && !/\d/.test(frag.split(',')[0])
+            ? [frag]
+            : frag.split(',');
+
+        partesComa.forEach(sub => {
+            const item = extraerLineaCantidadYNombre(sub);
+            if (!item) return;
+            const match = buscarCoincidenciaProducto(item.nombreTexto);
+            parseados.push({
+                cantidad: item.cantidad,
+                nombreTexto: item.nombreTexto,
+                productoId: match.id,
+                nivel: match.nivel,
+                sugerencia: match.sugerencia
+            });
+        });
+    });
+
+    if (parseados.length === 0) {
+        if (st) st.innerHTML = '<span class="text-red-600 font-semibold">No se detectaron partidas con nombre y cantidad.</span>';
         return;
     }
 
-    let claras = 0;
-    let revisar = 0;
-    let sinMatch = 0;
+    const cont = document.getElementById('contenedor-partidas');
+    cont.innerHTML = '';
 
-    const contPrev=document.getElementById("contenedor-partidas"); if(contPrev){ const unicas=[...contPrev.querySelectorAll("[data-fila-partida]")]; if(unicas.length===1 && !unicas[0].querySelector("select")?.value) unicas[0].remove(); }
-    for (const det of detectadas) {
-        const prod = buscarProductoMatch(det.nombre);
-        if (prod) {
-            if (typeof agregarFilaProducto === 'function') {
-                agregarFilaProducto(prod.id, det.cantidad, det.crudo);
-            }
-            claras++;
-        } else {
-            if (typeof agregarFilaProducto === 'function') {
-                agregarFilaProducto('', det.cantidad, det.crudo);
-            }
-            sinMatch++;
-            revisar++;
-        }
+    let okCount = 0, revCount = 0, errCount = 0;
+    parseados.forEach(p => {
+        if (p.nivel === 'ok') okCount++;
+        else if (p.nivel === 'revisar') revCount++;
+        else errCount++;
+
+        agregarFilaProducto({
+            productoId: p.productoId,
+            cantidad: p.cantidad,
+            precio: 300.00,
+            textoDetectado: p.nombreTexto,
+            nivel: p.nivel
+        });
+    });
+
+    const origenSel = document.getElementById('nuevo-pedido-origen');
+    if (origenSel && origenSel.value === 'manual') {
+        origenSel.value = 'wa_texto';
     }
 
-    if (estado) {
-        estado.innerHTML = `<span class="font-bold text-slate-700">${detectadas.length} partidas:</span> <span class="text-emerald-700 font-semibold">${claras} claras</span> · <span class="text-amber-700 font-semibold">${revisar} revisar</span> · <span class="text-rose-700 font-semibold">${sinMatch} sin match</span>`;
+    if (st) {
+        st.innerHTML = `<span class="font-bold text-slate-700">${parseados.length} partidas:</span> `
+            + `<span class="text-emerald-700 font-bold">${okCount} claras</span> · `
+            + `<span class="text-amber-700 font-bold">${revCount} revisar</span> · `
+            + `<span class="text-red-600 font-bold">${errCount} sin match</span>`;
     }
 }
 
-async function procesarPDFPedido(input) {
-    const file = input && input.files && input.files[0];
-    const estado = document.getElementById('estado-parser-texto');
-    const ta = document.getElementById('texto-pedido-crudo');
+function procesarPDFPedido(input) {
+    const file = input.files && input.files[0];
+    const st = document.getElementById('estado-parser-texto');
     if (!file) return;
 
     if (!window.pdfjsLib) {
-        if (estado) estado.textContent = 'No se cargó PDF.js; pega el texto manualmente.';
+        if (st) st.innerHTML = '<span class="text-amber-700 font-semibold">No se cargó el lector PDF; pega el texto manualmente.</span>';
+        input.value = '';
         return;
     }
 
-    if (estado) estado.textContent = 'Leyendo PDF...';
+    if (st) st.innerHTML = '<span class="text-slate-600 font-semibold"><i class="fa-solid fa-spinner fa-spin mr-1"></i>Leyendo PDF...</span>';
 
-    try {
-        const buf = await file.arrayBuffer();
-        const pdf = await window.pdfjsLib.getDocument({ data: buf }).promise;
-        const lineasTotales = [];
+    const reader = new FileReader();
+    reader.onload = async function() {
+        try {
+            const typedarray = new Uint8Array(this.result);
+            const pdf = await window.pdfjsLib.getDocument({ data: typedarray }).promise;
+            let textoCompleto = '';
 
-        for (let p = 1; p <= pdf.numPages; p++) {
-            const page = await pdf.getPage(p);
-            const content = await page.getTextContent();
-            let lastY = null;
-            let lineaActual = '';
-
-            for (const item of (content.items || [])) {
-                const str = String(item.str || '').trim();
-                if (!str) continue;
-                const y = Array.isArray(item.transform) ? Math.round(item.transform[5]) : null;
-                if (lastY !== null && y !== null && Math.abs(y - lastY) > 4) {
-                    if (lineaActual.trim()) lineasTotales.push(lineaActual.trim());
-                    lineaActual = str;
-                } else {
-                    lineaActual += (lineaActual ? ' ' : '') + str;
-                }
-                if (y !== null) lastY = y;
+            for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+                const page = await pdf.getPage(pageNum);
+                const content = await page.getTextContent();
+                const lineasPagina = content.items.map(it => it.str).join(' ');
+                textoCompleto += lineasPagina + '\n';
             }
-            if (lineaActual.trim()) lineasTotales.push(lineaActual.trim());
-        }
 
-        const textoExtraido = lineasTotales.join('\n').trim();
-        if (ta) ta.value = textoExtraido;
-        if (!textoExtraido) {
-            if (estado) estado.textContent = 'El PDF no contiene texto seleccionable (puede ser imagen escaneada).';
-            return;
+            const limpio = textoCompleto.replace(/[ \t]+/g, ' ').trim();
+            if (!limpio) {
+                if (st) st.innerHTML = '<span class="text-amber-700 font-semibold">El PDF es imagen/escaneo sin texto seleccionable. Pega o escribe las partidas.</span>';
+                input.value = '';
+                return;
+            }
+
+            const ta = document.getElementById('texto-pedido-crudo');
+            if (ta) {
+                ta.value = limpio;
+            }
+            analizarTextoPedido();
+        } catch (err) {
+            if (st) st.innerHTML = '<span class="text-red-600 font-semibold">No se pudo leer el PDF. Pega el texto para analizarlo.</span>';
+        } finally {
+            input.value = '';
         }
-        analizarTextoPedido();
-    } catch (err) {
-        if (estado) estado.textContent = 'Error al leer el PDF: ' + (err && err.message ? err.message : 'archivo inválido');
-    } finally {
-        input.value = '';
+    };
+    reader.readAsArrayBuffer(file);
+}
+
+function agregarFilaProducto(cfg = {}) {
+    const cont = document.getElementById('contenedor-partidas');
+    if (!cont) return;
+    const row = document.createElement('div');
+
+    const nivel = cfg.nivel || 'manual';
+    let borderClass = 'border-slate-200 bg-slate-50/70';
+    let badgeHtml = '';
+    if (nivel === 'ok') {
+        borderClass = 'border-emerald-200 bg-emerald-50/40';
+        badgeHtml = `<span class="text-[10px] font-bold text-emerald-700">Texto: "${escapeHtml(cfg.textoDetectado || '')}"</span>`;
+    } else if (nivel === 'revisar') {
+        borderClass = 'border-amber-200 bg-amber-50/50';
+        badgeHtml = `<span class="text-[10px] font-bold text-amber-800">Sugerencia de "${escapeHtml(cfg.textoDetectado || '')}" — confirma</span>`;
+    } else if (nivel === 'sin_match') {
+        borderClass = 'border-red-200 bg-red-50/40';
+        badgeHtml = `<span class="text-[10px] font-bold text-red-600">No reconocido: "${escapeHtml(cfg.textoDetectado || '')}" — selecciona modelo</span>`;
     }
-}</script>
+
+    row.className = `pb-partida-row px-3 py-2 rounded-xl border ${borderClass}`;
+
+    let opts = '<option value="">-- Selecciona modelo --</option>';
+    PB_PRODUCTOS.forEach(p => {
+        const stock = parseInt(p.cantidad_disponible || 0, 10);
+        const sel = (String(cfg.productoId || '') === String(p.id)) ? 'selected' : '';
+        opts += `<option value="${p.id}" ${sel}>${escapeHtml(p.nombre)} [Stock: ${stock}]</option>`;
+    });
+
+    const cantVal   = parseInt(cfg.cantidad || 1, 10);
+    const precioVal = (parseFloat(cfg.precio ?? 300)).toFixed(2);
+
+    row.innerHTML = `
+        <div class="flex items-center gap-2">
+            <div class="flex-1 min-w-0">
+                <select name="producto_id[]" required onchange="limpiarAlertaFila(this); recalcularResumen();"
+                        class="w-full border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs bg-white font-medium text-slate-800">${opts}</select>
+            </div>
+            <div class="w-24 shrink-0">
+                <input type="number" name="cantidad[]" min="1" value="${cantVal > 0 ? cantVal : 1}" required oninput="recalcularResumen()"
+                       class="w-full border border-slate-200 rounded-lg px-2 py-1.5 text-xs text-center font-bold bg-white" title="Cantidad" placeholder="Cant.">
+            </div>
+            <input type="hidden" name="precio_unitario[]" value="${precioVal}">
+            <button type="button" onclick="this.closest('.pb-partida-row').remove(); recalcularResumen();"
+                    class="w-8 h-8 shrink-0 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-xs inline-flex items-center justify-center transition"
+                    title="Quitar modelo">
+                <i class="fa-solid fa-trash"></i>
+            </button>
+        </div>
+        ${badgeHtml ? `<div class="mt-1">${badgeHtml}</div>` : ''}
+    `;
+    cont.appendChild(row);
+    recalcularResumen();
+}
+
+function limpiarAlertaFila(selectEl) {
+    if (!selectEl || !selectEl.value) return;
+    const box = selectEl.closest('.pb-partida-row');
+    if (box) {
+        box.className = 'pb-partida-row px-3 py-2 rounded-xl border border-slate-200 bg-slate-50/70';
+    }
+}
+
+function validarEnvioPedido() {
+    const selects = Array.from(document.querySelectorAll('#contenedor-partidas select[name="producto_id[]"]'));
+    if (selects.length === 0) {
+        alert('Agrega al menos un modelo al pedido antes de guardar.');
+        return false;
+    }
+    for (const s of selects) {
+        if (!s.value) {
+            s.focus();
+            alert('Hay una partida sin modelo seleccionado. Selecciona un personaje o bórrala con el bote de basura.');
+            return false;
+        }
+    }
+    return true;
+}
+
+function recalcularResumen() {
+    let modelos = 0, piezas = 0;
+    document.querySelectorAll('#contenedor-partidas > .pb-partida-row').forEach(r => {
+        const pid = r.querySelector('select[name="producto_id[]"]')?.value || '';
+        const c = parseInt(r.querySelector('input[name="cantidad[]"]')?.value || 0, 10);
+        if (pid) modelos++;
+        if (c > 0) piezas += c;
+    });
+    const elMod = document.getElementById('resumen-modelos');
+    const elPza = document.getElementById('resumen-piezas');
+    if (elMod) elMod.textContent = modelos;
+    if (elPza) elPza.textContent = piezas;
+}
+
+function cerrarModalDetalle() {
+    document.getElementById('modal-detalle-pedido').classList.add('hidden');
+}
+
+function fmtDinero(v) {
+    return '$' + Number(v || 0).toLocaleString('es-MX', {minimumFractionDigits: 0, maximumFractionDigits: 0});
+}
+
+function renderFilaItem(it, estadoPedido, activo, esPendiente) {
+    const detId    = parseInt(it.id || 0, 10);
+    const stock    = Math.max(0, parseInt(it.cantidad_disponible || 0, 10));
+    const ped      = Math.max(0, parseInt(it.cantidad_pedida || 0, 10));
+    const ent      = Math.max(0, parseInt(it.cantidad_entregada || 0, 10));
+    const pend     = Math.max(0, parseInt(it.cantidad_pendiente || 0, 10));
+    const canc     = Math.max(0, parseInt(it.cantidad_cancelada || 0, 10));
+    const globalD  = parseInt(it.demanda_global || 0, 10);
+    const enProd   = parseInt(it.en_produccion || 0, 10);
+    const precio   = parseFloat(it.precio_unitario || 0) > 0 ? parseFloat(it.precio_unitario) : 300;
+    const surtible = Math.min(stock, pend);
+    const puedeSurtir = activo && esPendiente && surtible > 0;
+    const fueEliminado = (it.estatus === 'cancelado') || (canc > 0 && ent === 0 && pend === 0);
+
+    let estatusBadge = '';
+    if (estadoPedido === 'cancelado') {
+        estatusBadge = '<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 font-bold">Cancelado</span>';
+    } else if (fueEliminado) {
+        estatusBadge = '<span class="px-2 py-0.5 rounded-full bg-slate-200 text-slate-600 font-bold">Eliminado</span>';
+    } else if (!esPendiente || pend <= 0) {
+        estatusBadge = '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-bold">Entregado</span>';
+    } else if (stock >= pend) {
+        estatusBadge = '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-bold">Disponible</span>';
+    } else if (stock > 0) {
+        const faltan = pend - stock;
+        estatusBadge = `<span class="px-2 py-0.5 rounded-full pb-badge-turquoise font-bold">Parcial (faltan ${faltan})</span>`;
+    } else {
+        estatusBadge = `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold">Sin stock (faltan ${pend})</span>`;
+    }
+
+    const enProdCell = enProd > 0
+        ? `<span class="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 font-bold">${enProd} pzas</span>`
+        : '<span class="text-slate-300">—</span>';
+
+    const chkCell = puedeSurtir
+        ? `<input type="checkbox" class="chk-surtir-item rounded border-slate-300 cursor-pointer" checked
+                  data-pid="${it.producto_id}" data-surtible="${surtible}" data-precio="${precio}"
+                  onchange="recalcularSeleccionDetalle()">`
+        : `<input type="checkbox" disabled class="rounded border-slate-200 opacity-40">`;
+
+    const stockClass = !esPendiente
+        ? 'text-slate-500'
+        : (stock >= pend ? 'text-emerald-600' : (stock > 0 ? 'text-amber-600' : 'text-red-600'));
+
+    const accionesItem = (activo && esPendiente && pend > 0)
+        ? `
+            <div class="inline-flex items-center justify-end gap-1">
+                <button type="button" onclick="editarCantidadPartida(${detId}, ${ped}, ${ent}, '${escapeJs(it.producto_nombre)}')"
+                        class="w-7 h-7 inline-flex items-center justify-center rounded-lg bg-slate-100 hover:bg-indigo-100 text-slate-600 hover:text-indigo-700 transition"
+                        title="Modificar cantidad pedida">
+                    <i class="fa-solid fa-pen text-[11px]"></i>
+                </button>
+                <button type="button" onclick="quitarPartidaPedido(${detId}, ${pend}, ${ent}, '${escapeJs(it.producto_nombre)}')"
+                        class="w-7 h-7 inline-flex items-center justify-center rounded-lg bg-slate-100 hover:bg-red-100 text-slate-600 hover:text-red-600 transition"
+                        title="Quitar / cancelar pendiente de este personaje">
+                    <i class="fa-solid fa-trash text-[11px]"></i>
+                </button>
+            </div>
+        `
+        : '<span class="text-slate-300">—</span>';
+
+    return `
+        <tr class="${esPendiente ? 'hover:bg-slate-50/60' : 'bg-slate-50/40 text-slate-500'}">
+            <td class="px-3 py-2 text-center">${chkCell}</td>
+            <td class="px-3 py-2 font-semibold ${esPendiente ? 'text-slate-800' : 'text-slate-600'}">${escapeHtml(it.producto_nombre)}</td>
+            <td class="px-3 py-2 text-center font-bold ${stockClass}">${stock}</td>
+            <td class="px-3 py-2 text-center">${ped}</td>
+            <td class="px-3 py-2 text-center">${ent}</td>
+            <td class="px-3 py-2 text-center font-bold ${pend > 0 ? 'pb-subtitle' : 'text-slate-400'}">${pend}</td>
+            <td class="px-3 py-2 text-center font-bold text-slate-700">${esPendiente ? globalD : '—'}</td>
+            <td class="px-3 py-2 text-center">${esPendiente ? enProdCell : '<span class="text-slate-300">—</span>'}</td>
+            <td class="px-3 py-2 whitespace-nowrap">${estatusBadge}</td>
+            <td class="px-3 py-2 text-right whitespace-nowrap">${accionesItem}</td>
+        </tr>
+    `;
+}
+
+function verDetallePedido(id) {
+    PEDIDO_ID_ACTUAL = id;
+    const modal = document.getElementById('modal-detalle-pedido');
+    const cuerpo = document.getElementById('det-cuerpo');
+    cuerpo.innerHTML = '<div class="py-8 text-center text-slate-400">Cargando detalle...</div>';
+    modal.classList.remove('hidden');
+
+    fetch('pedidos_acciones.php?accion=detalle&id=' + encodeURIComponent(id))
+        .then(r => r.json())
+        .then(data => {
+            if (!data.ok) {
+                cuerpo.innerHTML = '<div class="text-red-600 font-bold">' + escapeHtml(data.error || 'Error') + '</div>';
+                return;
+            }
+            DETALLE_ACTUAL = data;
+            const p = data.pedido;
+            document.getElementById('det-titulo').textContent = 'Pedido ' + p.folio_pedido;
+
+            const cmpAlf = (a, b) => String(a.producto_nombre || '').localeCompare(String(b.producto_nombre || ''), 'es', {sensitivity: 'base'});
+            const pendientesItems = data.items.filter(it => Math.max(0, parseInt(it.cantidad_pendiente || 0, 10)) > 0).sort(cmpAlf);
+            const entregadosItems = data.items.filter(it => Math.max(0, parseInt(it.cantidad_pendiente || 0, 10)) <= 0).sort(cmpAlf);
+
+            let montoPendTot = 0;
+            pendientesItems.forEach(it => {
+                const pend = Math.max(0, parseInt(it.cantidad_pendiente || 0, 10));
+                const precio = parseFloat(it.precio_unitario || 0) > 0 ? parseFloat(it.precio_unitario) : 300;
+                montoPendTot += pend * precio;
+            });
+
+            const activo = (p.estado === 'pendiente' || p.estado === 'parcial') && parseInt(p.total_pendientes || 0, 10) > 0;
+
+            let html = `
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-4 bg-slate-50 p-3.5 rounded-xl border border-slate-200 text-xs">
+                    <div>
+                        <span class="text-slate-400 font-bold block">CLIENTE</span>
+                        <strong class="text-slate-800 text-sm">${escapeHtml(p.nombre_negocio || 'Sin cliente')}</strong>
+                        <div class="uppercase pb-title font-bold mt-0.5">${escapeHtml(p.estado)}</div>
+                    </div>
+                    <div>
+                        <span class="text-slate-400 font-bold block">AVANCE DEL PEDIDO</span>
+                        <strong class="text-slate-800 text-sm">${p.total_entregadas} / ${p.total_piezas} pzas</strong>
+                        <div class="text-slate-500 mt-0.5">${p.total_pendientes} pzas pendientes (${fmtDinero(montoPendTot)})</div>
+                    </div>
+                    <div>
+                        <span class="text-slate-400 font-bold block">SELECCIONADO PARA SURTIR</span>
+                        <strong id="det-pzas-disp" class="text-emerald-600 text-sm">0 pzas listas</strong>
+                        <div id="det-pers-disp" class="text-slate-500 mt-0.5">0 de ${pendientesItems.length} personajes</div>
+                    </div>
+                    <div>
+                        <span class="text-slate-400 font-bold block">MONTO A SURTIR HOY</span>
+                        <strong id="det-monto-disp" class="text-emerald-600 text-sm">$0</strong>
+                        <div id="det-msg-disp" class="text-slate-500 mt-0.5">Marca o desmarca modelos</div>
+                    </div>
+                </div>
+            `;
+            if (p.notas) {
+                html += `<div class="mb-4 p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900"><strong>Notas:</strong> ${escapeHtml(p.notas)}</div>`;
+            }
+
+            const theadHtml = `
+                <thead class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-400 uppercase">
+                    <tr>
+                        <th class="px-3 py-2 text-center w-9">
+                            ${activo ? '<input type="checkbox" id="chk-surtir-todos" checked onchange="toggleTodosSurtir(this.checked)" class="rounded border-slate-300 cursor-pointer" title="Seleccionar todos los disponibles">' : ''}
+                        </th>
+                        <th class="px-3 py-2">Modelo</th>
+                        <th class="px-3 py-2 text-center">Stock</th>
+                        <th class="px-3 py-2 text-center">Ped.</th>
+                        <th class="px-3 py-2 text-center">Ent.</th>
+                        <th class="px-3 py-2 text-center">Pend.</th>
+                        <th class="px-3 py-2 text-center" title="Pendientes sumando todos los pedidos activos">Dem. Global</th>
+                        <th class="px-3 py-2 text-center" title="Piezas actualmente asignadas en Producción">En Prod.</th>
+                        <th class="px-3 py-2">Estatus</th>
+                        <th class="px-3 py-2 text-right">Ajustes</th>
+                    </tr>
+                </thead>
+            `;
+
+            let optsProd = '<option value="">-- Selecciona personaje --</option>';
+            PB_PRODUCTOS.forEach(pr => {
+                const st = parseInt(pr.cantidad_disponible || 0, 10);
+                optsProd += `<option value="${pr.id}">${escapeHtml(pr.nombre)} [Stock: ${st}]</option>`;
+            });
+
+            html += `
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                    <span class="text-xs font-black uppercase tracking-wider pb-title"><i class="fa-solid fa-hourglass-half mr-1.5"></i>Pendientes de entrega (${pendientesItems.length})</span>
+                    <div class="flex items-center gap-3">
+                        <span class="text-[11px] text-slate-400">Orden alfabético</span>
+                        ${p.estado !== 'cancelado' ? `
+                            <button type="button" onclick="toggleFormAgregarPartida()"
+                                    class="pb-badge-turquoise px-2.5 py-1 rounded-lg text-xs font-bold transition" title="Agregar personaje al pedido">
+                                <i class="fa-solid fa-plus mr-1"></i> Agregar personaje
+                            </button>
+                        ` : ''}
+                    </div>
+                </div>
+            `;
+
+            if (p.estado !== 'cancelado') {
+                html += `
+                    <div id="box-agregar-partida" class="hidden mb-3 p-3 rounded-xl bg-slate-50 border border-slate-200">
+                        <div class="grid grid-cols-12 gap-2 items-end">
+                            <div class="col-span-12 sm:col-span-6">
+                                <label class="block text-[11px] font-bold text-slate-600 mb-1">Personaje / Modelo</label>
+                                <select id="add-prod-id" class="w-full border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs bg-white">${optsProd}</select>
+                            </div>
+                            <div class="col-span-6 sm:col-span-2">
+                                <label class="block text-[11px] font-bold text-slate-600 mb-1">Cantidad</label>
+                                <input type="number" id="add-prod-cant" min="1" value="1" class="w-full border border-slate-200 rounded-lg px-2 py-1.5 text-xs text-center font-bold bg-white">
+                            </div>
+                            <div class="col-span-6 sm:col-span-2">
+                                <label class="block text-[11px] font-bold text-slate-600 mb-1">Precio est.</label>
+                                <input type="number" id="add-prod-precio" min="0" step="0.01" value="300.00" class="w-full border border-slate-200 rounded-lg px-2 py-1.5 text-xs text-right bg-white">
+                            </div>
+                            <div class="col-span-12 sm:col-span-2 flex justify-end">
+                                <button type="button" onclick="guardarAgregarPartida(${p.id})"
+                                        class="w-full pb-btn-primary px-3 py-1.5 rounded-lg text-xs font-bold shadow-sm">
+                                    <i class="fa-solid fa-plus mr-1"></i> Sumar
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+
+            if (pendientesItems.length > 0) {
+                html += `<div class="overflow-x-auto border border-slate-200 rounded-xl mb-5"><table class="w-full text-xs text-left">${theadHtml}<tbody class="divide-y divide-slate-100">`;
+                pendientesItems.forEach(it => { html += renderFilaItem(it, p.estado, activo, true); });
+                html += '</tbody></table></div>';
+            } else {
+                html += `<div class="p-4 mb-5 rounded-xl bg-emerald-50/60 border border-emerald-200 text-xs text-emerald-800 font-semibold">No hay piezas pendientes en este pedido.</div>`;
+            }
+
+            if (entregadosItems.length > 0) {
+                const elimCount = entregadosItems.filter(it => (it.estatus === 'cancelado') || (parseInt(it.cantidad_cancelada || 0, 10) > 0 && parseInt(it.cantidad_entregada || 0, 10) === 0)).length;
+                const entCount = entregadosItems.length - elimCount;
+                const partesResumen = [];
+                if (entCount > 0) partesResumen.push(`${entCount} entregados`);
+                if (elimCount > 0) partesResumen.push(`${elimCount} eliminados`);
+                const textoResumen = partesResumen.length > 0 ? partesResumen.join(' · ') : `${entregadosItems.length} modelos`;
+                html += `
+                    <details class="group border border-slate-200 rounded-xl overflow-hidden bg-slate-50/40">
+                        <summary class="px-4 py-2.5 bg-slate-100/80 cursor-pointer flex items-center justify-between text-xs font-bold text-slate-600 select-none">
+                            <span><i class="fa-solid fa-list-check text-slate-500 mr-1.5"></i>Cerrados / sin pendiente (${textoResumen})</span>
+                            <span class="text-[11px] text-slate-400 group-open:hidden">Mostrar</span>
+                            <span class="text-[11px] text-slate-400 hidden group-open:inline">Ocultar</span>
+                        </summary>
+                        <div class="overflow-x-auto border-t border-slate-200 bg-white">
+                            <table class="w-full text-xs text-left">
+                                ${theadHtml}
+                                <tbody class="divide-y divide-slate-100">
+                                    ${entregadosItems.map(it => renderFilaItem(it, p.estado, false, false)).join('')}
+                                </tbody>
+                            </table>
+                        </div>
+                    </details>
+                `;
+            }
+
+            cuerpo.innerHTML = html;
+            recalcularSeleccionDetalle();
+        })
+        .catch(() => {
+            cuerpo.innerHTML = '<div class="text-red-600 font-bold">Error de conexión al cargar el detalle.</div>';
+        });
+}
+
+function imprimirPedidoPDF(id) {
+    fetch('pedidos_acciones.php?accion=detalle&id=' + encodeURIComponent(id))
+        .then(r => r.json())
+        .then(data => {
+            if (!data.ok) {
+                alert(data.error || 'No se pudo generar el PDF.');
+                return;
+            }
+            const p = data.pedido;
+            const itemsActivos = data.items.filter(it => {
+                const ped = parseInt(it.cantidad_pedida || 0, 10);
+                const ent = parseInt(it.cantidad_entregada || 0, 10);
+                const pen = parseInt(it.cantidad_pendiente || 0, 10);
+                return (ped > 0 || ent > 0 || pen > 0);
+            });
+            const filas = itemsActivos.map(it => {
+                const ped = parseInt(it.cantidad_pedida || 0, 10);
+                const ent = parseInt(it.cantidad_entregada || 0, 10);
+                const pen = parseInt(it.cantidad_pendiente || 0, 10);
+                return `<tr>
+                    <td style="padding:8px;border-bottom:1px solid #e2e8f0;">${escapeHtml(it.producto_nombre)}</td>
+                    <td style="padding:8px;border-bottom:1px solid #e2e8f0;text-align:center;">${ped}</td>
+                    <td style="padding:8px;border-bottom:1px solid #e2e8f0;text-align:center;">${ent}</td>
+                    <td style="padding:8px;border-bottom:1px solid #e2e8f0;text-align:center;font-weight:bold;">${pen}</td>
+                </tr>`;
+            }).join('');
+
+            const w = window.open('', '_blank', 'width=820,height=700');
+            if (!w) {
+                alert('Permite las ventanas emergentes para ver o guardar el PDF.');
+                return;
+            }
+            w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(p.folio_pedido)}</title>
+                <style>body{font-family:Poppins,Arial,sans-serif;padding:28px;color:#0f172a;} h1{margin:0 0 6px;color:#6A0973;font-size:22px;} .meta{font-size:13px;color:#475569;margin-bottom:18px;} table{width:100%;border-collapse:collapse;font-size:13px;} th{background:#f8fafc;text-align:left;padding:8px;border-bottom:2px solid #cbd5e1;font-size:11px;text-transform:uppercase;color:#64748b;} @media print{.noprint{display:none;}}</style>
+                </head><body>
+                <div class="noprint" style="margin-bottom:16px;"><button onclick="window.print()" style="padding:8px 16px;background:#6A0973;color:#fff;border:0;border-radius:8px;font-weight:bold;cursor:pointer;">Imprimir / Guardar como PDF</button></div>
+                <h1>Pedido ${escapeHtml(p.folio_pedido)}</h1>
+                <div class="meta"><strong>Cliente:</strong> ${escapeHtml(p.nombre_negocio || 'Sin cliente')} &nbsp;|&nbsp; <strong>Estado:</strong> ${escapeHtml(String(p.estado || '').toUpperCase())} &nbsp;|&nbsp; <strong>Avance:</strong> ${p.total_entregadas} / ${p.total_piezas} pzas (${p.total_pendientes} pend.)</div>
+                ${p.notas ? `<div style="background:#fffbeb;border:1px solid #fde68a;padding:10px 12px;border-radius:8px;margin-bottom:16px;font-size:12px;"><strong>Notas:</strong> ${escapeHtml(p.notas)}</div>` : ''}
+                <table><thead><tr><th>Modelo</th><th style="text-align:center;">Pedido</th><th style="text-align:center;">Entregado</th><th style="text-align:center;">Pendiente</th></tr></thead><tbody>${filas}</tbody></table>
+                </body></html>`);
+            w.document.close();
+        })
+        .catch(() => alert('Error al obtener los datos del pedido.'));
+}
+
+function toggleFormAgregarPartida() {
+    const box = document.getElementById('box-agregar-partida');
+    if (box) box.classList.toggle('hidden');
+}
+
+function guardarAgregarPartida(pedidoId) {
+    const prodId = document.getElementById('add-prod-id')?.value || '';
+    const cant   = parseInt(document.getElementById('add-prod-cant')?.value || '0', 10);
+    const precio = parseFloat(document.getElementById('add-prod-precio')?.value || '300');
+
+    if (!prodId || cant <= 0) {
+        alert('Selecciona un personaje y una cantidad mayor a 0.');
+        return;
+    }
+
+    const fd = new FormData();
+    fd.append('csrf_token', PB_CSRF);
+    fd.append('accion', 'agregar_partida');
+    fd.append('pedido_id', pedidoId);
+    fd.append('producto_id', prodId);
+    fd.append('cantidad', cant);
+    fd.append('precio_unitario', isNaN(precio) ? 300 : precio);
+
+    fetch('pedidos_acciones.php', { method: 'POST', body: fd })
+        .then(r => r.json())
+        .then(res => {
+            if (!res.ok) {
+                alert(res.error || 'No se pudo agregar el personaje.');
+                return;
+            }
+            verDetallePedido(pedidoId);
+        })
+        .catch(() => alert('Error de conexión al agregar el personaje.'));
+}
+
+function editarCantidadPartida(detalleId, pedActual, entActual, nombreModelo) {
+    const nuevaStr = prompt(`Nueva cantidad pedida para "${nombreModelo}" (entregadas: ${entActual}):`, String(pedActual));
+    if (nuevaStr === null) return;
+    const nuevaCant = parseInt(nuevaStr, 10);
+    if (isNaN(nuevaCant) || nuevaCant <= 0) {
+        alert('Ingresa una cantidad válida mayor a 0.');
+        return;
+    }
+    if (nuevaCant < entActual) {
+        alert(`La cantidad pedida no puede ser menor a las ${entActual} piezas ya entregadas.`);
+        return;
+    }
+
+    const fd = new FormData();
+    fd.append('csrf_token', PB_CSRF);
+    fd.append('accion', 'editar_partida');
+    fd.append('detalle_id', detalleId);
+    fd.append('cantidad_pedida', nuevaCant);
+
+    fetch('pedidos_acciones.php', { method: 'POST', body: fd })
+        .then(r => r.json())
+        .then(res => {
+            if (!res.ok) {
+                alert(res.error || 'No se pudo modificar la cantidad.');
+                return;
+            }
+            verDetallePedido(PEDIDO_ID_ACTUAL);
+        })
+        .catch(() => alert('Error de conexión al modificar la cantidad.'));
+}
+
+function quitarPartidaPedido(detalleId, pendActual, entActual, nombreModelo) {
+    const msg = entActual > 0
+        ? `¿Cancelar las ${pendActual} piezas pendientes de "${nombreModelo}"? Las ${entActual} piezas ya entregadas se conservarán.`
+        : `¿Quitar/cancelar las ${pendActual} piezas pendientes de "${nombreModelo}" de este pedido?`;
+
+    if (!confirm(msg)) return;
+
+    const fd = new FormData();
+    fd.append('csrf_token', PB_CSRF);
+    fd.append('accion', 'quitar_partida');
+    fd.append('detalle_id', detalleId);
+
+    fetch('pedidos_acciones.php', { method: 'POST', body: fd })
+        .then(r => r.json())
+        .then(res => {
+            if (!res.ok) {
+                alert(res.error || 'No se pudo quitar la partida.');
+                return;
+            }
+            alert(res.mensaje || 'Se eliminó un personaje del pedido.');
+            verDetallePedido(PEDIDO_ID_ACTUAL);
+        })
+        .catch(() => alert('Error de conexión al quitar la partida.'));
+}
+
+function toggleTodosSurtir(marcar) {
+    document.querySelectorAll('.chk-surtir-item').forEach(chk => {
+        chk.checked = marcar;
+    });
+    recalcularSeleccionDetalle();
+}
+
+function recalcularSeleccionDetalle() {
+    if (!DETALLE_ACTUAL) return;
+    const p = DETALLE_ACTUAL.pedido;
+    const totPend = parseInt(p.total_pendientes || 0, 10);
+    const activo = (p.estado === 'pendiente' || p.estado === 'parcial') && totPend > 0;
+
+    const persPendTot = DETALLE_ACTUAL.items.filter(it => Math.max(0, parseInt(it.cantidad_pendiente || 0, 10)) > 0).length;
+
+    const checks = Array.from(document.querySelectorAll('.chk-surtir-item'));
+    let pzasSel = 0, persSel = 0, montoSel = 0;
+    const selectedIds = [];
+
+    checks.forEach(chk => {
+        if (chk.checked) {
+            const s = parseInt(chk.dataset.surtible || 0, 10);
+            const pr = parseFloat(chk.dataset.precio || 300);
+            pzasSel += s;
+            persSel++;
+            montoSel += s * pr;
+            selectedIds.push(chk.dataset.pid);
+        }
+    });
+
+    const chkTodos = document.getElementById('chk-surtir-todos');
+    if (chkTodos && checks.length > 0) {
+        chkTodos.checked = (persSel === checks.length);
+    }
+
+    const elPzas  = document.getElementById('det-pzas-disp');
+    const elPers  = document.getElementById('det-pers-disp');
+    const elMonto = document.getElementById('det-monto-disp');
+    const elMsg   = document.getElementById('det-msg-disp');
+
+    if (elPzas)  elPzas.textContent  = pzasSel + ' pzas listas';
+    if (elPers)  elPers.textContent  = persSel + ' de ' + persPendTot + ' personajes seleccionados';
+    if (elMonto) elMonto.textContent = fmtDinero(montoSel);
+    if (elMsg) {
+        if (pzasSel === 0) {
+            elMsg.textContent = 'Ningún modelo seleccionado';
+        } else if (pzasSel < totPend) {
+            elMsg.textContent = 'Listo para entrega parcial';
+        } else {
+            elMsg.textContent = 'Listo para surtir completo';
+        }
+    }
+
+    const footer = document.getElementById('det-footer');
+    let fHtml = `
+        <button type="button" onclick="imprimirPedidoPDF(${p.id})" class="px-4 py-2 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 text-sm font-bold">
+            <i class="fa-solid fa-file-pdf text-rose-600 mr-1"></i> PDF
+        </button>
+        <button type="button" onclick="cerrarModalDetalle()" class="px-4 py-2 rounded-xl bg-slate-200 text-slate-700 text-sm font-bold">Cerrar</button>
+    `;
+    if (activo) {
+        const prodCsv = selectedIds.join(',');
+        const prodParam = selectedIds.length > 0 ? '&productos=' + encodeURIComponent(prodCsv) : '';
+        const urlSurtir = `index.php?modulo=ventas&pedido_id=${p.id}${prodParam}`;
+        let btnSurtir = '';
+        if (pzasSel > 0 && pzasSel < totPend) {
+            btnSurtir = `<button type="button" onclick="irASurtirPedido(${p.id}, '${escapeJs(prodCsv)}')" class="pb-btn-primary px-4 py-2 rounded-xl text-sm font-bold cursor-pointer"><i class="fa-solid fa-truck-fast mr-1"></i> Entrega parcial (${pzasSel} pzas)</button>`;
+        } else if (pzasSel >= totPend && pzasSel > 0) {
+            btnSurtir = `<button type="button" onclick="irASurtirPedido(${p.id}, '${escapeJs(prodCsv)}')" class="pb-btn-primary px-4 py-2 rounded-xl text-sm font-bold cursor-pointer"><i class="fa-solid fa-cart-shopping mr-1"></i> Surtir completo (${pzasSel} pzas)</button>`;
+        } else {
+            btnSurtir = `<span class="px-4 py-2 rounded-xl bg-slate-100 text-slate-400 text-sm font-bold cursor-not-allowed"><i class="fa-solid fa-cart-shopping mr-1"></i> Selecciona al menos 1 modelo</span>`;
+        }
+        fHtml = `
+            <button type="button" onclick="window.location.assign('index.php?modulo=produccion')" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold cursor-pointer"><i class="fa-solid fa-hammer mr-1"></i> Ir a Producción</button>
+            ${btnSurtir}
+        ` + fHtml;
+    }
+    footer.innerHTML = fHtml;
+}
+
+function irASurtirPedido(pedidoId, prodCsv) {
+    const pid = parseInt(pedidoId || 0, 10);
+    if (!pid) return;
+
+    const checks = Array.from(document.querySelectorAll('#det-cuerpo .chk-surtir-item'));
+    let pzasSel = 0;
+    const ids = [];
+    checks.forEach(chk => {
+        if (chk.checked) {
+            pzasSel += parseInt(chk.dataset.surtible || 0, 10);
+            ids.push(chk.dataset.pid);
+        }
+    });
+
+    const csvFinal = ids.length > 0 ? ids.join(',') : (prodCsv || '');
+    if (pzasSel <= 0) {
+        alert('No hay stock disponible seleccionado para generar la venta.');
+        return;
+    }
+
+    const okConf = confirm(`¿Generar venta con ${pzasSel} piezas disponibles seleccionadas de este pedido?\n\nSe descontará el inventario y se actualizará el avance del pedido.`);
+    if (!okConf) return;
+
+    const fd = new FormData();
+    fd.append('csrf_token', PB_CSRF);
+    fd.append('accion', 'generar_venta_pedido');
+    fd.append('pedido_id', pid);
+    fd.append('productos', csvFinal);
+
+    fetch('pedidos_acciones.php', { method: 'POST', body: fd })
+        .then(r => r.json())
+        .then(res => {
+            if (!res.ok) {
+                alert(res.error || 'No se pudo generar la venta.');
+                return;
+            }
+            const montoFmt = Number(res.monto || 0).toLocaleString('es-MX', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+            alert(`¡Venta generada con éxito!\n\nFolio: ${res.folio_venta}\nPiezas: ${res.piezas} | Monto: $${montoFmt}\n\nSe descontó el inventario y se actualizó el pedido.`);
+            verDetallePedido(pid);
+            if (confirm('¿Deseas ir ahora al módulo de Ventas para ver o cobrar la venta?') ) {
+                window.location.assign('index.php?modulo=ventas');
+            }
+        })
+        .catch(() => alert('Error de conexión al generar la venta.'));
+}
+
+function escapeHtml(str) {
+    return String(str ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+}
+
+function escapeJs(str) {
+    return String(str ?? '').replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/\n/g, ' ');
+}
+</script>
