@@ -11,8 +11,62 @@ if (!isset($nombre_usuario)) $nombre_usuario = 'Usuario';
     <title>Admin v2 | Piñatas Bolita</title>
     <link rel="stylesheet" href="../css/tailwind.css">
     <link rel="stylesheet" href="assets/css/admin.css">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --pb-purple: #6A0973;
+            --pb-pink: #D90D98;
+            --pb-turquoise: #3CDCEB;
+            --pb-white: #FFFFFF;
+        }
+        body {
+            font-family: 'Poppins', sans-serif !important;
+        }
+        .pb-menu-active {
+            background-color: var(--pb-pink);
+            color: var(--pb-white);
+        }
+        .pb-menu-item {
+            color: #475569;
+        }
+        .pb-menu-item:hover {
+            background-color: #F8FAFC;
+            color: var(--pb-purple);
+        }
+        .pb-title {
+            color: var(--pb-purple);
+        }
+        .pb-subtitle {
+            color: var(--pb-pink);
+        }
+        .pb-header-bar {
+            border-bottom: 2px solid var(--pb-turquoise);
+        }
+        /* Clases reutilizables del Brand Book para módulos */
+        .pb-btn-primary {
+            background-color: var(--pb-pink);
+            color: var(--pb-white);
+        }
+        .pb-btn-primary:hover {
+            background-color: #b80b81;
+        }
+        .pb-btn-purple {
+            background-color: var(--pb-purple);
+            color: var(--pb-white);
+        }
+        .pb-btn-purple:hover {
+            background-color: #53075a;
+        }
+        .pb-badge-turquoise {
+            background-color: var(--pb-turquoise);
+            color: var(--pb-purple);
+        }
+        .pb-table-head {
+            background-color: var(--pb-purple);
+            color: var(--pb-white);
+        }
+    </style>
 </head>
 <body class="bg-slate-50 text-slate-800">
 
@@ -22,7 +76,10 @@ if (!isset($nombre_usuario)) $nombre_usuario = 'Usuario';
 
         <div class="h-20 flex flex-col justify-center items-center border-b border-slate-200 px-2">
             <div class="leading-tight">
-                <div class="flex flex-col items-center justify-center text-center"><img src="https://pinatasbolita.com/logo-pinatas-bolita-final.jpg" alt="Piñatas Bolita" class="h-10 w-auto mb-1"><div class="text-[11px] text-[#D90D98] font-bold uppercase tracking-wider">Sistema de Administración</div></div>
+                <div class="flex flex-col items-center justify-center text-center">
+                    <img src="https://pinatasbolita.com/logo-pinatas-bolita-final.jpg" alt="Piñatas Bolita" class="h-10 w-auto mb-1">
+                    <div class="text-[11px] pb-subtitle font-bold uppercase tracking-wider">Sistema de Administración</div>
+                </div>
             </div>
         </div>
 
@@ -58,8 +115,8 @@ $menu_analisis = [
                     if (!empty($roles) && !in_array($rol_usuario, $roles, true)) continue;
                     $activo = ($modulo === $slug);
                     $clase = $activo
-                        ? 'bg-pink-600 text-white shadow-sm'
-                        : 'text-slate-600 hover:bg-slate-100';
+                        ? 'pb-menu-active shadow-sm'
+                        : 'pb-menu-item';
                     echo '<a href="index.php?modulo=' . urlencode($slug) . '" class="flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-bold transition ' . $clase . '">';
                     echo '<i class="fa-solid ' . $icon . ' w-4 text-center"></i>';
                     echo '<span>' . htmlspecialchars($label) . '</span>';
@@ -84,21 +141,21 @@ $menu_analisis = [
 
     <div class="flex-1 flex flex-col min-w-0">
 
-        <header class="h-16 bg-white border-b border-slate-200 flex items-center justify-between px-4 lg:px-6 sticky top-0 z-20">
+        <header class="h-16 bg-white pb-header-bar flex items-center justify-between px-4 lg:px-6 sticky top-0 z-20">
 
             <div class="flex items-center gap-3">
-                <button onclick="toggleSidebar()" class="lg:hidden text-slate-600 text-xl" aria-label="Menú">
+                <button onclick="toggleSidebar()" class="lg:hidden pb-title text-xl" aria-label="Menú">
                     <i class="fa-solid fa-bars"></i>
                 </button>
-                <h1 class="text-base lg:text-lg font-bold text-slate-900 capitalize">
+                <h1 class="text-base lg:text-lg font-bold pb-title capitalize">
                     <?= htmlspecialchars(['inicio' => 'Panel de control', 'pagos_clientes' => 'Ingresos', 'gastos_operativos' => 'Gastos Operativos'][$modulo] ?? $modulo) ?>
                 </h1>
             </div>
 
             <div class="flex items-center gap-3">
                 <div class="text-right leading-tight hidden sm:block">
-                    <div class="text-sm font-bold text-slate-800"><?= htmlspecialchars($nombre_usuario) ?></div>
-                    <div class="text-[10px] text-slate-400 font-bold uppercase tracking-wider"><?= strtoupper($rol_usuario) ?></div>
+                    <div class="text-sm font-bold pb-title"><?= htmlspecialchars($nombre_usuario) ?></div>
+                    <div class="text-[10px] pb-subtitle font-bold uppercase tracking-wider"><?= strtoupper($rol_usuario) ?></div>
                 </div>
                 <form method="POST" action="../login_admin.php" class="inline m-0 p-0">
                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_login'] ?? '') ?>">
