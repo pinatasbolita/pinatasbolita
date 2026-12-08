@@ -700,7 +700,7 @@ if ($vista_activa === 'pedidos') {
 
             <div class="px-5 py-4 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                 <div class="text-sm font-bold text-slate-800">
-                    Total: <span id="resumen-piezas">0</span> piezas &nbsp;|&nbsp; Est. $<span id="resumen-monto">0.00</span>
+                    Total: <span id="resumen-modelos">0</span> modelos &nbsp;|&nbsp; <span id="resumen-piezas">0</span> piezas
                 </div>
                 <div class="flex gap-2 justify-end">
                     <button type="button" onclick="cerrarModalNuevoPedido()" class="px-4 py-2 rounded-xl bg-slate-200 text-slate-700 text-sm font-bold">
@@ -985,7 +985,7 @@ function agregarFilaProducto(cfg = {}) {
     const row = document.createElement('div');
 
     const nivel = cfg.nivel || 'manual';
-    let borderClass = 'border-slate-200 bg-slate-50';
+    let borderClass = 'border-slate-200 bg-slate-50/70';
     let badgeHtml = '';
     if (nivel === 'ok') {
         borderClass = 'border-emerald-200 bg-emerald-50/40';
@@ -998,7 +998,7 @@ function agregarFilaProducto(cfg = {}) {
         badgeHtml = `<span class="text-[10px] font-bold text-red-600">No reconocido: "${escapeHtml(cfg.textoDetectado || '')}" — selecciona modelo</span>`;
     }
 
-    row.className = `p-2.5 rounded-xl border ${borderClass}`;
+    row.className = `pb-partida-row px-3 py-2 rounded-xl border ${borderClass}`;
 
     let opts = '<option value="">-- Selecciona modelo --</option>';
     PB_PRODUCTOS.forEach(p => {
@@ -1011,24 +1011,21 @@ function agregarFilaProducto(cfg = {}) {
     const precioVal = (parseFloat(cfg.precio ?? 300)).toFixed(2);
 
     row.innerHTML = `
-        <div class="grid grid-cols-12 gap-2 items-center">
-            <div class="col-span-12 sm:col-span-6">
-                <select name="producto_id[]" required onchange="limpiarAlertaFila(this)" class="w-full border border-slate-200 rounded-lg px-2 py-1.5 text-xs bg-white">${opts}</select>
+        <div class="flex items-center gap-2">
+            <div class="flex-1 min-w-0">
+                <select name="producto_id[]" required onchange="limpiarAlertaFila(this); recalcularResumen();"
+                        class="w-full border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs bg-white font-medium text-slate-800">${opts}</select>
             </div>
-            <div class="col-span-5 sm:col-span-2">
+            <div class="w-24 shrink-0">
                 <input type="number" name="cantidad[]" min="1" value="${cantVal > 0 ? cantVal : 1}" required oninput="recalcularResumen()"
-                       class="w-full border border-slate-200 rounded-lg px-2 py-1.5 text-xs text-center font-bold bg-white" placeholder="Cant.">
+                       class="w-full border border-slate-200 rounded-lg px-2 py-1.5 text-xs text-center font-bold bg-white" title="Cantidad" placeholder="Cant.">
             </div>
-            <div class="col-span-5 sm:col-span-3">
-                <input type="number" name="precio_unitario[]" min="0" step="0.01" value="${precioVal}" required oninput="recalcularResumen()"
-                       class="w-full border border-slate-200 rounded-lg px-2 py-1.5 text-xs text-right bg-white" placeholder="Precio">
-            </div>
-            <div class="col-span-2 sm:col-span-1 text-right">
-                <button type="button" onclick="this.closest('.rounded-xl').remove(); recalcularResumen();"
-                        class="w-8 h-8 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-xs">
-                    <i class="fa-solid fa-trash"></i>
-                </button>
-            </div>
+            <input type="hidden" name="precio_unitario[]" value="${precioVal}">
+            <button type="button" onclick="this.closest('.pb-partida-row').remove(); recalcularResumen();"
+                    class="w-8 h-8 shrink-0 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-xs inline-flex items-center justify-center transition"
+                    title="Quitar modelo">
+                <i class="fa-solid fa-trash"></i>
+            </button>
         </div>
         ${badgeHtml ? `<div class="mt-1">${badgeHtml}</div>` : ''}
     `;
@@ -1038,9 +1035,9 @@ function agregarFilaProducto(cfg = {}) {
 
 function limpiarAlertaFila(selectEl) {
     if (!selectEl || !selectEl.value) return;
-    const box = selectEl.closest('.rounded-xl');
+    const box = selectEl.closest('.pb-partida-row');
     if (box) {
-        box.className = 'p-2.5 rounded-xl border border-slate-200 bg-slate-50';
+        box.className = 'pb-partida-row px-3 py-2 rounded-xl border border-slate-200 bg-slate-50/70';
     }
 }
 
@@ -1061,17 +1058,17 @@ function validarEnvioPedido() {
 }
 
 function recalcularResumen() {
-    let piezas = 0, monto = 0;
-    document.querySelectorAll('#contenedor-partidas > .rounded-xl').forEach(r => {
+    let modelos = 0, piezas = 0;
+    document.querySelectorAll('#contenedor-partidas > .pb-partida-row').forEach(r => {
+        const pid = r.querySelector('select[name="producto_id[]"]')?.value || '';
         const c = parseInt(r.querySelector('input[name="cantidad[]"]')?.value || 0, 10);
-        const p = parseFloat(r.querySelector('input[name="precio_unitario[]"]')?.value || 0);
-        if (c > 0) {
-            piezas += c;
-            monto += c * p;
-        }
+        if (pid) modelos++;
+        if (c > 0) piezas += c;
     });
-    document.getElementById('resumen-piezas').textContent = piezas;
-    document.getElementById('resumen-monto').textContent = monto.toLocaleString('es-MX', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+    const elMod = document.getElementById('resumen-modelos');
+    const elPza = document.getElementById('resumen-piezas');
+    if (elMod) elMod.textContent = modelos;
+    if (elPza) elPza.textContent = piezas;
 }
 
 function cerrarModalDetalle() {
