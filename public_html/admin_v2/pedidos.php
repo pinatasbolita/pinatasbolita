@@ -4,13 +4,19 @@ if (empty($_SESSION['csrf_pedidos'])) {
 }
 $csrf_pedidos = $_SESSION['csrf_pedidos'];
 
-// ─── Filtros ────────────────────────────────────────────────
+$vista_activa = (($_GET['vista'] ?? 'pedidos') === 'demanda') ? 'demanda' : 'pedidos';
+
+// ─── Filtros (vista Pedidos) ───────────────────────────────
 $buscar     = trim($_GET['buscar'] ?? '');
 $estado_f   = trim($_GET['estado'] ?? '');
 $origen_f   = trim($_GET['origen'] ?? '');
 $cliente_f  = intval($_GET['cliente_id'] ?? 0);
 
-// ─── KPIs ───────────────────────────────────────────────────
+// ─── Filtros (vista Demanda por personaje) ─────────────────
+$dem_buscar       = trim($_GET['dem_buscar'] ?? '');
+$dem_solo_faltante = isset($_GET['dem_todos']) ? false : true;
+
+// ─── KPIs globales de Pedidos ──────────────────────────────
 $kpi_ped = [
     'pendientes' => 0,
     'parciales'  => 0,
@@ -33,52 +39,6 @@ if ($r_kpi) {
     $kpi_ped['piezas_pen']  = intval($row_k['piezas_pen'] ?? 0);
     $kpi_ped['completados'] = intval($row_k['completados'] ?? 0);
 }
-
-// ─── Consulta principal con filtros ─────────────────────────
-$where  = ["p.deleted_at IS NULL"];
-$params = [];
-$types  = "";
-
-if ($buscar !== '') {
-    $where[] = "(p.folio_pedido LIKE ? OR c.nombre_negocio LIKE ? OR c.contacto LIKE ?)";
-    $like = '%' . $buscar . '%';
-    $params[] = $like; $params[] = $like; $params[] = $like;
-    $types .= "sss";
-}
-if (in_array($estado_f, ['pendiente', 'parcial', 'completado', 'cancelado'], true)) {
-    $where[] = "p.estado = ?";
-    $params[] = $estado_f;
-    $types .= "s";
-}
-if (in_array($origen_f, ['wa_texto', 'wa_imagen', 'web', 'manual'], true)) {
-    $where[] = "p.origen = ?";
-    $params[] = $origen_f;
-    $types .= "s";
-}
-if ($cliente_f > 0) {
-    $where[] = "p.cliente_id = ?";
-    $params[] = $cliente_f;
-    $types .= "i";
-}
-
-$sql_list = "
-    SELECT p.id, p.folio_pedido, p.cliente_id, p.fecha_pedido, p.origen, p.estado,
-           p.total_piezas, p.total_entregadas, p.total_pendientes, p.notas,
-           c.nombre_negocio, c.contacto
-    FROM pedidos p
-    LEFT JOIN clientes c ON p.cliente_id = c.id
-    WHERE " . implode(" AND ", $where) . "
-    ORDER BY FIELD(p.estado, 'pendiente', 'parcial', 'completado', 'cancelado'), p.fecha_pedido DESC
-    LIMIT 150
-";
-
-$stmt_list = $conexion->prepare($sql_list);
-if (!empty($params)) {
-    $stmt_list->bind_param($types, ...$params);
-}
-$stmt_list->execute();
-$pedidos_res = $stmt_list->get_result();
-$total_pedidos_mostrados = $pedidos_res->num_rows;
 
 // ─── Catálogos para filtros y modal ─────────────────────────
 $clientes_arr = [];
@@ -106,6 +66,138 @@ $estado_badges = [
     'completado' => 'bg-emerald-100 text-emerald-800',
     'cancelado'  => 'bg-slate-100 text-slate-500',
 ];
+
+// ─── Datos según pestaña activa ────────────────────────────
+$pedidos_res = null;
+$total_pedidos_mostrados = 0;
+$stmt_list = null;
+
+$demanda_filas = [];
+$kpi_dem = [
+    'modelos_faltante' => 0,
+    'piezas_faltantes' => 0,
+    'piezas_en_prod'   => 0,
+    'demanda_total'    => 0,
+];
+
+if ($vista_activa === 'pedidos') {
+    $where  = ["p.deleted_at IS NULL"];
+    $params = [];
+    $types  = "";
+
+    if ($buscar !== '') {
+        $where[] = "(p.folio_pedido LIKE ? OR c.nombre_negocio LIKE ? OR c.contacto LIKE ?)";
+        $like = '%' . $buscar . '%';
+        $params[] = $like; $params[] = $like; $params[] = $like;
+        $types .= "sss";
+    }
+    if (in_array($estado_f, ['pendiente', 'parcial', 'completado', 'cancelado'], true)) {
+        $where[] = "p.estado = ?";
+        $params[] = $estado_f;
+        $types .= "s";
+    }
+    if (in_array($origen_f, ['wa_texto', 'wa_imagen', 'web', 'manual'], true)) {
+        $where[] = "p.origen = ?";
+        $params[] = $origen_f;
+        $types .= "s";
+    }
+    if ($cliente_f > 0) {
+        $where[] = "p.cliente_id = ?";
+        $params[] = $cliente_f;
+        $types .= "i";
+    }
+
+    $sql_list = "
+        SELECT p.id, p.folio_pedido, p.cliente_id, p.fecha_pedido, p.origen, p.estado,
+               p.total_piezas, p.total_entregadas, p.total_pendientes, p.notas,
+               c.nombre_negocio, c.contacto
+        FROM pedidos p
+        LEFT JOIN clientes c ON p.cliente_id = c.id
+        WHERE " . implode(" AND ", $where) . "
+        ORDER BY FIELD(p.estado, 'pendiente', 'parcial', 'completado', 'cancelado'), p.fecha_pedido DESC
+        LIMIT 150
+    ";
+
+    $stmt_list = $conexion->prepare($sql_list);
+    if (!empty($params)) {
+        $stmt_list->bind_param($types, ...$params);
+    }
+    $stmt_list->execute();
+    $pedidos_res = $stmt_list->get_result();
+    $total_pedidos_mostrados = $pedidos_res->num_rows;
+} else {
+    $sql_dem = "
+        SELECT
+            pr.id AS producto_id,
+            pr.nombre AS producto_nombre,
+            pr.codigo_interno,
+            GREATEST(0, COALESCE(pr.cantidad_disponible, 0)) AS stock_actual,
+            COALESCE(SUM(pd.cantidad_pendiente), 0) AS demanda_pedidos,
+            COUNT(DISTINCT pd.pedido_id) AS num_pedidos,
+            COALESCE((
+                SELECT SUM(pa.cantidad)
+                FROM produccion_asignaciones pa
+                WHERE pa.producto_id = pr.id
+                  AND pa.estatus IN ('Pendiente', 'En Proceso')
+                  AND pa.deleted_at IS NULL
+            ), 0) AS en_produccion
+        FROM pedido_detalle pd
+        JOIN pedidos p ON pd.pedido_id = p.id
+        JOIN productos pr ON pd.producto_id = pr.id
+        WHERE p.estado IN ('pendiente', 'parcial')
+          AND p.deleted_at IS NULL
+          AND pd.cantidad_pendiente > 0
+        GROUP BY pr.id, pr.nombre, pr.codigo_interno, pr.cantidad_disponible
+        HAVING demanda_pedidos > 0
+        ORDER BY pr.nombre ASC
+    ";
+    $r_dem = $conexion->query($sql_dem);
+    $todas_dem = [];
+    if ($r_dem) {
+        while ($d = $r_dem->fetch_assoc()) {
+            $dem_p   = max(0, intval($d['demanda_pedidos']));
+            $stock_a = max(0, intval($d['stock_actual']));
+            $en_pr   = max(0, intval($d['en_produccion']));
+            $falt_n  = max(0, $dem_p - $stock_a - $en_pr);
+
+            $kpi_dem['demanda_total']  += $dem_p;
+            $kpi_dem['piezas_en_prod'] += $en_pr;
+            $kpi_dem['piezas_faltantes'] += $falt_n;
+            if ($falt_n > 0) {
+                $kpi_dem['modelos_faltante']++;
+            }
+
+            $d['demanda_pedidos'] = $dem_p;
+            $d['stock_actual']    = $stock_a;
+            $d['en_produccion']   = $en_pr;
+            $d['faltante_neto']   = $falt_n;
+            $d['num_pedidos']     = intval($d['num_pedidos']);
+            $todas_dem[] = $d;
+        }
+    }
+
+    usort($todas_dem, function ($a, $b) {
+        if ($a['faltante_neto'] !== $b['faltante_neto']) {
+            return $b['faltante_neto'] <=> $a['faltante_neto'];
+        }
+        return strcasecmp($a['producto_nombre'], $b['producto_nombre']);
+    });
+
+    foreach ($todas_dem as $d) {
+        if ($dem_solo_faltante && $d['faltante_neto'] <= 0) {
+            continue;
+        }
+        if ($dem_buscar !== '') {
+            $q = mb_strtolower($dem_buscar, 'UTF-8');
+            $n = mb_strtolower((string)$d['producto_nombre'], 'UTF-8');
+            $c = mb_strtolower((string)$d['codigo_interno'], 'UTF-8');
+            if (mb_strpos($n, $q) === false && mb_strpos($c, $q) === false) {
+                continue;
+            }
+        }
+        $demanda_filas[] = $d;
+    }
+}
 ?>
 
 <?php if (!empty($_GET['ok'])): ?>
@@ -132,6 +224,7 @@ $estado_badges = [
 <?php endif; ?>
 
 <!-- 1. Tarjetas KPI -->
+<?php if ($vista_activa === 'pedidos'): ?>
 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
     <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
         <div class="flex items-center justify-between mb-2">
@@ -169,22 +262,81 @@ $estado_badges = [
         <div class="text-xs text-slate-400 mt-1">entregados al 100%</div>
     </div>
 </div>
+<?php else: ?>
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+        <div class="flex items-center justify-between mb-2">
+            <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Modelos con Faltante</span>
+            <i class="fa-solid fa-triangle-exclamation text-amber-500 text-base"></i>
+        </div>
+        <div class="text-2xl font-black text-slate-900"><?= number_format($kpi_dem['modelos_faltante']) ?></div>
+        <div class="text-xs text-slate-400 mt-1">sin cubrir con stock ni taller</div>
+    </div>
 
-<!-- 2. Encabezado de sección y botón principal -->
+    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+        <div class="flex items-center justify-between mb-2">
+            <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Faltante Neto</span>
+            <i class="fa-solid fa-hammer text-base" style="color: var(--pb-pink);"></i>
+        </div>
+        <div class="text-2xl font-black pb-subtitle"><?= number_format($kpi_dem['piezas_faltantes']) ?></div>
+        <div class="text-xs text-slate-400 mt-1">piezas por programar</div>
+    </div>
+
+    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+        <div class="flex items-center justify-between mb-2">
+            <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">En Producción</span>
+            <i class="fa-solid fa-industry text-base" style="color: var(--pb-purple);"></i>
+        </div>
+        <div class="text-2xl font-black pb-title"><?= number_format($kpi_dem['piezas_en_prod']) ?></div>
+        <div class="text-xs text-slate-400 mt-1">asignadas en taller</div>
+    </div>
+
+    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+        <div class="flex items-center justify-between mb-2">
+            <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Demanda en Pedidos</span>
+            <i class="fa-solid fa-boxes-stacked text-emerald-600 text-base"></i>
+        </div>
+        <div class="text-2xl font-black text-emerald-600"><?= number_format($kpi_dem['demanda_total']) ?></div>
+        <div class="text-xs text-slate-400 mt-1">pendientes en pedidos activos</div>
+    </div>
+</div>
+<?php endif; ?>
+
+<!-- 2. Encabezado de sección, pestañas y botón principal -->
 <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
     <div>
         <h2 class="text-xl font-black text-slate-900">Pedidos</h2>
-        <p class="text-xs text-slate-500"><?= number_format($total_pedidos_mostrados) ?> pedidos registrados</p>
+        <div class="inline-flex items-center gap-1 bg-slate-100 p-1 rounded-xl mt-1.5">
+            <a href="index.php?modulo=pedidos&vista=pedidos"
+               class="px-3 py-1 rounded-lg text-xs font-bold transition <?= $vista_activa === 'pedidos' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800' ?>">
+                <i class="fa-solid fa-list-check mr-1"></i> Pedidos por cliente
+            </a>
+            <a href="index.php?modulo=pedidos&vista=demanda"
+               class="px-3 py-1 rounded-lg text-xs font-bold transition <?= $vista_activa === 'demanda' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800' ?>">
+                <i class="fa-solid fa-layer-group mr-1"></i> Demanda por personaje
+            </a>
+        </div>
     </div>
-    <button type="button" onclick="abrirModalNuevoPedido()"
-            class="pb-btn-primary inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm shadow-sm transition">
-        <i class="fa-solid fa-plus"></i> Nuevo pedido
-    </button>
+
+    <div class="flex items-center gap-2">
+        <?php if ($vista_activa === 'demanda'): ?>
+            <a href="index.php?modulo=produccion"
+               class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm transition">
+                <i class="fa-solid fa-hammer"></i> Ir a Producción
+            </a>
+        <?php endif; ?>
+        <button type="button" onclick="abrirModalNuevoPedido()"
+                class="pb-btn-primary inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm shadow-sm transition">
+            <i class="fa-solid fa-plus"></i> Nuevo pedido
+        </button>
+    </div>
 </div>
 
-<!-- 3. Barra de filtros -->
+<?php if ($vista_activa === 'pedidos'): ?>
+<!-- 3. Barra de filtros (Pedidos) -->
 <form method="GET" action="index.php" class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm mb-6">
     <input type="hidden" name="modulo" value="pedidos">
+    <input type="hidden" name="vista" value="pedidos">
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div>
             <label class="block text-xs font-bold text-slate-700 mb-1">Buscar</label>
@@ -226,13 +378,16 @@ $estado_badges = [
         </div>
     </div>
 
-    <div class="flex items-center justify-end gap-4 mt-4">
-        <a href="index.php?modulo=pedidos" class="text-xs font-bold text-slate-600 hover:text-slate-900 transition">
-            Limpiar
-        </a>
-        <button type="submit" class="inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition">
-            <i class="fa-solid fa-magnifying-glass"></i> Filtrar
-        </button>
+    <div class="flex items-center justify-between gap-4 mt-4">
+        <span class="text-xs text-slate-500"><?= number_format($total_pedidos_mostrados) ?> pedidos registrados</span>
+        <div class="flex items-center gap-4">
+            <a href="index.php?modulo=pedidos&vista=pedidos" class="text-xs font-bold text-slate-600 hover:text-slate-900 transition">
+                Limpiar
+            </a>
+            <button type="submit" class="inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition">
+                <i class="fa-solid fa-magnifying-glass"></i> Filtrar
+            </button>
+        </div>
     </div>
 </form>
 
@@ -252,7 +407,7 @@ $estado_badges = [
                 </tr>
             </thead>
             <tbody class="divide-y divide-slate-100">
-                <?php if ($pedidos_res->num_rows === 0): ?>
+                <?php if (!$pedidos_res || $pedidos_res->num_rows === 0): ?>
                     <tr>
                         <td colspan="7" class="px-5 py-10 text-center text-slate-400">
                             No se encontraron pedidos con los filtros actuales.
@@ -326,7 +481,124 @@ $estado_badges = [
         </table>
     </div>
 </div>
-<?php $stmt_list->close(); ?>
+<?php if ($stmt_list) $stmt_list->close(); ?>
+
+<?php else: ?>
+<!-- 3. Barra de filtros (Demanda por personaje) -->
+<form method="GET" action="index.php" class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm mb-6">
+    <input type="hidden" name="modulo" value="pedidos">
+    <input type="hidden" name="vista" value="demanda">
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
+        <div class="md:col-span-2">
+            <label class="block text-xs font-bold text-slate-700 mb-1">Buscar personaje o código</label>
+            <input type="text" name="dem_buscar" value="<?= htmlspecialchars($dem_buscar) ?>" placeholder="Ej. Harry Potter, Abejita, 1PB..."
+                   class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-slate-400">
+        </div>
+
+        <div class="flex items-center justify-between md:justify-end gap-4 pt-1">
+            <label class="inline-flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer select-none">
+                <input type="checkbox" name="dem_todos" value="1" <?= !$dem_solo_faltante ? 'checked' : '' ?>
+                       class="rounded border-slate-300">
+                <span>Mostrar todos (incluye cubiertos)</span>
+            </label>
+        </div>
+    </div>
+
+    <div class="flex items-center justify-between gap-4 mt-4">
+        <span class="text-xs text-slate-500">
+            <?= number_format(count($demanda_filas)) ?> personajes mostrados · Acumulado sin distinguir cliente
+        </span>
+        <div class="flex items-center gap-4">
+            <a href="index.php?modulo=pedidos&vista=demanda" class="text-xs font-bold text-slate-600 hover:text-slate-900 transition">
+                Limpiar
+            </a>
+            <button type="submit" class="inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition">
+                <i class="fa-solid fa-magnifying-glass"></i> Filtrar
+            </button>
+        </div>
+    </div>
+</form>
+
+<!-- 4. Tabla de Demanda Acumulada por Personaje -->
+<div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+    <div class="overflow-x-auto">
+        <table class="w-full text-sm text-left">
+            <thead class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+                <tr>
+                    <th class="px-5 py-3.5">Personaje / Modelo</th>
+                    <th class="px-5 py-3.5 text-center">Pedidos Activos</th>
+                    <th class="px-5 py-3.5 text-center">Demanda Pedidos</th>
+                    <th class="px-5 py-3.5 text-center">Stock Actual</th>
+                    <th class="px-5 py-3.5 text-center">En Producción</th>
+                    <th class="px-5 py-3.5 text-center">Faltante Neto</th>
+                    <th class="px-5 py-3.5 text-right">Acción</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+                <?php if (empty($demanda_filas)): ?>
+                    <tr>
+                        <td colspan="7" class="px-5 py-10 text-center text-slate-400">
+                            <?= $dem_solo_faltante
+                                ? '¡Todo cubierto! No hay personajes con faltante neto considerando stock y producción en curso.'
+                                : 'No se encontraron personajes con demanda activa para el filtro actual.' ?>
+                        </td>
+                    </tr>
+                <?php else: ?>
+                    <?php foreach ($demanda_filas as $df):
+                        $falt = intval($df['faltante_neto']);
+                        $cubierto_total = ($df['stock_actual'] + $df['en_produccion']) >= $df['demanda_pedidos'];
+                    ?>
+                        <tr class="hover:bg-slate-50/70 transition">
+                            <td class="px-5 py-3.5">
+                                <div class="font-bold text-slate-800"><?= htmlspecialchars($df['producto_nombre']) ?></div>
+                                <?php if (!empty($df['codigo_interno'])): ?>
+                                    <div class="text-xs text-slate-400"><?= htmlspecialchars($df['codigo_interno']) ?></div>
+                                <?php endif; ?>
+                            </td>
+                            <td class="px-5 py-3.5 text-center text-xs font-semibold text-slate-600">
+                                <?= $df['num_pedidos'] ?> <?= $df['num_pedidos'] === 1 ? 'pedido' : 'pedidos' ?>
+                            </td>
+                            <td class="px-5 py-3.5 text-center font-bold pb-subtitle">
+                                <?= number_format($df['demanda_pedidos']) ?> pzas
+                            </td>
+                            <td class="px-5 py-3.5 text-center font-bold <?= $df['stock_actual'] > 0 ? 'text-emerald-600' : 'text-red-600' ?>">
+                                <?= number_format($df['stock_actual']) ?>
+                            </td>
+                            <td class="px-5 py-3.5 text-center">
+                                <?php if ($df['en_produccion'] > 0): ?>
+                                    <span class="px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-700 text-xs font-bold">
+                                        <?= number_format($df['en_produccion']) ?> pzas
+                                    </span>
+                                <?php else: ?>
+                                    <span class="text-slate-300 text-xs">—</span>
+                                <?php endif; ?>
+                            </td>
+                            <td class="px-5 py-3.5 text-center whitespace-nowrap">
+                                <?php if ($falt > 0): ?>
+                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800">
+                                        Faltan <?= number_format($falt) ?> pzas
+                                    </span>
+                                <?php elseif ($cubierto_total): ?>
+                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700">
+                                        Cubierto
+                                    </span>
+                                <?php endif; ?>
+                            </td>
+                            <td class="px-5 py-3.5 text-right whitespace-nowrap">
+                                <a href="index.php?modulo=produccion&producto_id=<?= intval($df['producto_id']) ?>"
+                                   class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition"
+                                   title="Programar lote en Producción (elige libremente piezas para pedidos y stock)">
+                                    <i class="fa-solid fa-hammer"></i> Programar
+                                </a>
+                            </td>
+                        </tr>
+                    <?php endforeach; ?>
+                <?php endif; ?>
+            </tbody>
+        </table>
+    </div>
+</div>
+<?php endif; ?>
 
 <!-- Modal: Nuevo Pedido -->
 <div id="modal-nuevo-pedido" class="hidden fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
@@ -617,7 +889,6 @@ function verDetallePedido(id) {
                 </thead>
             `;
 
-            // Sección 1: Pendientes ordenados alfabéticamente
             html += `<div class="flex items-center justify-between mb-2">
                 <span class="text-xs font-black uppercase tracking-wider pb-title"><i class="fa-solid fa-hourglass-half mr-1.5"></i>Pendientes de entrega (${pendientesItems.length})</span>
                 <span class="text-[11px] text-slate-400">Orden alfabético</span>
@@ -631,7 +902,6 @@ function verDetallePedido(id) {
                 html += `<div class="p-4 mb-5 rounded-xl bg-emerald-50/60 border border-emerald-200 text-xs text-emerald-800 font-semibold">No hay piezas pendientes en este pedido.</div>`;
             }
 
-            // Sección 2: Ya entregados ordenados alfabéticamente
             if (entregadosItems.length > 0) {
                 html += `
                     <details class="group border border-slate-200 rounded-xl overflow-hidden bg-slate-50/40">
