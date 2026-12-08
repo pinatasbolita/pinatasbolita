@@ -321,6 +321,7 @@ $error = $_GET['error'] ?? '';
             <i class="fa-solid fa-file-csv text-emerald-600"></i>
             Exportar CSV
         </a>
+        <a href="#" onclick="window.open('reporte_abc_print.php?periodo=30&dias_cobertura=15&excluir_pedidos_grandes=1&umbral_fijo=20', '_blank'); return false;" class="inline-flex items-center justify-center gap-2 px-5 py-3 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold text-sm rounded-xl shadow-sm transition"><i class="fa-solid fa-chart-pie text-pink-600"></i> Análisis ABC</a>
         <button onclick="abrirModalProducto()"
                 class="inline-flex items-center justify-center gap-2 px-5 py-3 bg-pink-600 hover:bg-pink-700 text-white font-bold text-sm rounded-xl shadow-sm transition">
             <i class="fa-solid fa-plus"></i>
@@ -710,3 +711,7 @@ function editarProducto(p) {
         if (e.key === 'Escape') cerrarModalProducto();
     });
 </script>
+
+<!-- Modal ABC -->
+<?php require_once __DIR__ . '/modal_abc.php'; ?>
+<script src="modal_script.js"></script>

@@ -20,9 +20,10 @@ if (!isset($nombre_usuario)) $nombre_usuario = 'Usuario';
 
     <aside id="sidebar" class="fixed lg:static inset-y-0 left-0 z-40 w-64 bg-white border-r border-slate-200 flex flex-col transition-transform -translate-x-full lg:translate-x-0">
 
-        <div class="py-4 px-4 border-b border-slate-200 flex flex-col items-center gap-2">
-            <img src="../../Logo%20Bolita%20WEB.webp" alt="Piñatas Bolita" style="height: 60px; width: auto;">
-            <div class="text-[11px] text-[#D90D98] font-bold uppercase tracking-wider text-center leading-tight">Sistema de Administración</div>
+        <div class="h-20 flex flex-col justify-center items-center border-b border-slate-200 px-2">
+            <div class="leading-tight">
+                <div class="flex flex-col items-center justify-center text-center"><img src="https://pinatasbolita.com/logo-pinatas-bolita-final.jpg" alt="Piñatas Bolita" class="h-10 w-auto mb-1"><div class="text-[11px] text-[#D90D98] font-bold uppercase tracking-wider">Sistema de Administración</div></div>
+            </div>
         </div>
 
         <nav class="flex-1 overflow-y-auto py-3 px-3 space-y-1">
@@ -32,6 +33,7 @@ $roles_map = require __DIR__ . '/roles.php';
 
 $menu_items = [
     ['inicio',     'Inicio',     'fa-house',         []],
+    ['pedidos',     'Pedidos',     'fa-box-open',      $roles_map['ventas']],
     ['ventas',     'Ventas',     'fa-cart-shopping', $roles_map['ventas']],
     ['inventario', 'Inventario', 'fa-boxes-stacked', $roles_map['inventario']],
     ['materiales', 'Materiales', 'fa-cubes-stacked', $roles_map['materiales']],
@@ -88,27 +90,8 @@ $menu_analisis = [
                 <button onclick="toggleSidebar()" class="lg:hidden text-slate-600 text-xl" aria-label="Menú">
                     <i class="fa-solid fa-bars"></i>
                 </button>
-                <h1 class="text-xl lg:text-2xl font-black text-[#D90D98]">
-                    <?php
-                    $titulos = [
-                        'inicio'            => 'Panel de Control',
-                        'ventas'            => 'Ventas',
-                        'inventario'        => 'Inventario',
-                        'materiales'        => 'Materiales',
-                        'produccion'        => 'Producción',
-                        'clientes'          => 'Clientes',
-                        'pagos_clientes'    => 'Ingresos',
-                        'empleados'         => 'Empleados',
-                        'reportes'          => 'Reportes',
-                        'compras'           => 'Compras',
-                        'gastos_operativos' => 'Gastos Operativos',
-                        'auditoria'         => 'Auditoría',
-                        'configuracion'     => 'Configuración',
-                        'distribuidores'    => 'Distribuidores',
-                        'armadores'         => 'Armadores',
-                    ];
-                    echo htmlspecialchars($titulos[$modulo] ?? ucfirst($modulo));
-                    ?>
+                <h1 class="text-base lg:text-lg font-bold text-slate-900 capitalize">
+                    <?= htmlspecialchars(['inicio' => 'Panel de control', 'pagos_clientes' => 'Ingresos', 'gastos_operativos' => 'Gastos Operativos'][$modulo] ?? $modulo) ?>
                 </h1>
             </div>
 

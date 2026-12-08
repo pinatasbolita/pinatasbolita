@@ -16,6 +16,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST'
 mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
 
 require_once 'conexion.php';
+
 require_once 'auditoria.php';
 
 // admin_v2 puede pedir volver al nuevo panel
@@ -24,11 +25,24 @@ $redir_base = $volver_v2 ? 'admin_v2/?modulo=ventas' : 'admin_inventario.php';
 $sep = $volver_v2 ? '&' : '?';
 
 $cliente_id        = intval($_POST['cliente_id'] ?? 0);
+$pedido_id         = intval($_POST['pedido_id'] ?? 0);
 $cantidades_pedido = $_POST['cantidad_pedido'] ?? [];
 
 if ($cliente_id <= 0) {
     header("Location: " . $redir_base . $sep . "error=cliente_no_valido");
     exit();
+}
+
+if ($pedido_id > 0) {
+    $stmt_p = $conexion->prepare("SELECT cliente_id FROM pedidos WHERE id = ? AND deleted_at IS NULL LIMIT 1");
+    $stmt_p->bind_param("i", $pedido_id);
+    $stmt_p->execute();
+    $ped_row = $stmt_p->get_result()->fetch_assoc();
+    $stmt_p->close();
+    if (!$ped_row || intval($ped_row['cliente_id']) !== $cliente_id) {
+        header("Location: " . $redir_base . $sep . "error=pedido_no_coincide");
+        exit();
+    }
 }
 
 if (!is_array($cantidades_pedido) || empty($cantidades_pedido)) {
@@ -81,10 +95,11 @@ try {
 
     // 2. Insertar encabezado
     $stmt_venta = $conexion->prepare("
-        INSERT INTO ventas (folio_venta, cliente_id, total_piezas, precio_de_venta, fecha_venta)
-        VALUES (?, ?, ?, ?, NOW())
+        INSERT INTO ventas (folio_venta, cliente_id, pedido_id, total_piezas, precio_de_venta, fecha_venta)
+        VALUES (?, ?, ?, ?, ?, NOW())
     ");
-    $stmt_venta->bind_param("siid", $folio_venta, $cliente_id, $total_piezas_global, $precio_de_venta_global);
+    $pedido_id_param = $pedido_id > 0 ? $pedido_id : null;
+    $stmt_venta->bind_param("siiid", $folio_venta, $cliente_id, $pedido_id_param, $total_piezas_global, $precio_de_venta_global);
     $stmt_venta->execute();
 
     $venta_id = $conexion->insert_id;
@@ -140,6 +155,45 @@ try {
     $stmt_detalle->close();
     $stmt_stock_check->close();
     $stmt_stock_update->close();
+
+    // ─── Paso 2.3: Actualizar pedido vinculado ─────────────────
+    if ($pedido_id > 0) {
+        $stmt_upd_det = $conexion->prepare("
+            UPDATE pedido_detalle
+            SET cantidad_entregada = cantidad_entregada + ?,
+                cantidad_pendiente = GREATEST(cantidad_pendiente - ?, 0),
+                estado_produccion  = CASE
+                    WHEN GREATEST(cantidad_pendiente - ?, 0) = 0 THEN 'terminado'
+                    ELSE estado_produccion
+                END
+            WHERE pedido_id = ? AND producto_id = ?
+        ");
+
+        foreach ($detalles_a_insertar as $det) {
+            $p_id = $det['producto_id'];
+            $cant = $det['cantidad'];
+            $stmt_upd_det->bind_param("iiiii", $cant, $cant, $cant, $pedido_id, $p_id);
+            $stmt_upd_det->execute();
+        }
+        $stmt_upd_det->close();
+
+        $conexion->query("
+            UPDATE pedidos
+            SET total_entregadas = (SELECT COALESCE(SUM(cantidad_entregada),0) FROM pedido_detalle WHERE pedido_id = {$pedido_id}),
+                total_pendientes = (SELECT COALESCE(SUM(cantidad_pendiente),0) FROM pedido_detalle WHERE pedido_id = {$pedido_id})
+            WHERE id = {$pedido_id}
+        ");
+
+        $conexion->query("
+            UPDATE pedidos
+            SET estado = CASE
+                WHEN total_pendientes = 0 THEN 'completado'
+                WHEN total_entregadas > 0 THEN 'parcial'
+                ELSE 'pendiente'
+            END
+            WHERE id = {$pedido_id}
+        ");
+    }
 
     // 5. AUDITORÍA: registrar la venta completa
     $stmt_cli = $conexion->prepare("SELECT nombre_negocio FROM clientes WHERE id = ?");

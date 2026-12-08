@@ -35,6 +35,7 @@ $buscar      = trim($_GET['buscar'] ?? '');
 $fecha_desde = trim($_GET['fecha_desde'] ?? '');
 $fecha_hasta = trim($_GET['fecha_hasta'] ?? '');
 $cliente_id  = intval($_GET['cliente_id'] ?? 0);
+$pedido_id_url = intval($_GET['pedido_id'] ?? 0); // NUEVO
 
 // ─── Paginación ─────────────────────────────────────────────
 $pagina     = max(1, intval($_GET['pagina'] ?? 1));
@@ -142,7 +143,27 @@ if ($r) $kpi['mes_ant'] = $r->fetch_assoc();
 
 // ─── Catálogos para filtros y modal ─────────────────────────
 $clientes_filtro  = $conexion->query("SELECT id, nombre_negocio, contacto FROM clientes WHERE deleted_at IS NULL ORDER BY nombre_negocio ASC");
-$productos_modal  = $conexion->query("SELECT id, nombre, codigo_interno, codigo_barras, cantidad_disponible, img FROM productos WHERE deleted_at IS NULL ORDER BY nombre ASC");
+$pedido_data = null;
+if ($pedido_id_url > 0) {
+    $stmt_ped = $conexion->prepare("SELECT cliente_id, folio_pedido FROM pedidos WHERE id = ?");
+    $stmt_ped->bind_param("i", $pedido_id_url);
+    $stmt_ped->execute();
+    $pedido_data = $stmt_ped->get_result()->fetch_assoc();
+    $stmt_ped->close();
+
+    $stmt_prod_ped = $conexion->prepare("
+        SELECT pd.producto_id as id, p.nombre, p.codigo_interno, p.codigo_barras, p.cantidad_disponible, p.img
+        FROM pedido_detalle pd
+        JOIN productos p ON pd.producto_id = p.id
+        WHERE pd.pedido_id = ? AND pd.cantidad_pendiente > 0
+    ");
+    $stmt_prod_ped->bind_param("i", $pedido_id_url);
+    $stmt_prod_ped->execute();
+    $productos_modal = $stmt_prod_ped->get_result();
+    $stmt_prod_ped->close();
+} else {
+    $productos_modal  = $conexion->query("SELECT id, nombre, codigo_interno, codigo_barras, cantidad_disponible, img FROM productos WHERE deleted_at IS NULL ORDER BY nombre ASC");
+}
 
 // ─── URL helper para paginación (conserva filtros) ──────────
 $query_base = array_filter([
@@ -159,22 +180,6 @@ $url_pagina = function($n) use ($query_base) {
     return 'index.php?' . http_build_query($q);
 };
 ?>
-
-<?php
-$exito = $_GET['exito'] ?? '';
-$error = $_GET['error'] ?? '';
-?>
-<?php if ($exito === 'venta_registrada'): ?>
-    <div class="bg-emerald-50 border border-emerald-200 text-emerald-800 p-4 rounded-2xl mb-5 flex items-center gap-3">
-        <i class="fa-solid fa-circle-check text-emerald-600 text-xl"></i>
-        <div class="text-sm font-semibold">Venta registrada correctamente y stock descontado.</div>
-    </div>
-<?php elseif ($error !== ''): ?>
-    <div class="bg-red-50 border border-red-200 text-red-800 p-4 rounded-2xl mb-5 flex items-start gap-3">
-        <i class="fa-solid fa-circle-exclamation text-red-600 text-xl mt-0.5"></i>
-        <div class="text-sm font-semibold"><?= htmlspecialchars($error) ?></div>
-    </div>
-<?php endif; ?>
 
 <?php
 $exito = $_GET['exito'] ?? '';
@@ -553,19 +558,24 @@ $error = $_GET['error'] ?? '';
         </div>
 
         <!-- Formulario -->
-        <form method="POST" action="../procesar_venta.php" class="flex flex-col flex-1 min-h-0">
-            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf_token) ?>">
-            <input type="hidden" name="volver" value="admin_v2">
+<form method="POST" action="../procesar_venta.php" class="flex flex-col flex-1 min-h-0">
+    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf_token) ?>">
+    <input type="hidden" name="volver" value="admin_v2">
+    <input type="hidden" name="pedido_id" value="<?= $pedido_id_url > 0 ? $pedido_id_url : '' ?>">
 
             <div class="flex-1 overflow-y-auto p-5 space-y-4">
 
                 <!-- Cliente -->
                 <div>
                     <label class="block font-bold text-slate-700 text-xs mb-1">Cliente *</label>
-                    <select name="cliente_id" required
-                            class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-white focus:ring-2 focus:ring-pink-500 focus:outline-none">
-                        <option value="">-- Selecciona un cliente --</option>
-                        <?php
+<select name="cliente_id" required
+        class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-white focus:ring-2 focus:ring-pink-500 focus:outline-none">
+    <option value="">-- Selecciona un cliente --</option>
+    <?php if ($pedido_data && $pedido_data['cliente_id']): ?>
+        <option value="<?= intval($pedido_data['cliente_id']) ?>" selected>
+            (Cliente del pedido seleccionado)
+        </option>
+    <?php endif; ?>                        <?php
                         // Recargar clientes (el query anterior ya se consumió)
                         $clientes_modal = $conexion->query("SELECT id, nombre_negocio, contacto FROM clientes WHERE deleted_at IS NULL ORDER BY nombre_negocio ASC");
                         if ($clientes_modal):

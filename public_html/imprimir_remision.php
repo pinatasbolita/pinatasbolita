@@ -76,24 +76,29 @@ if (!in_array($formato, ['carta', 'ticket'], true)) $formato = 'carta';
 <!DOCTYPE html>
 <html lang="es-MX">
 <head>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto+Mono:wght@400;700&display=swap" rel="stylesheet">
     <meta charset="UTF-8">
     <title>Nota de Remisión - <?= htmlspecialchars($v['folio_venta']) ?></title>
     <link rel="stylesheet" href="css/tailwind.css">
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
-        body { font-family: 'Poppins', sans-serif; background: #fff; color: #1e293b; }
-        
+        body { font-family: "Poppins", sans-serif; background: #fff; color: #1e293b; }
+
+        /* ═══ FORMATO CARTA (Restaurado) ═══ */
+        @page {
+            size: letter;
+            margin: 6mm 10mm;
+        }
+@media print {
+    .no-print { display: none !important; }
+}
+
         @media print {
-            @page { 
-                size: letter; 
-                margin: 6mm 10mm; 
-            }
             body { 
                 background: #fff; 
                 print-color-adjust: exact; 
                 -webkit-print-color-adjust: exact; 
             }
-            .no-print { display: none !important; }
             .print-container { 
                 box-shadow: none !important; 
                 border: none !important; 
@@ -134,19 +139,18 @@ if (!in_array($formato, ['carta', 'ticket'], true)) $formato = 'carta';
             }
         }
         /* ═══ FORMATO TICKET 58mm ═══ */
+        /* ─── FORMATO TICKET 58mm (CORREGIDO) ─── */
         body.ticket-mode {
-            font-family: 'Courier New', monospace;
+            font-family: Arial, Helvetica, sans-serif;
+            font-weight: bold;
             width: 58mm;
             max-width: 58mm;
             margin: 0 auto;
             padding: 0;
             background: #fff;
             color: #000;
-            font-size: 11px;
-            line-height: 1.15;
-        }
-        body.ticket-mode .no-print {
-            display: none !important;
+            font-size: 12px;
+            line-height: 1.2;
         }
         body.ticket-mode .ticket-container {
             width: 54mm;
@@ -155,53 +159,93 @@ if (!in_array($formato, ['carta', 'ticket'], true)) $formato = 'carta';
         }
         body.ticket-mode .ticket-center { text-align: center; }
         body.ticket-mode .ticket-right { text-align: right; }
-        body.ticket-mode .ticket-title { font-size: 12px; font-weight: bold; }
-        body.ticket-mode .ticket-sub { font-size: 10px; }
+        body.ticket-mode .ticket-title { font-size: 14px; font-weight: bold; }
+        body.ticket-mode .ticket-sub { font-size: 11px; }
         body.ticket-mode .ticket-hr {
             border: none;
             border-top: 1px dashed #000;
             margin: 2mm 0;
         }
         body.ticket-mode table {
-            width: 100%;
+            width: 100%; table-layout: fixed;
             border-collapse: collapse;
-            font-size: 10px;
+            font-size: 12px;
         }
         body.ticket-mode th {
             text-align: left;
-            font-size: 9px;
+            font-size: 11px;
             border-bottom: 1px solid #000;
             padding: 1mm 0;
         }
         body.ticket-mode td {
-            padding: 0.5mm 0;
+            padding: 0.5mm 0; word-wrap: break-word; overflow: hidden;
             vertical-align: top;
         }
         body.ticket-mode .ticket-total {
-            font-size: 12px;
+            font-size: 13px;
             font-weight: bold;
         }
+        @page {
+            size: 58mm auto;
+            margin: 0;
+        }
+            }
+        }
+    
         @media print {
             body.ticket-mode {
                 width: 58mm !important;
                 max-width: 58mm !important;
+                margin: 0 !important;
+                padding: 0 !important;
             }
             body.ticket-mode .ticket-container {
                 width: 54mm !important;
-                padding: 0 !important;
+                padding: 1mm 2mm !important;
+                margin: 0 auto !important;
             }
-            body.ticket-mode @page {
+            body.ticket-mode .no-print,
+            body.ticket-mode .ticket-container .no-print,
+            body.ticket-mode .ticket-container > .no-print {
+                display: none !important;
+                visibility: hidden !important;
+                height: 0 !important;
+                overflow: hidden !important;
+            }
+            @page {
                 size: 58mm auto;
                 margin: 0;
             }
+            /* Forzar ocultamiento del botón de imprimir */
+            body.ticket-mode .ticket-container > .no-print,
+            body.ticket-mode .ticket-container .no-print {
+                display: none !important;
+                visibility: hidden !important;
+                height: 0 !important;
+                width: 0 !important;
+                overflow: hidden !important;
+                margin: 0 !important;
+                padding: 0 !important;
+            }
         }
-    </style>
+</style>
 </head>
 <body class="<?= $formato === 'ticket' ? 'ticket-mode' : 'p-2 sm:p-4 flex flex-col items-center min-h-screen' ?>">
-
     <?php if ($formato === 'ticket'): ?>
     <!-- ═══ FORMATO TICKET 58mm ═══ -->
+    
+    <!-- BARRA DE ACCIÓN PARA TICKET (Se oculta al imprimir) -->
+    <div class="no-print" style="text-align: center; margin-bottom: 15px; padding: 10px; background: #f1f5f9; border-radius: 8px; width: 100%; max-width: 58mm; box-sizing: border-box;">
+        <button onclick="window.print()" style="padding: 8px 16px; background: #D90D98; color: white; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 12px; width: 100%; margin-bottom: 5px;">
+            🖨️ Imprimir Ticket
+        </button>
+        <a href="<?= htmlspecialchars($url_volver) ?>" style="display: block; padding: 8px 16px; background: #e2e8f0; color: #333; border-radius: 6px; text-decoration: none; font-size: 12px; font-weight: bold; width: 100%; box-sizing: border-box; text-align: center;">
+            ← Regresar
+        </a>
+    </div>
+
     <div class="ticket-container">
+
 
         <!-- Header -->
         <div class="ticket-center">
@@ -245,7 +289,7 @@ if (!in_array($formato, ['carta', 'ticket'], true)) $formato = 'carta';
                 while ($item = $res_det->fetch_assoc()): ?>
                     <tr>
                         <td><?= intval($item['cantidad']) ?></td>
-                        <td><?= htmlspecialchars(mb_strimwidth($item['nombre'], 0, 18, '…')) ?></td>
+                        <td><?= htmlspecialchars(mb_strimwidth($item['nombre'], 0, 14, '…')) ?></td>
                         <td style="text-align: right;">$<?= formatoMoneda($item['subtotal']) ?></td>
                     </tr>
                 <?php endwhile; ?>
@@ -293,12 +337,7 @@ if (!in_array($formato, ['carta', 'ticket'], true)) $formato = 'carta';
 
         <br>
         <div class="ticket-center">
-            <button onclick="window.print()" class="no-print" style="padding: 4px 12px; background: #D90D98; color: white; border: none; border-radius: 4px; font-weight: bold; margin: 4px;">
-                Imprimir ticket
-            </button>
-            <a href="<?= htmlspecialchars($url_volver) ?>" class="no-print" style="padding: 4px 12px; background: #eee; color: #333; border-radius: 4px; text-decoration: none; font-size: 11px;">
-                ← Volver
-            </a>
+            
         </div>
 
     </div>
@@ -322,7 +361,7 @@ if (!in_array($formato, ['carta', 'ticket'], true)) $formato = 'carta';
         <div class="flex flex-col sm:flex-row justify-between items-center sm:items-center border-b border-slate-200 pb-2 gap-2">
             
             <div class="flex flex-col items-center sm:items-start text-center sm:text-left w-full sm:w-auto leading-tight">
-                <img src="https://pinatasbolita.com/Logo Piñatas Bolita Final.jpg" alt="Piñatas Bolita Logo" class="w-20 h-20 object-contain rounded-xl border border-slate-200 bg-white shadow-sm mb-1">
+                <img src="https://pinatasbolita.com/logo-pinatas-bolita-final.jpg" alt="Piñatas Bolita Logo" class="w-20 h-20 object-contain rounded-xl border border-slate-200 bg-white shadow-sm mb-1">
                 <h1 class="text-[15px] font-bold text-[#D90D98] tracking-tight">Piñatas Artesanales Mexicanas</h1>
                 <p class="text-[11px] text-slate-500 font-semibold">www.pinatasbolita.com</p>
             </div>
@@ -409,4 +448,3 @@ if (!in_array($formato, ['carta', 'ticket'], true)) $formato = 'carta';
 <?php 
 $stmt_det->close();
 $conexion->close(); 
-?>
