@@ -501,11 +501,53 @@ function verDetallePedido(id) {
             const p = data.pedido;
             document.getElementById('det-titulo').textContent = 'Pedido ' + p.folio_pedido;
 
+            // Calcular disponibilidad real para este pedido (piezas, personajes y monto)
+            let pzasDispHoy = 0;
+            let persDispHoy = 0;
+            let persPendTot = 0;
+            let montoDispHoy = 0;
+            let montoPendTot = 0;
+
+            data.items.forEach(it => {
+                const stock = Math.max(0, parseInt(it.cantidad_disponible || 0, 10));
+                const pend  = Math.max(0, parseInt(it.cantidad_pendiente || 0, 10));
+                const precio = parseFloat(it.precio_unitario || 0) > 0 ? parseFloat(it.precio_unitario) : 300;
+                if (pend > 0) {
+                    persPendTot++;
+                    const surtible = Math.min(stock, pend);
+                    if (surtible > 0) {
+                        persDispHoy++;
+                        pzasDispHoy += surtible;
+                        montoDispHoy += surtible * precio;
+                    }
+                    montoPendTot += pend * precio;
+                }
+            });
+
+            const fmtDinero = v => '$' + v.toLocaleString('es-MX', {minimumFractionDigits: 0, maximumFractionDigits: 0});
+
             let html = `
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4 bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs">
-                    <div><span class="text-slate-400 font-bold block">CLIENTE</span><strong class="text-slate-800">${escapeHtml(p.nombre_negocio || 'Sin cliente')}</strong></div>
-                    <div><span class="text-slate-400 font-bold block">ESTADO</span><strong class="uppercase pb-title">${escapeHtml(p.estado)}</strong></div>
-                    <div><span class="text-slate-400 font-bold block">AVANCE</span><strong>${p.total_entregadas} / ${p.total_piezas} pzas (${p.total_pendientes} pend.)</strong></div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-4 bg-slate-50 p-3.5 rounded-xl border border-slate-200 text-xs">
+                    <div>
+                        <span class="text-slate-400 font-bold block">CLIENTE</span>
+                        <strong class="text-slate-800 text-sm">${escapeHtml(p.nombre_negocio || 'Sin cliente')}</strong>
+                        <div class="uppercase pb-title font-bold mt-0.5">${escapeHtml(p.estado)}</div>
+                    </div>
+                    <div>
+                        <span class="text-slate-400 font-bold block">AVANCE DEL PEDIDO</span>
+                        <strong class="text-slate-800 text-sm">${p.total_entregadas} / ${p.total_piezas} pzas</strong>
+                        <div class="text-slate-500 mt-0.5">${p.total_pendientes} pzas pendientes (${fmtDinero(montoPendTot)})</div>
+                    </div>
+                    <div>
+                        <span class="text-slate-400 font-bold block">DISPONIBLE HOY (PIEZAS)</span>
+                        <strong class="text-emerald-600 text-sm">${pzasDispHoy} pzas listas</strong>
+                        <div class="text-slate-500 mt-0.5">${persDispHoy} de ${persPendTot} personajes con stock</div>
+                    </div>
+                    <div>
+                        <span class="text-slate-400 font-bold block">DISPONIBLE HOY (MONTO)</span>
+                        <strong class="text-emerald-600 text-sm">${fmtDinero(montoDispHoy)}</strong>
+                        <div class="text-slate-500 mt-0.5">${pzasDispHoy < parseInt(p.total_pendientes, 10) && pzasDispHoy > 0 ? 'Listo para entrega parcial' : (pzasDispHoy >= parseInt(p.total_pendientes, 10) && parseInt(p.total_pendientes, 10) > 0 ? 'Listo para surtir completo' : 'Sin stock para surtir')}</div>
+                    </div>
                 </div>
             `;
             if (p.notas) {
@@ -530,8 +572,8 @@ function verDetallePedido(id) {
                         <tbody class="divide-y divide-slate-100">
             `;
             data.items.forEach(it => {
-                const stock   = parseInt(it.cantidad_disponible || 0, 10);
-                const pend    = parseInt(it.cantidad_pendiente || 0, 10);
+                const stock   = Math.max(0, parseInt(it.cantidad_disponible || 0, 10));
+                const pend    = Math.max(0, parseInt(it.cantidad_pendiente || 0, 10));
                 const globalD = parseInt(it.demanda_global || 0, 10);
                 const enProd  = parseInt(it.en_produccion || 0, 10);
 
@@ -540,13 +582,13 @@ function verDetallePedido(id) {
                     estatusBadge = '<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 font-bold">Cancelado</span>';
                 } else if (pend <= 0) {
                     estatusBadge = '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-bold">Entregado</span>';
-                } else if (stock >= globalD) {
+                } else if (stock >= pend) {
                     estatusBadge = '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-bold">Disponible</span>';
-                } else if ((stock + enProd) >= globalD) {
-                    estatusBadge = '<span class="px-2 py-0.5 rounded-full pb-badge-turquoise font-bold">Cubierto c/ prod.</span>';
+                } else if (stock > 0) {
+                    const faltan = pend - stock;
+                    estatusBadge = `<span class="px-2 py-0.5 rounded-full pb-badge-turquoise font-bold">Parcial (faltan ${faltan})</span>`;
                 } else {
-                    const faltan = globalD - (stock + enProd);
-                    estatusBadge = `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold">Faltan ${faltan}</span>`;
+                    estatusBadge = `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold">Sin stock (faltan ${pend})</span>`;
                 }
 
                 const enProdCell = enProd > 0
@@ -556,7 +598,7 @@ function verDetallePedido(id) {
                 html += `
                     <tr>
                         <td class="px-3 py-2.5 font-semibold text-slate-800">${escapeHtml(it.producto_nombre)}</td>
-                        <td class="px-3 py-2.5 text-center font-bold ${stock >= pend ? 'text-emerald-600' : 'text-red-600'}">${stock}</td>
+                        <td class="px-3 py-2.5 text-center font-bold ${stock >= pend ? 'text-emerald-600' : (stock > 0 ? 'text-amber-600' : 'text-red-600')}">${stock}</td>
                         <td class="px-3 py-2.5 text-center">${it.cantidad_pedida}</td>
                         <td class="px-3 py-2.5 text-center">${it.cantidad_entregada}</td>
                         <td class="px-3 py-2.5 text-center font-bold pb-subtitle">${pend}</td>
@@ -570,10 +612,19 @@ function verDetallePedido(id) {
             cuerpo.innerHTML = html;
 
             let fHtml = '<button type="button" onclick="cerrarModalDetalle()" class="px-4 py-2 rounded-xl bg-slate-200 text-slate-700 text-sm font-bold">Cerrar</button>';
-            if ((p.estado === 'pendiente' || p.estado === 'parcial') && parseInt(p.total_pendientes, 10) > 0) {
+            const totPend = parseInt(p.total_pendientes || 0, 10);
+            if ((p.estado === 'pendiente' || p.estado === 'parcial') && totPend > 0) {
+                let btnSurtir = '';
+                if (pzasDispHoy > 0 && pzasDispHoy < totPend) {
+                    btnSurtir = `<a href="index.php?modulo=ventas&pedido_id=${p.id}" class="pb-btn-primary px-4 py-2 rounded-xl text-sm font-bold"><i class="fa-solid fa-truck-fast mr-1"></i> Entrega parcial (${pzasDispHoy} pzas)</a>`;
+                } else if (pzasDispHoy >= totPend) {
+                    btnSurtir = `<a href="index.php?modulo=ventas&pedido_id=${p.id}" class="pb-btn-primary px-4 py-2 rounded-xl text-sm font-bold"><i class="fa-solid fa-cart-shopping mr-1"></i> Surtir completo (${pzasDispHoy} pzas)</a>`;
+                } else {
+                    btnSurtir = `<a href="index.php?modulo=ventas&pedido_id=${p.id}" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-500 text-sm font-bold" title="No hay stock disponible aún"><i class="fa-solid fa-cart-shopping mr-1"></i> Surtir en Ventas</a>`;
+                }
                 fHtml = `
                     <a href="index.php?modulo=produccion" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold"><i class="fa-solid fa-hammer mr-1"></i> Ir a Producción</a>
-                    <a href="index.php?modulo=ventas&pedido_id=${p.id}" class="pb-btn-primary px-4 py-2 rounded-xl text-sm font-bold"><i class="fa-solid fa-cart-shopping mr-1"></i> Surtir en Ventas</a>
+                    ${btnSurtir}
                 ` + fHtml;
             }
             footer.innerHTML = fHtml;
