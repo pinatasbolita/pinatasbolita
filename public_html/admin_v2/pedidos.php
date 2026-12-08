@@ -1087,15 +1087,19 @@ function renderFilaItem(it, estadoPedido, activo, esPendiente) {
     const ped      = Math.max(0, parseInt(it.cantidad_pedida || 0, 10));
     const ent      = Math.max(0, parseInt(it.cantidad_entregada || 0, 10));
     const pend     = Math.max(0, parseInt(it.cantidad_pendiente || 0, 10));
+    const canc     = Math.max(0, parseInt(it.cantidad_cancelada || 0, 10));
     const globalD  = parseInt(it.demanda_global || 0, 10);
     const enProd   = parseInt(it.en_produccion || 0, 10);
     const precio   = parseFloat(it.precio_unitario || 0) > 0 ? parseFloat(it.precio_unitario) : 300;
     const surtible = Math.min(stock, pend);
     const puedeSurtir = activo && esPendiente && surtible > 0;
+    const fueEliminado = (it.estatus === 'cancelado') || (canc > 0 && ent === 0 && pend === 0);
 
     let estatusBadge = '';
     if (estadoPedido === 'cancelado') {
         estatusBadge = '<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 font-bold">Cancelado</span>';
+    } else if (fueEliminado) {
+        estatusBadge = '<span class="px-2 py-0.5 rounded-full bg-slate-200 text-slate-600 font-bold">Eliminado</span>';
     } else if (!esPendiente || pend <= 0) {
         estatusBadge = '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-bold">Entregado</span>';
     } else if (stock >= pend) {
@@ -1289,10 +1293,16 @@ function verDetallePedido(id) {
             }
 
             if (entregadosItems.length > 0) {
+                const elimCount = entregadosItems.filter(it => (it.estatus === 'cancelado') || (parseInt(it.cantidad_cancelada || 0, 10) > 0 && parseInt(it.cantidad_entregada || 0, 10) === 0)).length;
+                const entCount = entregadosItems.length - elimCount;
+                const partesResumen = [];
+                if (entCount > 0) partesResumen.push(`${entCount} entregados`);
+                if (elimCount > 0) partesResumen.push(`${elimCount} eliminados`);
+                const textoResumen = partesResumen.length > 0 ? partesResumen.join(' · ') : `${entregadosItems.length} modelos`;
                 html += `
                     <details class="group border border-slate-200 rounded-xl overflow-hidden bg-slate-50/40">
                         <summary class="px-4 py-2.5 bg-slate-100/80 cursor-pointer flex items-center justify-between text-xs font-bold text-slate-600 select-none">
-                            <span><i class="fa-solid fa-circle-check text-emerald-600 mr-1.5"></i>Ya entregados (${entregadosItems.length} modelos)</span>
+                            <span><i class="fa-solid fa-list-check text-slate-500 mr-1.5"></i>Cerrados / sin pendiente (${textoResumen})</span>
                             <span class="text-[11px] text-slate-400 group-open:hidden">Mostrar</span>
                             <span class="text-[11px] text-slate-400 hidden group-open:inline">Ocultar</span>
                         </summary>
