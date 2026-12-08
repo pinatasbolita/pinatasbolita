@@ -1524,21 +1524,33 @@ function recalcularSeleccionDetalle() {
         <button type="button" onclick="cerrarModalDetalle()" class="px-4 py-2 rounded-xl bg-slate-200 text-slate-700 text-sm font-bold">Cerrar</button>
     `;
     if (activo) {
-        const prodParam = selectedIds.length > 0 ? '&productos=' + encodeURIComponent(selectedIds.join(',')) : '';
+        const prodCsv = selectedIds.join(',');
+        const prodParam = selectedIds.length > 0 ? '&productos=' + encodeURIComponent(prodCsv) : '';
+        const urlSurtir = `index.php?modulo=ventas&pedido_id=${p.id}${prodParam}`;
         let btnSurtir = '';
         if (pzasSel > 0 && pzasSel < totPend) {
-            btnSurtir = `<a href="index.php?modulo=ventas&pedido_id=${p.id}${prodParam}" class="pb-btn-primary px-4 py-2 rounded-xl text-sm font-bold"><i class="fa-solid fa-truck-fast mr-1"></i> Entrega parcial (${pzasSel} pzas)</a>`;
+            btnSurtir = `<button type="button" onclick="irASurtirPedido(${p.id}, '${escapeJs(prodCsv)}')" class="pb-btn-primary px-4 py-2 rounded-xl text-sm font-bold cursor-pointer"><i class="fa-solid fa-truck-fast mr-1"></i> Entrega parcial (${pzasSel} pzas)</button>`;
         } else if (pzasSel >= totPend && pzasSel > 0) {
-            btnSurtir = `<a href="index.php?modulo=ventas&pedido_id=${p.id}${prodParam}" class="pb-btn-primary px-4 py-2 rounded-xl text-sm font-bold"><i class="fa-solid fa-cart-shopping mr-1"></i> Surtir completo (${pzasSel} pzas)</a>`;
+            btnSurtir = `<button type="button" onclick="irASurtirPedido(${p.id}, '${escapeJs(prodCsv)}')" class="pb-btn-primary px-4 py-2 rounded-xl text-sm font-bold cursor-pointer"><i class="fa-solid fa-cart-shopping mr-1"></i> Surtir completo (${pzasSel} pzas)</button>`;
         } else {
             btnSurtir = `<span class="px-4 py-2 rounded-xl bg-slate-100 text-slate-400 text-sm font-bold cursor-not-allowed"><i class="fa-solid fa-cart-shopping mr-1"></i> Selecciona al menos 1 modelo</span>`;
         }
         fHtml = `
-            <a href="index.php?modulo=produccion" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold"><i class="fa-solid fa-hammer mr-1"></i> Ir a Producción</a>
+            <button type="button" onclick="window.location.assign('index.php?modulo=produccion')" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-bold cursor-pointer"><i class="fa-solid fa-hammer mr-1"></i> Ir a Producción</button>
             ${btnSurtir}
         ` + fHtml;
     }
     footer.innerHTML = fHtml;
+}
+
+function irASurtirPedido(pedidoId, prodCsv) {
+    const pid = parseInt(pedidoId || 0, 10);
+    if (!pid) return;
+    let url = `index.php?modulo=ventas&pedido_id=${pid}`;
+    if (prodCsv) {
+        url += `&productos=${encodeURIComponent(prodCsv)}`;
+    }
+    window.location.assign(url);
 }
 
 function escapeHtml(str) {
