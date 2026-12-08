@@ -572,18 +572,14 @@ if (!$es_vista_nuevo) {
                             <td class="px-5 py-3.5 text-right whitespace-nowrap">
                                 <div class="inline-flex items-center gap-1.5">
                                     <button type="button" onclick="verDetallePedido(<?= intval($p['id']) ?>)"
-                                            class="w-8 h-8 inline-flex items-center justify-center rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs transition" title="Ver detalle">
-                                        <i class="fa-solid fa-eye"></i>
+                                            class="pb-btn-primary px-3 py-1.5 inline-flex items-center gap-1.5 rounded-lg text-xs font-bold transition" title="Ver detalle y surtir">
+                                        <i class="fa-solid fa-eye"></i> <?= (in_array($p['estado'], ['pendiente', 'parcial'], true) && $pen > 0) ? 'Ver / Surtir' : 'Detalle' ?>
                                     </button>
                                     <button type="button" onclick="imprimirPedidoPDF(<?= intval($p['id']) ?>)"
                                             class="w-8 h-8 inline-flex items-center justify-center rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs transition" title="Generar / Imprimir PDF">
                                         <i class="fa-solid fa-file-pdf"></i>
                                     </button>
                                     <?php if (in_array($p['estado'], ['pendiente', 'parcial'], true) && $pen > 0): ?>
-                                        <a href="index.php?modulo=ventas&pedido_id=<?= intval($p['id']) ?>"
-                                           class="pb-btn-primary px-3 py-1.5 rounded-lg text-xs font-bold transition" title="Surtir y generar venta">
-                                            <i class="fa-solid fa-cart-shopping mr-1"></i> Surtir
-                                        </a>
                                         <form method="POST" action="pedidos_acciones.php" class="inline m-0"
                                               onsubmit="return confirm('¿Cancelar el pedido <?= htmlspecialchars($p['folio_pedido']) ?>? Las piezas pendientes pasarán a canceladas.');">
                                             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf_pedidos) ?>">
