@@ -24,9 +24,9 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST'
 
 $redir = 'admin_v2/?modulo=produccion';
 
-$accion    = $_POST['accion'] ?? '';
-$id        = intval($_POST['id'] ?? 0);
-$volver    = $_POST['volver'] ?? '';
+$accion = $_POST['accion'] ?? '';
+$id     = intval($_POST['id'] ?? 0);
+$volver = $_POST['volver'] ?? '';
 
 // ═══ CREAR / EDITAR ═══
 if ($accion === 'crear' || $accion === 'editar') {
@@ -34,24 +34,54 @@ if ($accion === 'crear' || $accion === 'editar') {
     $producto_id = intval($_POST['producto_id'] ?? 0);
     $cantidad    = intval($_POST['cantidad'] ?? 0);
     $prioridad   = trim($_POST['prioridad'] ?? 'Normal');
+    $hoy_str     = date('Y-m-d');
 
-    if (!in_array($prioridad, ['Normal', 'Urgente', 'Baja'], true)) $prioridad = 'Normal';
+    // Capturar fecha de asignación (por defecto el día de hoy)
+    $fecha_input = trim($_POST['fecha_asignacion'] ?? '');
+    if ($fecha_input === '') {
+        $fecha_input = $hoy_str;
+    }
+
+    // Validar formato válido YYYY-MM-DD
+    $dt_check = DateTime::createFromFormat('Y-m-d', $fecha_input);
+    if (!$dt_check || $dt_check->format('Y-m-d') !== $fecha_input) {
+        $conexion->close();
+        header("Location: ../$redir&error=fecha_invalida");
+        exit();
+    }
+
+    // CANDADO ESTRICTO: Ninguna fecha anterior al día en que se asigna/edita
+    if ($fecha_input < $hoy_str) {
+        $conexion->close();
+        header("Location: ../$redir&error=fecha_pasada");
+        exit();
+    }
+
+    if (!in_array($prioridad, ['Normal', 'Urgente', 'Baja'], true)) {
+        $prioridad = 'Normal';
+    }
 
     if ($usuario_id <= 0 || $producto_id <= 0 || $cantidad <= 0) {
+        $conexion->close();
         header("Location: ../$redir&error=datos_invalidos");
         exit();
     }
 
     if ($accion === 'crear') {
-        $stmt = $conexion->prepare("INSERT INTO produccion_asignaciones (usuario_id, producto_id, cantidad, prioridad, estatus) VALUES (?, ?, ?, ?, 'Pendiente')");
-        $stmt->bind_param('iiis', $usuario_id, $producto_id, $cantidad, $prioridad);
+        $fecha_asignacion = $fecha_input . ' ' . date('H:i:s');
+
+        $stmt = $conexion->prepare("INSERT INTO produccion_asignaciones (usuario_id, producto_id, cantidad, prioridad, fecha_asignacion, estatus) VALUES (?, ?, ?, ?, ?, 'Pendiente')");
+        $stmt->bind_param('iiiss', $usuario_id, $producto_id, $cantidad, $prioridad, $fecha_asignacion);
         $stmt->execute();
         $nuevo_id = $stmt->insert_id;
         $stmt->close();
 
         registrar_auditoria($conexion, 'produccion_asignaciones', $nuevo_id, 'INSERT', null, [
-            'usuario_id' => $usuario_id, 'producto_id' => $producto_id,
-            'cantidad' => $cantidad, 'prioridad' => $prioridad
+            'usuario_id'       => $usuario_id,
+            'producto_id'      => $producto_id,
+            'cantidad'         => $cantidad,
+            'prioridad'        => $prioridad,
+            'fecha_asignacion' => $fecha_asignacion
         ]);
 
         $conexion->close();
@@ -60,7 +90,7 @@ if ($accion === 'crear' || $accion === 'editar') {
 
     } else {
         // editar
-        $stmt = $conexion->prepare("SELECT usuario_id, producto_id, cantidad, prioridad FROM produccion_asignaciones WHERE id = ?");
+        $stmt = $conexion->prepare("SELECT usuario_id, producto_id, cantidad, prioridad, fecha_asignacion FROM produccion_asignaciones WHERE id = ?");
         $stmt->bind_param('i', $id);
         $stmt->execute();
         $antes = $stmt->get_result()->fetch_assoc();
@@ -72,14 +102,21 @@ if ($accion === 'crear' || $accion === 'editar') {
             exit();
         }
 
-        $stmt = $conexion->prepare("UPDATE produccion_asignaciones SET usuario_id = ?, producto_id = ?, cantidad = ?, prioridad = ? WHERE id = ?");
-        $stmt->bind_param('iiisi', $usuario_id, $producto_id, $cantidad, $prioridad, $id);
+        $fecha_original_dia = date('Y-m-d', strtotime($antes['fecha_asignacion']));
+        $hora_conservar     = ($fecha_input === $fecha_original_dia) ? date('H:i:s', strtotime($antes['fecha_asignacion'])) : date('H:i:s');
+        $fecha_asignacion   = $fecha_input . ' ' . $hora_conservar;
+
+        $stmt = $conexion->prepare("UPDATE produccion_asignaciones SET usuario_id = ?, producto_id = ?, cantidad = ?, prioridad = ?, fecha_asignacion = ? WHERE id = ?");
+        $stmt->bind_param('iiissi', $usuario_id, $producto_id, $cantidad, $prioridad, $fecha_asignacion, $id);
         $stmt->execute();
         $stmt->close();
 
         registrar_auditoria($conexion, 'produccion_asignaciones', $id, 'UPDATE', $antes, [
-            'usuario_id' => $usuario_id, 'producto_id' => $producto_id,
-            'cantidad' => $cantidad, 'prioridad' => $prioridad
+            'usuario_id'       => $usuario_id,
+            'producto_id'      => $producto_id,
+            'cantidad'         => $cantidad,
+            'prioridad'        => $prioridad,
+            'fecha_asignacion' => $fecha_asignacion
         ]);
 
         $conexion->close();
@@ -106,7 +143,6 @@ if ($accion === 'eliminar') {
         exit();
     }
 
-    // Verificar que existe y no está ya eliminada
     $stmt = $conexion->prepare("SELECT id, producto_id, usuario_id, cantidad FROM produccion_asignaciones WHERE id = ? AND deleted_at IS NULL");
     $stmt->bind_param('i', $id);
     $stmt->execute();
@@ -134,7 +170,6 @@ if ($accion === 'eliminar') {
     $stmt->execute();
     $stmt->close();
 
-    // Auditoría
     registrar_auditoria($conexion, 'produccion_asignaciones', $id, 'SOFT_DELETE', $antes, [
         'motivo_eliminacion' => $motivo,
         'nota_eliminacion'   => $nota,
