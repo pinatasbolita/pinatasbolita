@@ -23,6 +23,18 @@ if (!isset($nombre_usuario)) $nombre_usuario = 'Usuario';
         body {
             font-family: 'Poppins', sans-serif !important;
         }
+        .pb-brand-box {
+            padding: 20px 24px 16px 24px;
+            background-color: var(--pb-white);
+        }
+        .pb-logo {
+            width: 176px;
+            min-width: 152px;
+            max-width: 100%;
+            height: auto;
+            display: block;
+            margin: 0 auto 10px auto;
+        }
         .pb-menu-active {
             background-color: var(--pb-pink);
             color: var(--pb-white);
@@ -74,13 +86,9 @@ if (!isset($nombre_usuario)) $nombre_usuario = 'Usuario';
 
     <aside id="sidebar" class="fixed lg:static inset-y-0 left-0 z-40 w-64 bg-white border-r border-slate-200 flex flex-col transition-transform -translate-x-full lg:translate-x-0">
 
-        <div class="h-20 flex flex-col justify-center items-center border-b border-slate-200 px-2">
-            <div class="leading-tight">
-                <div class="flex flex-col items-center justify-center text-center">
-                    <img src="https://pinatasbolita.com/logo-pinatas-bolita-final.jpg" alt="Piñatas Bolita" class="h-10 w-auto mb-1">
-                    <div class="text-[11px] pb-subtitle font-bold uppercase tracking-wider">Sistema de Administración</div>
-                </div>
-            </div>
+        <div class="pb-brand-box flex flex-col justify-center items-center border-b border-slate-200 text-center">
+            <img src="../logo-pinatas-bolita-final.png" alt="Piñatas Bolita" class="pb-logo">
+            <div class="text-[11px] pb-subtitle font-bold uppercase tracking-wider">Sistema de Administración</div>
         </div>
 
         <nav class="flex-1 overflow-y-auto py-3 px-3 space-y-1">
