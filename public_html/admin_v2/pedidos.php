@@ -1,0 +1,555 @@
+<?php
+if (empty($_SESSION['csrf_pedidos'])) {
+    $_SESSION['csrf_pedidos'] = bin2hex(random_bytes(32));
+}
+$csrf_pedidos = $_SESSION['csrf_pedidos'];
+
+// ─── Filtros ────────────────────────────────────────────────
+$buscar     = trim($_GET['buscar'] ?? '');
+$estado_f   = trim($_GET['estado'] ?? '');
+$origen_f   = trim($_GET['origen'] ?? '');
+$cliente_f  = intval($_GET['cliente_id'] ?? 0);
+
+// ─── KPIs ───────────────────────────────────────────────────
+$kpi_ped = [
+    'pendientes' => 0,
+    'parciales'  => 0,
+    'piezas_pen' => 0,
+    'completados'=> 0,
+];
+$r_kpi = $conexion->query("
+    SELECT
+        SUM(CASE WHEN estado = 'pendiente'  THEN 1 ELSE 0 END) AS pendientes,
+        SUM(CASE WHEN estado = 'parcial'    THEN 1 ELSE 0 END) AS parciales,
+        SUM(CASE WHEN estado IN ('pendiente','parcial') THEN total_pendientes ELSE 0 END) AS piezas_pen,
+        SUM(CASE WHEN estado = 'completado' THEN 1 ELSE 0 END) AS completados
+    FROM pedidos
+    WHERE deleted_at IS NULL
+");
+if ($r_kpi) {
+    $row_k = $r_kpi->fetch_assoc();
+    $kpi_ped['pendientes']  = intval($row_k['pendientes'] ?? 0);
+    $kpi_ped['parciales']   = intval($row_k['parciales'] ?? 0);
+    $kpi_ped['piezas_pen']  = intval($row_k['piezas_pen'] ?? 0);
+    $kpi_ped['completados'] = intval($row_k['completados'] ?? 0);
+}
+
+// ─── Consulta principal con filtros ─────────────────────────
+$where  = ["p.deleted_at IS NULL"];
+$params = [];
+$types  = "";
+
+if ($buscar !== '') {
+    $where[] = "(p.folio_pedido LIKE ? OR c.nombre_negocio LIKE ? OR c.contacto LIKE ?)";
+    $like = '%' . $buscar . '%';
+    $params[] = $like; $params[] = $like; $params[] = $like;
+    $types .= "sss";
+}
+if (in_array($estado_f, ['pendiente', 'parcial', 'completado', 'cancelado'], true)) {
+    $where[] = "p.estado = ?";
+    $params[] = $estado_f;
+    $types .= "s";
+}
+if (in_array($origen_f, ['wa_texto', 'wa_imagen', 'web', 'manual'], true)) {
+    $where[] = "p.origen = ?";
+    $params[] = $origen_f;
+    $types .= "s";
+}
+if ($cliente_f > 0) {
+    $where[] = "p.cliente_id = ?";
+    $params[] = $cliente_f;
+    $types .= "i";
+}
+
+$sql_list = "
+    SELECT p.id, p.folio_pedido, p.cliente_id, p.fecha_pedido, p.origen, p.estado,
+           p.total_piezas, p.total_entregadas, p.total_pendientes, p.notas,
+           c.nombre_negocio, c.contacto
+    FROM pedidos p
+    LEFT JOIN clientes c ON p.cliente_id = c.id
+    WHERE " . implode(" AND ", $where) . "
+    ORDER BY FIELD(p.estado, 'pendiente', 'parcial', 'completado', 'cancelado'), p.fecha_pedido DESC
+    LIMIT 150
+";
+
+$stmt_list = $conexion->prepare($sql_list);
+if (!empty($params)) {
+    $stmt_list->bind_param($types, ...$params);
+}
+$stmt_list->execute();
+$pedidos_res = $stmt_list->get_result();
+
+// ─── Catálogos para filtros y modal ─────────────────────────
+$clientes_arr = [];
+$r_cli = $conexion->query("SELECT id, nombre_negocio, contacto FROM clientes WHERE deleted_at IS NULL ORDER BY nombre_negocio ASC");
+if ($r_cli) {
+    while ($c = $r_cli->fetch_assoc()) $clientes_arr[] = $c;
+}
+
+$productos_arr = [];
+$r_prod = $conexion->query("SELECT id, nombre, codigo_interno, cantidad_disponible FROM productos WHERE deleted_at IS NULL ORDER BY nombre ASC");
+if ($r_prod) {
+    while ($pr = $r_prod->fetch_assoc()) $productos_arr[] = $pr;
+}
+
+$origen_labels = [
+    'manual'    => 'Manual',
+    'wa_texto'  => 'WhatsApp Texto',
+    'wa_imagen' => 'WhatsApp Imagen',
+    'web'       => 'Sitio Web',
+];
+
+$estado_badges = [
+    'pendiente'  => 'bg-amber-100 text-amber-800',
+    'parcial'    => 'pb-badge-turquoise',
+    'completado' => 'bg-emerald-100 text-emerald-800',
+    'cancelado'  => 'bg-slate-200 text-slate-600',
+];
+?>
+
+<?php if (!empty($_GET['ok'])): ?>
+    <div class="mb-4 px-4 py-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm font-semibold flex items-center justify-between">
+        <span>
+            <i class="fa-solid fa-circle-check mr-2"></i>
+            <?php if ($_GET['ok'] === 'creado'): ?>
+                Pedido <strong><?= htmlspecialchars($_GET['folio'] ?? '') ?></strong> registrado correctamente.
+            <?php elseif ($_GET['ok'] === 'cancelado'): ?>
+                Pedido cancelado correctamente (el historial se conserva).
+            <?php else: ?>
+                Operación realizada correctamente.
+            <?php endif; ?>
+        </span>
+        <a href="index.php?modulo=pedidos" class="text-emerald-700 hover:underline text-xs font-bold">Cerrar</a>
+    </div>
+<?php endif; ?>
+
+<?php if (!empty($_GET['error'])): ?>
+    <div class="mb-4 px-4 py-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm font-semibold">
+        <i class="fa-solid fa-triangle-exclamation mr-2"></i>
+        No se pudo completar la operación (<?= htmlspecialchars($_GET['error']) ?>). Verifica los datos e intenta de nuevo.
+    </div>
+<?php endif; ?>
+
+<!-- Encabezado y botón principal -->
+<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
+    <div>
+        <h2 class="text-xl font-bold pb-title">Gestión de Pedidos</h2>
+        <p class="text-xs text-slate-500">Control de pedidos, entregas parciales y conexión directa con Ventas.</p>
+    </div>
+    <button type="button" onclick="abrirModalNuevoPedido()"
+            class="pb-btn-primary inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl font-bold text-sm shadow-sm transition">
+        <i class="fa-solid fa-plus"></i> Nuevo Pedido
+    </button>
+</div>
+
+<!-- Tarjetas KPI -->
+<div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+    <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+        <div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Pendientes</div>
+        <div class="text-2xl font-bold pb-title mt-1"><?= number_format($kpi_ped['pendientes']) ?></div>
+        <div class="text-xs text-slate-500 mt-0.5">Sin surtir aún</div>
+    </div>
+    <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+        <div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Entrega Parcial</div>
+        <div class="text-2xl font-bold pb-subtitle mt-1"><?= number_format($kpi_ped['parciales']) ?></div>
+        <div class="text-xs text-slate-500 mt-0.5">Con saldo pendiente</div>
+    </div>
+    <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+        <div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Piezas por Surtir</div>
+        <div class="text-2xl font-bold pb-title mt-1"><?= number_format($kpi_ped['piezas_pen']) ?></div>
+        <div class="text-xs text-slate-500 mt-0.5">En pedidos activos</div>
+    </div>
+    <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+        <div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Completados</div>
+        <div class="text-2xl font-bold text-emerald-700 mt-1"><?= number_format($kpi_ped['completados']) ?></div>
+        <div class="text-xs text-slate-500 mt-0.5">Entregados al 100%</div>
+    </div>
+</div>
+
+<!-- Filtros -->
+<form method="GET" action="index.php" class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm mb-6">
+    <input type="hidden" name="modulo" value="pedidos">
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+        <input type="text" name="buscar" value="<?= htmlspecialchars($buscar) ?>" placeholder="Buscar folio o cliente..."
+               class="border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-[#6A0973]">
+
+        <select name="estado" class="border border-slate-200 rounded-xl px-3 py-2 text-sm bg-white focus:outline-none">
+            <option value="">Todos los estados</option>
+            <option value="pendiente"  <?= $estado_f === 'pendiente'  ? 'selected' : '' ?>>Pendiente</option>
+            <option value="parcial"    <?= $estado_f === 'parcial'    ? 'selected' : '' ?>>Parcial</option>
+            <option value="completado" <?= $estado_f === 'completado' ? 'selected' : '' ?>>Completado</option>
+            <option value="cancelado"  <?= $estado_f === 'cancelado'  ? 'selected' : '' ?>>Cancelado</option>
+        </select>
+
+        <select name="origen" class="border border-slate-200 rounded-xl px-3 py-2 text-sm bg-white focus:outline-none">
+            <option value="">Todos los orígenes</option>
+            <?php foreach ($origen_labels as $k => $lbl): ?>
+                <option value="<?= $k ?>" <?= $origen_f === $k ? 'selected' : '' ?>><?= $lbl ?></option>
+            <?php endforeach; ?>
+        </select>
+
+        <select name="cliente_id" class="border border-slate-200 rounded-xl px-3 py-2 text-sm bg-white focus:outline-none">
+            <option value="0">Todos los clientes</option>
+            <?php foreach ($clientes_arr as $c): ?>
+                <option value="<?= intval($c['id']) ?>" <?= $cliente_f === intval($c['id']) ? 'selected' : '' ?>>
+                    <?= htmlspecialchars($c['nombre_negocio'] ?: $c['contacto']) ?>
+                </option>
+            <?php endforeach; ?>
+        </select>
+
+        <div class="flex gap-2">
+            <button type="submit" class="pb-btn-purple flex-1 px-4 py-2 rounded-xl text-sm font-bold transition">
+                <i class="fa-solid fa-filter mr-1"></i> Filtrar
+            </button>
+            <a href="index.php?modulo=pedidos" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-sm font-bold transition" title="Limpiar">
+                <i class="fa-solid fa-rotate-left"></i>
+            </a>
+        </div>
+    </div>
+</form>
+
+<!-- Tabla de Pedidos -->
+<div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+    <div class="overflow-x-auto">
+        <table class="w-full text-sm text-left">
+            <thead class="pb-table-head text-xs uppercase tracking-wider">
+                <tr>
+                    <th class="px-4 py-3">Folio</th>
+                    <th class="px-4 py-3">Cliente</th>
+                    <th class="px-4 py-3">Fecha</th>
+                    <th class="px-4 py-3">Origen</th>
+                    <th class="px-4 py-3">Avance</th>
+                    <th class="px-4 py-3">Estado</th>
+                    <th class="px-4 py-3 text-right">Acciones</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+                <?php if ($pedidos_res->num_rows === 0): ?>
+                    <tr>
+                        <td colspan="7" class="px-4 py-10 text-center text-slate-400">
+                            No se encontraron pedidos con los filtros actuales.
+                        </td>
+                    </tr>
+                <?php else: ?>
+                    <?php while ($p = $pedidos_res->fetch_assoc()):
+                        $tot = max(1, intval($p['total_piezas']));
+                        $ent = intval($p['total_entregadas']);
+                        $pen = intval($p['total_pendientes']);
+                        $pct = min(100, round(($ent / $tot) * 100));
+                        $badge = $estado_badges[$p['estado']] ?? 'bg-slate-100 text-slate-600';
+                    ?>
+                        <tr class="hover:bg-slate-50 transition">
+                            <td class="px-4 py-3 font-bold pb-title whitespace-nowrap">
+                                <?= htmlspecialchars($p['folio_pedido']) ?>
+                            </td>
+                            <td class="px-4 py-3">
+                                <div class="font-semibold text-slate-800"><?= htmlspecialchars($p['nombre_negocio'] ?: 'Sin cliente') ?></div>
+                                <?php if (!empty($p['contacto'])): ?>
+                                    <div class="text-xs text-slate-400"><?= htmlspecialchars($p['contacto']) ?></div>
+                                <?php endif; ?>
+                            </td>
+                            <td class="px-4 py-3 text-xs text-slate-600 whitespace-nowrap">
+                                <?= date('d/m/Y H:i', strtotime($p['fecha_pedido'])) ?>
+                            </td>
+                            <td class="px-4 py-3 text-xs font-semibold text-slate-600 whitespace-nowrap">
+                                <?= htmlspecialchars($origen_labels[$p['origen']] ?? $p['origen']) ?>
+                            </td>
+                            <td class="px-4 py-3 min-w-[140px]">
+                                <div class="flex justify-between text-xs font-bold mb-1">
+                                    <span class="text-slate-700"><?= $ent ?> / <?= intval($p['total_piezas']) ?> pzas</span>
+                                    <span class="text-slate-400"><?= $pct ?>%</span>
+                                </div>
+                                <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                                    <div class="h-full rounded-full" style="width: <?= $pct ?>%; background-color: var(--pb-turquoise);"></div>
+                                </div>
+                            </td>
+                            <td class="px-4 py-3 whitespace-nowrap">
+                                <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold uppercase <?= $badge ?>">
+                                    <?= htmlspecialchars($p['estado']) ?>
+                                </span>
+                            </td>
+                            <td class="px-4 py-3 text-right whitespace-nowrap">
+                                <div class="inline-flex items-center gap-1.5">
+                                    <button type="button" onclick="verDetallePedido(<?= intval($p['id']) ?>)"
+                                            class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition" title="Ver detalle">
+                                        <i class="fa-solid fa-eye"></i>
+                                    </button>
+                                    <?php if (in_array($p['estado'], ['pendiente', 'parcial'], true) && $pen > 0): ?>
+                                        <a href="index.php?modulo=ventas&pedido_id=<?= intval($p['id']) ?>"
+                                           class="pb-btn-primary px-3 py-1.5 rounded-lg text-xs font-bold transition" title="Surtir y generar venta">
+                                            <i class="fa-solid fa-cart-shopping mr-1"></i> Surtir
+                                        </a>
+                                        <form method="POST" action="pedidos_acciones.php" class="inline m-0"
+                                              onsubmit="return confirm('¿Cancelar el pedido <?= htmlspecialchars($p['folio_pedido']) ?>? Las piezas pendientes pasarán a canceladas.');">
+                                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf_pedidos) ?>">
+                                            <input type="hidden" name="accion" value="cancelar_pedido">
+                                            <input type="hidden" name="pedido_id" value="<?= intval($p['id']) ?>">
+                                            <button type="submit" class="px-2.5 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-xs font-bold transition" title="Cancelar pedido">
+                                                <i class="fa-solid fa-ban"></i>
+                                            </button>
+                                        </form>
+                                    <?php endif; ?>
+                                </div>
+                            </td>
+                        </tr>
+                    <?php endwhile; ?>
+                <?php endif; ?>
+            </tbody>
+        </table>
+    </div>
+</div>
+<?php $stmt_list->close(); ?>
+
+<!-- Modal: Nuevo Pedido -->
+<div id="modal-nuevo-pedido" class="hidden fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden">
+        <div class="pb-table-head px-5 py-4 flex items-center justify-between">
+            <h3 class="font-bold text-base"><i class="fa-solid fa-box-open mr-2"></i>Nuevo Pedido</h3>
+            <button type="button" onclick="cerrarModalNuevoPedido()" class="text-white/80 hover:text-white text-lg">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+
+        <form method="POST" action="pedidos_acciones.php" class="flex flex-col flex-1 min-h-0">
+            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf_pedidos) ?>">
+            <input type="hidden" name="accion" value="crear_pedido">
+
+            <div class="flex-1 overflow-y-auto p-5 space-y-4">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Cliente *</label>
+                        <select name="cliente_id" required class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-white">
+                            <option value="">-- Selecciona un cliente --</option>
+                            <?php foreach ($clientes_arr as $c): ?>
+                                <option value="<?= intval($c['id']) ?>">
+                                    <?= htmlspecialchars($c['nombre_negocio'] ?: $c['contacto']) ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Origen</label>
+                        <select name="origen" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-white">
+                            <option value="manual">Manual</option>
+                            <option value="wa_texto">WhatsApp Texto</option>
+                            <option value="wa_imagen">WhatsApp Imagen</option>
+                            <option value="web">Sitio Web</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Notas (opcional)</label>
+                    <textarea name="notas" rows="2" placeholder="Fecha de entrega deseada, observaciones de envío..."
+                              class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm"></textarea>
+                </div>
+
+                <div>
+                    <div class="flex items-center justify-between mb-2">
+                        <label class="text-xs font-bold pb-title uppercase tracking-wider">Productos del pedido</label>
+                        <button type="button" onclick="agregarFilaProducto()"
+                                class="pb-badge-turquoise px-3 py-1 rounded-lg text-xs font-bold transition">
+                            <i class="fa-solid fa-plus mr-1"></i> Agregar modelo
+                        </button>
+                    </div>
+                    <div id="contenedor-partidas" class="space-y-2"></div>
+                </div>
+            </div>
+
+            <div class="px-5 py-4 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div class="text-sm font-bold pb-title">
+                    Total: <span id="resumen-piezas">0</span> piezas &nbsp;|&nbsp; Est. $<span id="resumen-monto">0.00</span>
+                </div>
+                <div class="flex gap-2 justify-end">
+                    <button type="button" onclick="cerrarModalNuevoPedido()" class="px-4 py-2 rounded-xl bg-slate-200 text-slate-700 text-sm font-bold">
+                        Cancelar
+                    </button>
+                    <button type="submit" class="pb-btn-primary px-5 py-2 rounded-xl text-sm font-bold shadow-sm">
+                        <i class="fa-solid fa-floppy-disk mr-1"></i> Guardar Pedido
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal: Detalle de Pedido -->
+<div id="modal-detalle-pedido" class="hidden fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden">
+        <div class="pb-table-head px-5 py-4 flex items-center justify-between">
+            <h3 id="det-titulo" class="font-bold text-base">Detalle del Pedido</h3>
+            <button type="button" onclick="cerrarModalDetalle()" class="text-white/80 hover:text-white text-lg">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+        <div id="det-cuerpo" class="flex-1 overflow-y-auto p-5 text-sm">
+            Cargando...
+        </div>
+        <div id="det-footer" class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex justify-end gap-2">
+            <button type="button" onclick="cerrarModalDetalle()" class="px-4 py-2 rounded-xl bg-slate-200 text-slate-700 text-sm font-bold">Cerrar</button>
+        </div>
+    </div>
+</div>
+
+<script>
+const PB_PRODUCTOS = <?= json_encode($productos_arr, JSON_UNESCAPED_UNICODE) ?>;
+const PB_CSRF      = <?= json_encode($csrf_pedidos) ?>;
+
+function abrirModalNuevoPedido() {
+    const cont = document.getElementById('contenedor-partidas');
+    if (cont.children.length === 0) agregarFilaProducto();
+    document.getElementById('modal-nuevo-pedido').classList.remove('hidden');
+}
+
+function cerrarModalNuevoPedido() {
+    document.getElementById('modal-nuevo-pedido').classList.add('hidden');
+}
+
+function agregarFilaProducto() {
+    const cont = document.getElementById('contenedor-partidas');
+    const row = document.createElement('div');
+    row.className = 'grid grid-cols-12 gap-2 items-center bg-slate-50 p-2 rounded-xl border border-slate-200';
+
+    let opts = '<option value="">-- Selecciona modelo --</option>';
+    PB_PRODUCTOS.forEach(p => {
+        const stock = parseInt(p.cantidad_disponible || 0, 10);
+        opts += `<option value="${p.id}">${escapeHtml(p.nombre)} [Stock: ${stock}]</option>`;
+    });
+
+    row.innerHTML = `
+        <div class="col-span-12 sm:col-span-6">
+            <select name="producto_id[]" required class="w-full border border-slate-200 rounded-lg px-2 py-1.5 text-xs bg-white">${opts}</select>
+        </div>
+        <div class="col-span-5 sm:col-span-2">
+            <input type="number" name="cantidad[]" min="1" value="1" required oninput="recalcularResumen()"
+                   class="w-full border border-slate-200 rounded-lg px-2 py-1.5 text-xs text-center font-bold" placeholder="Cant.">
+        </div>
+        <div class="col-span-5 sm:col-span-3">
+            <input type="number" name="precio_unitario[]" min="0" step="0.01" value="300.00" required oninput="recalcularResumen()"
+                   class="w-full border border-slate-200 rounded-lg px-2 py-1.5 text-xs text-right" placeholder="Precio">
+        </div>
+        <div class="col-span-2 sm:col-span-1 text-right">
+            <button type="button" onclick="this.closest('.grid').remove(); recalcularResumen();"
+                    class="w-8 h-8 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 text-xs">
+                <i class="fa-solid fa-trash"></i>
+            </button>
+        </div>
+    `;
+    cont.appendChild(row);
+    recalcularResumen();
+}
+
+function recalcularResumen() {
+    let piezas = 0, monto = 0;
+    document.querySelectorAll('#contenedor-partidas > .grid').forEach(r => {
+        const c = parseInt(r.querySelector('input[name="cantidad[]"]').value || 0, 10);
+        const p = parseFloat(r.querySelector('input[name="precio_unitario[]"]').value || 0);
+        if (c > 0) {
+            piezas += c;
+            monto += c * p;
+        }
+    });
+    document.getElementById('resumen-piezas').textContent = piezas;
+    document.getElementById('resumen-monto').textContent = monto.toLocaleString('es-MX', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+}
+
+function cerrarModalDetalle() {
+    document.getElementById('modal-detalle-pedido').classList.add('hidden');
+}
+
+function verDetallePedido(id) {
+    const modal = document.getElementById('modal-detalle-pedido');
+    const cuerpo = document.getElementById('det-cuerpo');
+    const footer = document.getElementById('det-footer');
+    cuerpo.innerHTML = '<div class="py-8 text-center text-slate-400">Cargando detalle...</div>';
+    modal.classList.remove('hidden');
+
+    fetch('pedidos_acciones.php?accion=detalle&id=' + encodeURIComponent(id))
+        .then(r => r.json())
+        .then(data => {
+            if (!data.ok) {
+                cuerpo.innerHTML = '<div class="text-red-600 font-bold">' + escapeHtml(data.error || 'Error') + '</div>';
+                return;
+            }
+            const p = data.pedido;
+            document.getElementById('det-titulo').textContent = 'Pedido ' + p.folio_pedido;
+
+            let html = `
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4 bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs">
+                    <div><span class="text-slate-400 font-bold block">CLIENTE</span><strong class="text-slate-800">${escapeHtml(p.nombre_negocio || 'Sin cliente')}</strong></div>
+                    <div><span class="text-slate-400 font-bold block">ESTADO</span><strong class="uppercase pb-title">${escapeHtml(p.estado)}</strong></div>
+                    <div><span class="text-slate-400 font-bold block">AVANCE</span><strong>${p.total_entregadas} / ${p.total_piezas} pzas (${p.total_pendientes} pend.)</strong></div>
+                </div>
+            `;
+            if (p.notas) {
+                html += `<div class="mb-4 p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900"><strong>Notas:</strong> ${escapeHtml(p.notas)}</div>`;
+            }
+
+            html += `
+                <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                    <table class="w-full text-xs text-left">
+                        <thead class="pb-table-head">
+                            <tr>
+                                <th class="px-3 py-2">Modelo</th>
+                                <th class="px-3 py-2 text-center">Stock</th>
+                                <th class="px-3 py-2 text-center">Ped.</th>
+                                <th class="px-3 py-2 text-center">Ent.</th>
+                                <th class="px-3 py-2 text-center">Pend.</th>
+                                <th class="px-3 py-2">Producción</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+            `;
+            data.items.forEach(it => {
+                const pend = parseInt(it.cantidad_pendiente || 0, 10);
+                const disabled = (pend <= 0 || p.estado === 'cancelado') ? 'disabled' : '';
+                html += `
+                    <tr>
+                        <td class="px-3 py-2 font-semibold text-slate-800">${escapeHtml(it.producto_nombre)}</td>
+                        <td class="px-3 py-2 text-center font-bold ${parseInt(it.cantidad_disponible,10) >= pend ? 'text-emerald-600' : 'text-red-600'}">${it.cantidad_disponible}</td>
+                        <td class="px-3 py-2 text-center">${it.cantidad_pedida}</td>
+                        <td class="px-3 py-2 text-center">${it.cantidad_entregada}</td>
+                        <td class="px-3 py-2 text-center font-bold pb-subtitle">${pend}</td>
+                        <td class="px-3 py-2">
+                            <select ${disabled} onchange="actualizarEstadoProd(${it.id}, this.value)"
+                                    class="border border-slate-200 rounded-lg px-2 py-1 text-xs bg-white">
+                                <option value="sin_programar" ${it.estado_produccion === 'sin_programar' ? 'selected' : ''}>Sin programar</option>
+                                <option value="en_produccion" ${it.estado_produccion === 'en_produccion' ? 'selected' : ''}>En producción</option>
+                                <option value="terminado"     ${it.estado_produccion === 'terminado'     ? 'selected' : ''}>Terminado</option>
+                            </select>
+                        </td>
+                    </tr>
+                `;
+            });
+            html += '</tbody></table></div>';
+            cuerpo.innerHTML = html;
+
+            let fHtml = '<button type="button" onclick="cerrarModalDetalle()" class="px-4 py-2 rounded-xl bg-slate-200 text-slate-700 text-sm font-bold">Cerrar</button>';
+            if ((p.estado === 'pendiente' || p.estado === 'parcial') && parseInt(p.total_pendientes, 10) > 0) {
+                fHtml = `<a href="index.php?modulo=ventas&pedido_id=${p.id}" class="pb-btn-primary px-4 py-2 rounded-xl text-sm font-bold"><i class="fa-solid fa-cart-shopping mr-1"></i> Surtir en Ventas</a>` + fHtml;
+            }
+            footer.innerHTML = fHtml;
+        })
+        .catch(() => {
+            cuerpo.innerHTML = '<div class="text-red-600 font-bold">Error de conexión al cargar el detalle.</div>';
+        });
+}
+
+function actualizarEstadoProd(detalleId, nuevoEstado) {
+    const fd = new FormData();
+    fd.append('csrf_token', PB_CSRF);
+    fd.append('accion', 'estado_produccion');
+    fd.append('detalle_id', detalleId);
+    fd.append('estado_produccion', nuevoEstado);
+
+    fetch('pedidos_acciones.php', { method: 'POST', body: fd })
+        .then(r => r.json())
+        .then(res => {
+            if (!res.ok) alert('No se pudo actualizar el estado de producción.');
+        });
+}
+
+function escapeHtml(str) {
+    return String(str ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+}
+</script>

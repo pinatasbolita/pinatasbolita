@@ -98,7 +98,7 @@ $roles_map = require __DIR__ . '/roles.php';
 
 $menu_items = [
     ['inicio',     'Inicio',     'fa-house',         []],
-    ['pedidos',     'Pedidos',     'fa-box-open',      $roles_map['ventas']],
+    ['pedidos',     'Pedidos',     'fa-box-open',      $roles_map['pedidos']],
     ['ventas',     'Ventas',     'fa-cart-shopping', $roles_map['ventas']],
     ['inventario', 'Inventario', 'fa-boxes-stacked', $roles_map['inventario']],
     ['materiales', 'Materiales', 'fa-cubes-stacked', $roles_map['materiales']],
