@@ -1252,14 +1252,10 @@ $stmt->close();
 </form>
 
 <!-- Tabs de sección -->
+<div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2 mb-5">
 
 
-<div class="flex justify-end mb-3">
-    <a href="exportar_reporte_csv.php?seccion=<?= urlencode($seccion) ?>&desde=<?= urlencode($fecha_inicio) ?>&hasta=<?= urlencode($fecha_fin) ?>"
-       class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 transition shadow-sm">
-        <i class="fa-solid fa-file-csv"></i> Exportar CSV
-    </a>
-</div>
+
 <!-- Tabs de sección -->
 <div id="tabs-scroll" class="flex flex-wrap gap-1 bg-white p-1.5 rounded-2xl shadow-sm border border-slate-200 mb-5">
     <?php
@@ -1284,6 +1280,12 @@ $stmt->close();
         </a>
     <?php endforeach; ?>
 </div>
+    <a href="exportar_reporte_csv.php?seccion=<?= urlencode($seccion) ?>&desde=<?= urlencode($fecha_inicio) ?>&hasta=<?= urlencode($fecha_fin) ?>"
+       class="shrink-0 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 transition shadow-sm">
+        <i class="fa-solid fa-file-csv"></i> Exportar CSV
+    </a>
+</div>
+<script>(function(){var s=document.getElementById('tabs-scroll');if(!s)return;var a=s.querySelector('[data-activo="1"]');if(a){a.scrollIntoView({behavior:'instant',block:'nearest',inline:'nearest'});}})();</script>
 
 <?php if ($seccion === 'pedidos') { include __DIR__ . '/reportes_pedidos.php'; } ?>
 
