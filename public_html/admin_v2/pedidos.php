@@ -1488,21 +1488,21 @@ function imprimirPedidoTicket(id) {
                 <style>
                     @page { size: 58mm auto; margin: 0; }
                     * { box-sizing: border-box; }
-                    body { font-family: 'Courier New', Courier, monospace; width: 54mm; margin: 0 auto; padding: 3mm 1mm; color: #000; font-size: 11px; line-height: 1.25; }
+                    body { font-family: Arial, Helvetica, sans-serif; width: 54mm; margin: 0 auto; padding: 2mm 1mm; color: #000; font-size: 12px; font-weight: 600; line-height: 1.3; -webkit-print-color-adjust: exact; }
                     .center { text-align: center; }
-                    .bold { font-weight: bold; }
-                    .titulo { font-size: 13px; font-weight: bold; letter-spacing: 0.5px; }
-                    .subtitulo { font-size: 10px; font-weight: bold; margin-top: 2px; }
-                    .folio { font-size: 12px; font-weight: bold; margin: 2px 0; }
-                    .sep { border-top: 1px dashed #000; margin: 5px 0; }
-                    .meta { font-size: 10px; margin: 2px 0; }
-                    .notas { font-size: 10px; border: 1px dashed #000; padding: 3px; margin: 5px 0; }
-                    table { width: 100%; border-collapse: collapse; font-size: 11px; }
-                    th { text-align: left; border-bottom: 1px solid #000; padding: 2px 1px; font-size: 9px; }
-                    td { padding: 3px 1px; border-bottom: 1px dotted #999; vertical-align: top; }
+                    .bold { font-weight: 700; }
+                    .titulo { font-size: 15px; font-weight: 800; letter-spacing: 0.3px; }
+                    .subtitulo { font-size: 11px; font-weight: 700; margin-top: 2px; }
+                    .folio { font-size: 13px; font-weight: 800; margin: 3px 0; }
+                    .sep { border-top: 1.5px dashed #000; margin: 6px 0; }
+                    .meta { font-size: 11px; margin: 2px 0; }
+                    .notas { font-size: 11px; border: 1px solid #000; padding: 4px; margin: 6px 0; }
+                    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+                    th { text-align: left; border-bottom: 1.5px solid #000; padding: 3px 1px; font-size: 10px; font-weight: 800; }
+                    td { padding: 4px 1px; border-bottom: 1px solid #000; vertical-align: top; }
                     .col-mod { width: 76%; word-break: break-word; }
-                    .col-num { width: 24%; text-align: right; padding-right: 2px; }
-                    .totales { font-size: 11px; margin-top: 5px; }
+                    .col-num { width: 24%; text-align: right; padding-right: 2px; font-size: 13px; }
+                    .totales { font-size: 12px; margin-top: 6px; }
                     .totales div { display: flex; justify-content: space-between; margin: 2px 0; }
                     .noprint { text-align: center; margin-bottom: 8px; }
                     .noprint button { padding: 6px 12px; background: #000; color: #fff; border: 0; border-radius: 4px; font-weight: bold; cursor: pointer; font-size: 11px; }
