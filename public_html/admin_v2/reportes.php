@@ -51,11 +51,19 @@ switch ($rango) {
         break;
 }
 
+$fecha_inicio_sistema = '2026-09-03';
+if ($fecha_inicio < $fecha_inicio_sistema) {
+    $fecha_inicio = $fecha_inicio_sistema;
+}
+if ($fecha_fin < $fecha_inicio) {
+    $fecha_fin = $fecha_inicio;
+}
+
 $rango_label = [
     'hoy'    => 'Hoy',
     'semana' => 'Esta semana',
     'mes'    => 'Este mes',
-    'año'    => 'Este año',
+    'año'    => ($fecha_inicio === $fecha_inicio_sistema ? 'Este año (desde 03/09/2026)' : 'Este año'),
     'custom' => date('d/m/Y', strtotime($fecha_inicio)) . ' — ' . date('d/m/Y', strtotime($fecha_fin)),
 ];
 $rango_label_actual = $rango_label[$rango] ?? 'Este mes';
@@ -452,15 +460,17 @@ $delta_margen   = $fin_margen - $prev_margen;
 
 // ─── Balance acumulado del año ───────────────────────────────
 $anio_ref = date('Y', strtotime($fecha_fin));
+$anio_ini = max($anio_ref . '-01-01', $fecha_inicio_sistema);
+$anio_fin = $anio_ref . '-12-31';
 $balance_anual = 0;
 $stmt = $conexion->prepare("
     SELECT
-      (SELECT COALESCE(SUM(monto),0) FROM pagos_recibidos WHERE deleted_at IS NULL AND (nota IS NULL OR nota <> 'Migración histórica') AND YEAR(fecha_pago) = ?)
-    - (SELECT COALESCE(SUM(mc.subtotal),0) FROM material_compras mc INNER JOIN inventario_materiales im ON im.id = mc.material_id WHERE mc.deleted_at IS NULL AND im.categoria_id NOT IN (14,15,16,17,18,19) AND YEAR(mc.fecha_compra) = ?)
-    - (SELECT COALESCE(SUM(monto),0) FROM gastos_operativos WHERE deleted_at IS NULL AND YEAR(fecha) = ?)
-    - (SELECT COALESCE(SUM(monto_neto),0) FROM empleado_pagos WHERE YEAR(fecha_pago) = ?) AS balance_anual
+      (SELECT COALESCE(SUM(monto),0) FROM pagos_recibidos WHERE deleted_at IS NULL AND (nota IS NULL OR nota <> 'Migración histórica') AND DATE(fecha_pago) BETWEEN ? AND ?)
+    - (SELECT COALESCE(SUM(mc.subtotal),0) FROM material_compras mc INNER JOIN inventario_materiales im ON im.id = mc.material_id WHERE mc.deleted_at IS NULL AND im.categoria_id NOT IN (14,15,16,17,18,19) AND DATE(mc.fecha_compra) BETWEEN ? AND ?)
+    - (SELECT COALESCE(SUM(monto),0) FROM gastos_operativos WHERE deleted_at IS NULL AND fecha BETWEEN ? AND ?)
+    - (SELECT COALESCE(SUM(monto_neto),0) FROM empleado_pagos WHERE fecha_pago BETWEEN ? AND ?) AS balance_anual
 ");
-$stmt->bind_param('ssss', $anio_ref, $anio_ref, $anio_ref, $anio_ref);
+$stmt->bind_param('ssssssss', $anio_ini, $anio_fin, $anio_ini, $anio_fin, $anio_ini, $anio_fin, $anio_ini, $anio_fin);
 $stmt->execute();
 $balance_anual = floatval($stmt->get_result()->fetch_assoc()['balance_anual']);
 $stmt->close();
