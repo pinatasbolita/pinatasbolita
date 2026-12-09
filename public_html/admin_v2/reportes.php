@@ -622,10 +622,12 @@ $res = $stmt->get_result();
 while ($row = $res->fetch_assoc()) $metodos_pago[] = $row;
 $stmt->close();
 
-// ─── Promedios diarios ───────────────────────────────────────
-$prom_ingreso_dia = $dias_periodo > 0 ? $fin_ingresos['total'] / $dias_periodo : 0;
-$prom_gasto_dia   = $dias_periodo > 0 ? $fin_total_gastos / $dias_periodo : 0;
-$prom_balance_dia = $prom_ingreso_dia - $prom_gasto_dia;
+// ─── Promedios diarios (solo días transcurridos hasta hoy) ───
+$fecha_fin_real     = ($fecha_fin > $hoy) ? $hoy : $fecha_fin;
+$dias_transcurridos = max(1, (int)round((strtotime($fecha_fin_real) - strtotime($fecha_inicio)) / 86400) + 1);
+$prom_ingreso_dia   = $fin_ingresos['total'] / $dias_transcurridos;
+$prom_gasto_dia     = $fin_total_gastos / $dias_transcurridos;
+$prom_balance_dia   = $prom_ingreso_dia - $prom_gasto_dia;
 
 // ─── Top/peores días ─────────────────────────────────────────
 $dias_ranking = [];
@@ -1704,7 +1706,7 @@ $stmt->close();
                 <i class="fa-solid fa-coins text-emerald-500"></i>
             </div>
             <div class="text-xl md:text-2xl font-black text-emerald-600 num">$<?= formatoMoneda($prom_ingreso_dia) ?></div>
-            <div class="text-[10px] text-slate-400 mt-1">Promedio en <?= number_format($dias_periodo) ?> días</div>
+            <div class="text-[10px] text-slate-400 mt-1">Promedio en <?= number_format($dias_transcurridos) ?> días</div>
         </div>
         <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
             <div class="flex items-center justify-between mb-2">
@@ -1712,7 +1714,7 @@ $stmt->close();
                 <i class="fa-solid fa-fire text-rose-500"></i>
             </div>
             <div class="text-xl md:text-2xl font-black text-rose-600 num">$<?= formatoMoneda($prom_gasto_dia) ?></div>
-            <div class="text-[10px] text-slate-400 mt-1">Promedio en <?= number_format($dias_periodo) ?> días</div>
+            <div class="text-[10px] text-slate-400 mt-1">Promedio en <?= number_format($dias_transcurridos) ?> días</div>
         </div>
         <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
             <div class="flex items-center justify-between mb-2">
