@@ -1224,6 +1224,7 @@ function renderFilaItem(it, estadoPedido, activo, esPendiente) {
             <td class="px-3 py-2 text-center">${ped}</td>
             <td class="px-3 py-2 text-center">${ent}</td>
             <td class="px-3 py-2 text-center font-bold ${pend > 0 ? 'pb-subtitle' : 'text-slate-400'}">${pend}</td>
+            <td class="px-3 py-2 text-center">${puedeSurtir ? `<input type="number" class="inp-surtir-cant w-16 text-center text-xs font-bold border border-slate-300 rounded-lg py-1 focus:ring-2 focus:ring-pink-500 focus:outline-none" min="1" max="${surtible}" value="${surtible}" data-pid="${it.producto_id}" data-max="${surtible}" oninput="onCambiarCantSurtir(this)">` : '<span class="text-slate-300">—</span>'}</td>
             <td class="px-3 py-2 text-center font-bold text-slate-700">${esPendiente ? globalD : '—'}</td>
             <td class="px-3 py-2 text-center">${esPendiente ? enProdCell : '<span class="text-slate-300">—</span>'}</td>
             <td class="px-3 py-2 whitespace-nowrap">${estatusBadge}</td>
@@ -1302,6 +1303,7 @@ function verDetallePedido(id) {
                         <th class="px-3 py-2 text-center">Ped.</th>
                         <th class="px-3 py-2 text-center">Ent.</th>
                         <th class="px-3 py-2 text-center">Pend.</th>
+                        <th class="px-3 py-2 text-center">A SURTIR</th>
                         <th class="px-3 py-2 text-center" title="Pendientes sumando todos los pedidos activos">Dem. Global</th>
                         <th class="px-3 py-2 text-center" title="Piezas actualmente asignadas en Producción">En Prod.</th>
                         <th class="px-3 py-2">Estatus</th>
@@ -1455,11 +1457,37 @@ function imprimirPedidoTicket(id) {
                 return;
             }
             const p = data.pedido;
+            const modalAbierto = !document.getElementById('modal-detalle-pedido')?.classList.contains('hidden') && parseInt(PEDIDO_ID_ACTUAL || 0, 10) === parseInt(id, 10);
+            let seleccionModal = null;
+            if (modalAbierto) {
+                const chksModal = Array.from(document.querySelectorAll('#det-cuerpo .chk-surtir-item'));
+                if (chksModal.length > 0) {
+                    seleccionModal = {};
+                    chksModal.forEach(chk => {
+                        const prodId = String(chk.dataset.pid);
+                        if (!chk.checked) {
+                            seleccionModal[prodId] = 0;
+                            return;
+                        }
+                        const maxS = parseInt(chk.dataset.surtible || 0, 10);
+                        const inp = document.querySelector(`#det-cuerpo .inp-surtir-cant[data-pid="${prodId}"]`);
+                        const v = inp ? parseInt(inp.value || 0, 10) : maxS;
+                        seleccionModal[prodId] = isNaN(v) ? 0 : Math.max(0, Math.min(maxS, v));
+                    });
+                }
+            }
+
             const itemsDisponibles = data.items
                 .map(it => {
                     const pen = Math.max(0, parseInt(it.cantidad_pendiente || 0, 10));
                     const disp = Math.max(0, parseInt(it.cantidad_disponible || 0, 10));
-                    const entregar = Math.min(pen, disp);
+                    let entregar = Math.min(pen, disp);
+                    if (seleccionModal !== null) {
+                        const key = String(it.producto_id);
+                        entregar = Object.prototype.hasOwnProperty.call(seleccionModal, key)
+                            ? Math.min(entregar, seleccionModal[key])
+                            : 0;
+                    }
                     return {
                         nombre: it.producto_nombre,
                         pen,
@@ -1626,6 +1654,20 @@ function quitarPartidaPedido(detalleId, pendActual, entActual, nombreModelo) {
         .catch(() => alert('Error de conexión al quitar la partida.'));
 }
 
+function onCambiarCantSurtir(inp) {
+    const maxVal = parseInt(inp.dataset.max || inp.max || 0, 10);
+    let val = parseInt(inp.value || 0, 10);
+    if (isNaN(val)) val = 0;
+    if (val > maxVal) {
+        val = maxVal;
+        inp.value = maxVal;
+    } else if (val < 0) {
+        val = 0;
+        inp.value = 0;
+    }
+    recalcularSeleccionDetalle();
+}
+
 function toggleTodosSurtir(marcar) {
     document.querySelectorAll('.chk-surtir-item').forEach(chk => {
         chk.checked = marcar;
@@ -1646,13 +1688,27 @@ function recalcularSeleccionDetalle() {
     const selectedIds = [];
 
     checks.forEach(chk => {
+        const pid = chk.dataset.pid;
+        const maxS = parseInt(chk.dataset.surtible || 0, 10);
+        const inp = document.querySelector(`#det-cuerpo .inp-surtir-cant[data-pid="${pid}"]`);
+        if (inp) {
+            inp.disabled = !chk.checked;
+            inp.classList.toggle('opacity-40', !chk.checked);
+            inp.classList.toggle('bg-slate-100', !chk.checked);
+        }
         if (chk.checked) {
-            const s = parseInt(chk.dataset.surtible || 0, 10);
-            const pr = parseFloat(chk.dataset.precio || 300);
-            pzasSel += s;
-            persSel++;
-            montoSel += s * pr;
-            selectedIds.push(chk.dataset.pid);
+            let s = maxS;
+            if (inp) {
+                const v = parseInt(inp.value || 0, 10);
+                s = isNaN(v) ? 0 : Math.max(0, Math.min(maxS, v));
+            }
+            if (s > 0) {
+                const pr = parseFloat(chk.dataset.precio || 300);
+                pzasSel += s;
+                persSel++;
+                montoSel += s * pr;
+                selectedIds.push(pid);
+            }
         }
     });
 
@@ -1716,20 +1772,32 @@ function irASurtirPedido(pedidoId, prodCsv) {
     const checks = Array.from(document.querySelectorAll('#det-cuerpo .chk-surtir-item'));
     let pzasSel = 0;
     const ids = [];
+    const cantidadesMap = {};
     checks.forEach(chk => {
         if (chk.checked) {
-            pzasSel += parseInt(chk.dataset.surtible || 0, 10);
-            ids.push(chk.dataset.pid);
+            const prodId = chk.dataset.pid;
+            const maxS = parseInt(chk.dataset.surtible || 0, 10);
+            const inp = document.querySelector(`#det-cuerpo .inp-surtir-cant[data-pid="${prodId}"]`);
+            let cant = maxS;
+            if (inp) {
+                const v = parseInt(inp.value || 0, 10);
+                cant = isNaN(v) ? 0 : Math.max(0, Math.min(maxS, v));
+            }
+            if (cant > 0) {
+                pzasSel += cant;
+                ids.push(prodId);
+                cantidadesMap[prodId] = cant;
+            }
         }
     });
 
     const csvFinal = ids.length > 0 ? ids.join(',') : (prodCsv || '');
     if (pzasSel <= 0) {
-        alert('No hay stock disponible seleccionado para generar la venta.');
+        alert('No hay piezas válidas seleccionadas para generar la venta.');
         return;
     }
 
-    const okConf = confirm(`¿Generar venta con ${pzasSel} piezas disponibles seleccionadas de este pedido?\n\nSe descontará el inventario y se actualizará el avance del pedido.`);
+    const okConf = confirm(`¿Generar venta con ${pzasSel} piezas seleccionadas de este pedido?\n\nSe descontará el inventario y se actualizará el avance del pedido.`);
     if (!okConf) return;
 
     const fd = new FormData();
@@ -1737,6 +1805,7 @@ function irASurtirPedido(pedidoId, prodCsv) {
     fd.append('accion', 'generar_venta_pedido');
     fd.append('pedido_id', pid);
     fd.append('productos', csvFinal);
+    fd.append('cantidades', JSON.stringify(cantidadesMap));
 
     fetch('pedidos_acciones.php', { method: 'POST', body: fd })
         .then(r => r.json())

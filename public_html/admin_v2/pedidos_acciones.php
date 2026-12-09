@@ -274,6 +274,20 @@ if ($accion === 'generar_venta_pedido') {
     header('Content-Type: application/json; charset=utf-8');
     $pedido_id = intval($_POST['pedido_id'] ?? 0);
     $productos_raw = trim((string)($_POST['productos'] ?? ''));
+    $cantidades_raw = trim((string)($_POST['cantidades'] ?? ''));
+    $cantidades_map = [];
+    if ($cantidades_raw !== '') {
+        $dec = json_decode($cantidades_raw, true);
+        if (is_array($dec)) {
+            foreach ($dec as $k => $v) {
+                $pid_k = intval($k);
+                $cant_v = intval($v);
+                if ($pid_k > 0 && $cant_v > 0) {
+                    $cantidades_map[$pid_k] = $cant_v;
+                }
+            }
+        }
+    }
 
     if ($pedido_id <= 0) {
         echo json_encode(['ok' => false, 'error' => 'Pedido inválido']);
@@ -335,7 +349,14 @@ if ($accion === 'generar_venta_pedido') {
             }
             $pend = max(0, intval($row['cantidad_pendiente']));
             $stock = max(0, intval($row['stock_disp']));
-            $surtir = min($pend, $stock);
+            $max_surtir = min($pend, $stock);
+            $surtir = $max_surtir;
+            if (!empty($cantidades_map)) {
+                if (!isset($cantidades_map[$pid])) {
+                    continue;
+                }
+                $surtir = min($max_surtir, max(0, intval($cantidades_map[$pid])));
+            }
             if ($surtir <= 0) {
                 continue;
             }
