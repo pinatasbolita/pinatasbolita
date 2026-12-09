@@ -16,7 +16,7 @@ $cliente_f  = intval($_GET['cliente_id'] ?? 0);
 
 // ─── Filtros (vista Demanda por personaje) ─────────────────
 $dem_buscar        = trim($_GET['dem_buscar'] ?? '');
-$dem_solo_faltante = isset($_GET['dem_solo_faltante']) ? true : false;
+$dem_estado        = trim($_GET['dem_estado'] ?? '');
 
 // ─── KPIs globales de Pedidos ──────────────────────────────
 $kpi_ped = [
@@ -184,7 +184,13 @@ if (!$es_vista_nuevo) {
         });
 
         foreach ($todas_dem as $d) {
-            if ($dem_solo_faltante && $d['faltante_neto'] <= 0) {
+            if ($dem_estado === 'faltante' && $d['faltante_neto'] <= 0) {
+                continue;
+            }
+            if ($dem_estado === 'produccion' && !($d['faltante_neto'] <= 0 && $d['stock_actual'] < $d['demanda_pedidos'])) {
+                continue;
+            }
+            if ($dem_estado === 'cubierto' && $d['stock_actual'] < $d['demanda_pedidos']) {
                 continue;
             }
             if ($dem_buscar !== '') {
@@ -648,12 +654,15 @@ $tabs_estado = [
                    class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-slate-400">
         </div>
 
-        <div class="flex items-center justify-between md:justify-end gap-4 pt-1">
-            <label class="inline-flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer select-none">
-                <input type="checkbox" name="dem_solo_faltante" value="1" <?= $dem_solo_faltante ? 'checked' : '' ?>
-                       class="rounded border-slate-300">
-                <span>Solo con faltante por programar</span>
-            </label>
+        <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Filtrar por estado</label>
+            <select name="dem_estado" onchange="this.form.submit()"
+                    class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-white focus:outline-none focus:border-slate-400">
+                <option value="" <?= $dem_estado === '' ? 'selected' : '' ?>>Todos los estados</option>
+                <option value="faltante" <?= $dem_estado === 'faltante' ? 'selected' : '' ?>>Con faltante por programar</option>
+                <option value="produccion" <?= $dem_estado === 'produccion' ? 'selected' : '' ?>>En producción</option>
+                <option value="cubierto" <?= $dem_estado === 'cubierto' ? 'selected' : '' ?>>Cubiertos en stock</option>
+            </select>
         </div>
     </div>
 
@@ -690,7 +699,7 @@ $tabs_estado = [
                 <?php if (empty($demanda_filas)): ?>
                     <tr>
                         <td colspan="7" class="px-5 py-10 text-center text-slate-400">
-                            <?= $dem_solo_faltante
+                            <?= $dem_estado === 'faltante'
                                 ? '¡Todo cubierto! No hay personajes con faltante neto considerando stock y producción en curso.'
                                 : 'No se encontraron personajes con demanda activa para el filtro actual.' ?>
                         </td>
