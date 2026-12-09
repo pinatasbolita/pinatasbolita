@@ -1251,6 +1251,7 @@ $stmt->close();
     <?php endif; ?>
 </form>
 
+<?php echo "<div class=\"flex justify-end mb-3\"><a href=\"exportar_reporte_csv.php?seccion=\" . urlencode($seccion) . \"&desde=\" . urlencode($fecha_inicio) . \"&hasta=\" . urlencode($fecha_fin) . \"\" class=\"inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 transition shadow-sm\"><i class=\"fa-solid fa-file-csv\"><\/i> Exportar CSV<\/a><\/div>\n"; ?>
 <!-- Tabs de sección -->
 <div id="tabs-scroll" class="flex flex-wrap gap-1 bg-white p-1.5 rounded-2xl shadow-sm border border-slate-200 mb-5">
     <?php
