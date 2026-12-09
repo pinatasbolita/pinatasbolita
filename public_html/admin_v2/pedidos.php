@@ -510,6 +510,45 @@ if (!$es_vista_nuevo) {
     </div>
 </form>
 
+<?php
+$tab_counts = ['todos' => 0, 'pendiente' => 0, 'parcial' => 0, 'completado' => 0, 'cancelado' => 0];
+$r_tc = $conexion->query("SELECT estado, COUNT(*) AS cnt FROM pedidos GROUP BY estado");
+if ($r_tc) {
+    while ($tc = $r_tc->fetch_assoc()) {
+        $st = $tc['estado'];
+        $cnt = intval($tc['cnt']);
+        $tab_counts['todos'] += $cnt;
+        if (isset($tab_counts[$st])) $tab_counts[$st] = $cnt;
+    }
+}
+$tabs_estado = [
+    'pendiente'  => ['label' => 'Pendientes',  'cnt' => $tab_counts['pendiente']],
+    'parcial'    => ['label' => 'Parciales',   'cnt' => $tab_counts['parcial']],
+    'completado' => ['label' => 'Completados', 'cnt' => $tab_counts['completado']],
+    'cancelado'  => ['label' => 'Cancelados',  'cnt' => $tab_counts['cancelado']],
+    ''           => ['label' => 'Todos',       'cnt' => $tab_counts['todos']],
+];
+?>
+<div class="flex flex-wrap items-center gap-2 mb-4">
+    <?php foreach ($tabs_estado as $k => $info):
+        $activo_tab = ($estado_f === $k);
+        $q_tab = array_filter([
+            'modulo' => 'pedidos',
+            'vista' => 'pedidos',
+            'estado' => $k,
+            'buscar' => $buscar,
+            'origen' => $origen_f,
+            'cliente_id' => $cliente_f > 0 ? $cliente_f : '',
+        ], function($v){ return $v !== '' && $v !== null; });
+    ?>
+        <a href="index.php?<?= htmlspecialchars(http_build_query($q_tab)) ?>"
+           class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition <?= $activo_tab ? 'pb-btn-primary text-white shadow-sm' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50' ?>">
+            <span><?= $info['label'] ?></span>
+            <span class="px-2 py-0.5 rounded-full text-[11px] <?= $activo_tab ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600' ?>"><?= number_format($info['cnt']) ?></span>
+        </a>
+    <?php endforeach; ?>
+</div>
+
 <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
     <div class="overflow-x-auto">
         <table class="w-full text-sm text-left">
