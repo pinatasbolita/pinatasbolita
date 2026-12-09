@@ -51,11 +51,19 @@ switch ($rango) {
         break;
 }
 
+$fecha_inicio_sistema = '2026-09-03';
+if ($fecha_inicio < $fecha_inicio_sistema) {
+    $fecha_inicio = $fecha_inicio_sistema;
+}
+if ($fecha_fin < $fecha_inicio) {
+    $fecha_fin = $fecha_inicio;
+}
+
 $rango_label = [
     'hoy'    => 'Hoy',
     'semana' => 'Esta semana',
     'mes'    => 'Este mes',
-    'año'    => 'Este año',
+    'año'    => ($fecha_inicio === $fecha_inicio_sistema ? 'Este año (desde 03/09/2026)' : 'Este año'),
     'custom' => date('d/m/Y', strtotime($fecha_inicio)) . ' — ' . date('d/m/Y', strtotime($fecha_fin)),
 ];
 $rango_label_actual = $rango_label[$rango] ?? 'Este mes';
@@ -452,15 +460,17 @@ $delta_margen   = $fin_margen - $prev_margen;
 
 // ─── Balance acumulado del año ───────────────────────────────
 $anio_ref = date('Y', strtotime($fecha_fin));
+$anio_ini = max($anio_ref . '-01-01', $fecha_inicio_sistema);
+$anio_fin = $anio_ref . '-12-31';
 $balance_anual = 0;
 $stmt = $conexion->prepare("
     SELECT
-      (SELECT COALESCE(SUM(monto),0) FROM pagos_recibidos WHERE deleted_at IS NULL AND (nota IS NULL OR nota <> 'Migración histórica') AND YEAR(fecha_pago) = ?)
-    - (SELECT COALESCE(SUM(mc.subtotal),0) FROM material_compras mc INNER JOIN inventario_materiales im ON im.id = mc.material_id WHERE mc.deleted_at IS NULL AND im.categoria_id NOT IN (14,15,16,17,18,19) AND YEAR(mc.fecha_compra) = ?)
-    - (SELECT COALESCE(SUM(monto),0) FROM gastos_operativos WHERE deleted_at IS NULL AND YEAR(fecha) = ?)
-    - (SELECT COALESCE(SUM(monto_neto),0) FROM empleado_pagos WHERE YEAR(fecha_pago) = ?) AS balance_anual
+      (SELECT COALESCE(SUM(monto),0) FROM pagos_recibidos WHERE deleted_at IS NULL AND (nota IS NULL OR nota <> 'Migración histórica') AND DATE(fecha_pago) BETWEEN ? AND ?)
+    - (SELECT COALESCE(SUM(mc.subtotal),0) FROM material_compras mc INNER JOIN inventario_materiales im ON im.id = mc.material_id WHERE mc.deleted_at IS NULL AND im.categoria_id NOT IN (14,15,16,17,18,19) AND DATE(mc.fecha_compra) BETWEEN ? AND ?)
+    - (SELECT COALESCE(SUM(monto),0) FROM gastos_operativos WHERE deleted_at IS NULL AND fecha BETWEEN ? AND ?)
+    - (SELECT COALESCE(SUM(monto_neto),0) FROM empleado_pagos WHERE fecha_pago BETWEEN ? AND ?) AS balance_anual
 ");
-$stmt->bind_param('ssss', $anio_ref, $anio_ref, $anio_ref, $anio_ref);
+$stmt->bind_param('ssssssss', $anio_ini, $anio_fin, $anio_ini, $anio_fin, $anio_ini, $anio_fin, $anio_ini, $anio_fin);
 $stmt->execute();
 $balance_anual = floatval($stmt->get_result()->fetch_assoc()['balance_anual']);
 $stmt->close();
@@ -612,10 +622,12 @@ $res = $stmt->get_result();
 while ($row = $res->fetch_assoc()) $metodos_pago[] = $row;
 $stmt->close();
 
-// ─── Promedios diarios ───────────────────────────────────────
-$prom_ingreso_dia = $dias_periodo > 0 ? $fin_ingresos['total'] / $dias_periodo : 0;
-$prom_gasto_dia   = $dias_periodo > 0 ? $fin_total_gastos / $dias_periodo : 0;
-$prom_balance_dia = $prom_ingreso_dia - $prom_gasto_dia;
+// ─── Promedios diarios (solo días transcurridos hasta hoy) ───
+$fecha_fin_real     = ($fecha_fin > $hoy) ? $hoy : $fecha_fin;
+$dias_transcurridos = max(1, (int)round((strtotime($fecha_fin_real) - strtotime($fecha_inicio)) / 86400) + 1);
+$prom_ingreso_dia   = $fin_ingresos['total'] / $dias_transcurridos;
+$prom_gasto_dia     = $fin_total_gastos / $dias_transcurridos;
+$prom_balance_dia   = $prom_ingreso_dia - $prom_gasto_dia;
 
 // ─── Top/peores días ─────────────────────────────────────────
 $dias_ranking = [];
@@ -1686,7 +1698,7 @@ $stmt->close();
                 <i class="fa-solid fa-calendar text-slate-300"></i>
             </div>
             <div class="text-xl md:text-2xl font-black num text-white" style="color:#fff !important"><?= formatoMonedaConSigno($balance_anual) ?></div>
-            <div class="text-[10px] text-slate-400 mt-1">Ene — <?= date('M', strtotime($fecha_fin)) ?></div>
+            <div class="text-[10px] text-slate-400 mt-1"><?= ['01'=>'Ene','02'=>'Feb','03'=>'Mar','04'=>'Abr','05'=>'May','06'=>'Jun','07'=>'Jul','08'=>'Ago','09'=>'Sep','10'=>'Oct','11'=>'Nov','12'=>'Dic'][substr($anio_ini,5,2)] ?? 'Ene' ?> — <?= ['01'=>'Ene','02'=>'Feb','03'=>'Mar','04'=>'Abr','05'=>'May','06'=>'Jun','07'=>'Jul','08'=>'Ago','09'=>'Sep','10'=>'Oct','11'=>'Nov','12'=>'Dic'][date('m', strtotime($fecha_fin))] ?? 'Dic' ?></div>
         </div>
         <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
             <div class="flex items-center justify-between mb-2">
@@ -1694,7 +1706,7 @@ $stmt->close();
                 <i class="fa-solid fa-coins text-emerald-500"></i>
             </div>
             <div class="text-xl md:text-2xl font-black text-emerald-600 num">$<?= formatoMoneda($prom_ingreso_dia) ?></div>
-            <div class="text-[10px] text-slate-400 mt-1">Promedio en <?= number_format($dias_periodo) ?> días</div>
+            <div class="text-[10px] text-slate-400 mt-1">Promedio en <?= number_format($dias_transcurridos) ?> días</div>
         </div>
         <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
             <div class="flex items-center justify-between mb-2">
@@ -1702,7 +1714,7 @@ $stmt->close();
                 <i class="fa-solid fa-fire text-rose-500"></i>
             </div>
             <div class="text-xl md:text-2xl font-black text-rose-600 num">$<?= formatoMoneda($prom_gasto_dia) ?></div>
-            <div class="text-[10px] text-slate-400 mt-1">Promedio en <?= number_format($dias_periodo) ?> días</div>
+            <div class="text-[10px] text-slate-400 mt-1">Promedio en <?= number_format($dias_transcurridos) ?> días</div>
         </div>
         <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
             <div class="flex items-center justify-between mb-2">
