@@ -1696,7 +1696,7 @@ $stmt->close();
                 <i class="fa-solid fa-calendar text-slate-300"></i>
             </div>
             <div class="text-xl md:text-2xl font-black num text-white" style="color:#fff !important"><?= formatoMonedaConSigno($balance_anual) ?></div>
-            <div class="text-[10px] text-slate-400 mt-1">Ene — <?= date('M', strtotime($fecha_fin)) ?></div>
+            <div class="text-[10px] text-slate-400 mt-1"><?= ['01'=>'Ene','02'=>'Feb','03'=>'Mar','04'=>'Abr','05'=>'May','06'=>'Jun','07'=>'Jul','08'=>'Ago','09'=>'Sep','10'=>'Oct','11'=>'Nov','12'=>'Dic'][substr($anio_ini,5,2)] ?? 'Ene' ?> — <?= ['01'=>'Ene','02'=>'Feb','03'=>'Mar','04'=>'Abr','05'=>'May','06'=>'Jun','07'=>'Jul','08'=>'Ago','09'=>'Sep','10'=>'Oct','11'=>'Nov','12'=>'Dic'][date('m', strtotime($fecha_fin))] ?? 'Dic' ?></div>
         </div>
         <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
             <div class="flex items-center justify-between mb-2">
