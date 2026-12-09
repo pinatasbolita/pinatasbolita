@@ -16,7 +16,7 @@ $cliente_f  = intval($_GET['cliente_id'] ?? 0);
 
 // ─── Filtros (vista Demanda por personaje) ─────────────────
 $dem_buscar        = trim($_GET['dem_buscar'] ?? '');
-$dem_solo_faltante = isset($_GET['dem_todos']) ? false : true;
+$dem_solo_faltante = isset($_GET['dem_solo_faltante']) ? true : false;
 
 // ─── KPIs globales de Pedidos ──────────────────────────────
 $kpi_ped = [
@@ -650,9 +650,9 @@ $tabs_estado = [
 
         <div class="flex items-center justify-between md:justify-end gap-4 pt-1">
             <label class="inline-flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer select-none">
-                <input type="checkbox" name="dem_todos" value="1" <?= !$dem_solo_faltante ? 'checked' : '' ?>
+                <input type="checkbox" name="dem_solo_faltante" value="1" <?= $dem_solo_faltante ? 'checked' : '' ?>
                        class="rounded border-slate-300">
-                <span>Mostrar todos (incluye cubiertos)</span>
+                <span>Solo con faltante por programar</span>
             </label>
         </div>
     </div>
@@ -730,9 +730,13 @@ $tabs_estado = [
                                     <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800">
                                         Faltan <?= number_format($falt) ?> pzas
                                     </span>
-                                <?php elseif ($cubierto_total): ?>
+                                <?php elseif ($df['stock_actual'] >= $df['demanda_pedidos']): ?>
                                     <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700">
                                         Cubierto
+                                    </span>
+                                <?php elseif ($cubierto_total): ?>
+                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-100 text-indigo-700">
+                                        En producción
                                     </span>
                                 <?php endif; ?>
                             </td>
