@@ -1261,7 +1261,7 @@ $stmt->close();
         </a>
         <?php $_act = ($seccion === 'pedidos'); ?>
         <a data-activo="<?= $_act ? '1' : '0' ?>" href="index.php?modulo=reportes&seccion=pedidos&rango=<?= urlencode($rango) ?><?= $rango === 'custom' ? '&desde=' . urlencode($fecha_inicio) . '&hasta=' . urlencode($fecha_fin) : '' ?>"
-           class="px-3.5 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap <?= $_act ? 'bg-cyan-600 text-white' : 'text-slate-600 hover:bg-slate-100' ?>">
+           class="px-3.5 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap <?= $_act ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-100' ?>">
             <i class="fa-solid fa-clipboard-list mr-1"></i> Pedidos
         </a>
         <?php $_act = ($seccion === 'inventario'); ?>
