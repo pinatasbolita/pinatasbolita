@@ -1081,7 +1081,7 @@ $grafico_gasto_categorias = json_encode([
 
 // ─── Sección activa (tabs) ──────────────────────────────────
 $seccion = $_GET['seccion'] ?? 'ventas';
-if (!in_array($seccion, ['ventas', 'inventario', 'compras', 'produccion', 'ingresos', 'finanzas', 'por_cliente', 'gastos', 'armadores'], true)) $seccion = 'ventas';
+if (!in_array($seccion, ['ventas', 'pedidos', 'inventario', 'compras', 'produccion', 'ingresos', 'finanzas', 'por_cliente', 'gastos', 'armadores'], true)) $seccion = 'ventas';
 // ─── KPIs de PRODUCCIÓN ─────────────────────────────────────
 $kpi_produccion = ['piezas' => 0, 'tareas' => 0, 'armadores' => 0, 'promedio' => 0];
 
@@ -1200,6 +1200,10 @@ $stmt->close();
             Período: <strong class="text-slate-700"><?= htmlspecialchars($rango_label_actual) ?></strong>
         </p>
     </div>
+    <a href="exportar_reporte_csv.php?seccion=<?= urlencode($seccion) ?>&desde=<?= urlencode($fecha_inicio) ?>&hasta=<?= urlencode($fecha_fin) ?>"
+       class="shrink-0 inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 transition shadow-sm">
+        <i class="fa-solid fa-file-csv"></i> Exportar CSV
+    </a>
 </div>
 
 <!-- Filtros de rango -->
@@ -1251,29 +1255,63 @@ $stmt->close();
     <?php endif; ?>
 </form>
 
-<!-- Tabs de sección -->
-<div id="tabs-scroll" class="flex flex-wrap gap-1 bg-white p-1.5 rounded-2xl shadow-sm border border-slate-200 mb-5">
-    <?php
-    $tabs = [
-        'ventas'     => ['Ventas',       'fa-cart-shopping',  'bg-pink-600 text-white'],
-        'inventario' => ['Inventario',   'fa-boxes-stacked',  'bg-indigo-600 text-white'],
-        'compras'    => ['Compras',      'fa-money-bill-wave','bg-emerald-600 text-white'],
-        'produccion' => ['Producción',   'fa-industry',       'bg-purple-600 text-white'],
-        'ingresos'   => ['Ingresos',    'fa-hand-holding-dollar','bg-amber-600 text-white'],
-        'finanzas'   => ['Finanzas',    'fa-scale-balanced',   'bg-slate-900 text-white'],
-        'por_cliente'=> ['Por Cliente',  'fa-users-between-lines','bg-slate-800 text-white'],
-        'gastos'     => ['Gastos',       'fa-money-bill-trend-up','bg-rose-500 text-white'],
-        'armadores'  => ['Armadores',   'fa-hammer',             'bg-indigo-600 text-white'],
-    ];
-    foreach ($tabs as $slug => $t):
-        $activo = ($seccion === $slug);
-    ?>
-        <a data-activo="<?= $activo ? '1' : '0' ?>" href="index.php?modulo=reportes&seccion=<?= $slug ?>&rango=<?= urlencode($rango) ?><?= $rango === 'custom' ? '&desde=' . urlencode($fecha_inicio) . '&hasta=' . urlencode($fecha_fin) : '' ?>"
-           class="px-4 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap <?= $activo ? $t[2] : 'text-slate-600 hover:bg-slate-100' ?>">
-            <i class="fa-solid <?= $t[1] ?> mr-1"></i> <?= $t[0] ?>
+<!-- Tabs de sección y Exportar CSV -->
+<div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 mb-5">
+    <div id="tabs-scroll" class="flex flex-wrap items-center gap-2 bg-white p-2 rounded-2xl shadow-sm border border-slate-200 flex-1 min-w-0">
+        <?php $_act = ($seccion === 'ventas'); ?>
+        <a data-activo="<?= $_act ? '1' : '0' ?>" href="index.php?modulo=reportes&seccion=ventas&rango=<?= urlencode($rango) ?><?= $rango === 'custom' ? '&desde=' . urlencode($fecha_inicio) . '&hasta=' . urlencode($fecha_fin) : '' ?>"
+           class="px-4 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap <?= $_act ? 'bg-pink-600 text-white' : 'text-slate-600 hover:bg-slate-100' ?>">
+            <i class="fa-solid fa-cart-shopping mr-1"></i> Ventas
         </a>
-    <?php endforeach; ?>
+        <?php $_act = ($seccion === 'pedidos'); ?>
+        <a data-activo="<?= $_act ? '1' : '0' ?>" href="index.php?modulo=reportes&seccion=pedidos&rango=<?= urlencode($rango) ?><?= $rango === 'custom' ? '&desde=' . urlencode($fecha_inicio) . '&hasta=' . urlencode($fecha_fin) : '' ?>"
+           class="px-4 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap <?= $_act ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-100' ?>">
+            <i class="fa-solid fa-clipboard-list mr-1"></i> Pedidos
+        </a>
+        <?php $_act = ($seccion === 'inventario'); ?>
+        <a data-activo="<?= $_act ? '1' : '0' ?>" href="index.php?modulo=reportes&seccion=inventario&rango=<?= urlencode($rango) ?><?= $rango === 'custom' ? '&desde=' . urlencode($fecha_inicio) . '&hasta=' . urlencode($fecha_fin) : '' ?>"
+           class="px-4 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap <?= $_act ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-100' ?>">
+            <i class="fa-solid fa-boxes-stacked mr-1"></i> Inventario
+        </a>
+        <?php $_act = ($seccion === 'compras'); ?>
+        <a data-activo="<?= $_act ? '1' : '0' ?>" href="index.php?modulo=reportes&seccion=compras&rango=<?= urlencode($rango) ?><?= $rango === 'custom' ? '&desde=' . urlencode($fecha_inicio) . '&hasta=' . urlencode($fecha_fin) : '' ?>"
+           class="px-4 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap <?= $_act ? 'bg-emerald-600 text-white' : 'text-slate-600 hover:bg-slate-100' ?>">
+            <i class="fa-solid fa-money-bill-wave mr-1"></i> Compras
+        </a>
+        <?php $_act = ($seccion === 'produccion'); ?>
+        <a data-activo="<?= $_act ? '1' : '0' ?>" href="index.php?modulo=reportes&seccion=produccion&rango=<?= urlencode($rango) ?><?= $rango === 'custom' ? '&desde=' . urlencode($fecha_inicio) . '&hasta=' . urlencode($fecha_fin) : '' ?>"
+           class="px-4 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap <?= $_act ? 'bg-purple-600 text-white' : 'text-slate-600 hover:bg-slate-100' ?>">
+            <i class="fa-solid fa-industry mr-1"></i> Producción
+        </a>
+        <?php $_act = ($seccion === 'ingresos'); ?>
+        <a data-activo="<?= $_act ? '1' : '0' ?>" href="index.php?modulo=reportes&seccion=ingresos&rango=<?= urlencode($rango) ?><?= $rango === 'custom' ? '&desde=' . urlencode($fecha_inicio) . '&hasta=' . urlencode($fecha_fin) : '' ?>"
+           class="px-4 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap <?= $_act ? 'bg-amber-600 text-white' : 'text-slate-600 hover:bg-slate-100' ?>">
+            <i class="fa-solid fa-hand-holding-dollar mr-1"></i> Ingresos
+        </a>
+        <?php $_act = ($seccion === 'finanzas'); ?>
+        <a data-activo="<?= $_act ? '1' : '0' ?>" href="index.php?modulo=reportes&seccion=finanzas&rango=<?= urlencode($rango) ?><?= $rango === 'custom' ? '&desde=' . urlencode($fecha_inicio) . '&hasta=' . urlencode($fecha_fin) : '' ?>"
+           class="px-4 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap <?= $_act ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100' ?>">
+            <i class="fa-solid fa-scale-balanced mr-1"></i> Finanzas
+        </a>
+        <?php $_act = ($seccion === 'por_cliente'); ?>
+        <a data-activo="<?= $_act ? '1' : '0' ?>" href="index.php?modulo=reportes&seccion=por_cliente&rango=<?= urlencode($rango) ?><?= $rango === 'custom' ? '&desde=' . urlencode($fecha_inicio) . '&hasta=' . urlencode($fecha_fin) : '' ?>"
+           class="px-4 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap <?= $_act ? 'bg-slate-800 text-white' : 'text-slate-600 hover:bg-slate-100' ?>">
+            <i class="fa-solid fa-users-between-lines mr-1"></i> Por Cliente
+        </a>
+        <?php $_act = ($seccion === 'gastos'); ?>
+        <a data-activo="<?= $_act ? '1' : '0' ?>" href="index.php?modulo=reportes&seccion=gastos&rango=<?= urlencode($rango) ?><?= $rango === 'custom' ? '&desde=' . urlencode($fecha_inicio) . '&hasta=' . urlencode($fecha_fin) : '' ?>"
+           class="px-4 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap <?= $_act ? 'bg-rose-500 text-white' : 'text-slate-600 hover:bg-slate-100' ?>">
+            <i class="fa-solid fa-money-bill-trend-up mr-1"></i> Gastos
+        </a>
+        <?php $_act = ($seccion === 'armadores'); ?>
+        <a data-activo="<?= $_act ? '1' : '0' ?>" href="index.php?modulo=reportes&seccion=armadores&rango=<?= urlencode($rango) ?><?= $rango === 'custom' ? '&desde=' . urlencode($fecha_inicio) . '&hasta=' . urlencode($fecha_fin) : '' ?>"
+           class="px-4 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap <?= $_act ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-100' ?>">
+            <i class="fa-solid fa-hammer mr-1"></i> Armadores
+        </a>
+    </div>
 </div>
+
+<?php if ($seccion === 'pedidos') { include __DIR__ . '/reportes_pedidos.php'; } ?>
 
 <?php if ($seccion === 'ventas'): ?>
 
