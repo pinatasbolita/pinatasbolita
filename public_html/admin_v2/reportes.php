@@ -1081,7 +1081,7 @@ $grafico_gasto_categorias = json_encode([
 
 // ─── Sección activa (tabs) ──────────────────────────────────
 $seccion = $_GET['seccion'] ?? 'ventas';
-if (!in_array($seccion, ['ventas', 'inventario', 'compras', 'produccion', 'ingresos', 'finanzas', 'por_cliente', 'gastos', 'armadores'], true)) $seccion = 'ventas';
+if (!in_array($seccion, ['ventas', 'pedidos', 'inventario', 'compras', 'produccion', 'ingresos', 'finanzas', 'por_cliente', 'gastos', 'armadores'], true)) $seccion = 'ventas';
 // ─── KPIs de PRODUCCIÓN ─────────────────────────────────────
 $kpi_produccion = ['piezas' => 0, 'tareas' => 0, 'armadores' => 0, 'promedio' => 0];
 
@@ -1256,6 +1256,7 @@ $stmt->close();
     <?php
     $tabs = [
         'ventas'     => ['Ventas',       'fa-cart-shopping',  'bg-pink-600 text-white'],
+        'pedidos'    => ['Pedidos',      'fa-clipboard-list', 'bg-cyan-600 text-white'],
         'inventario' => ['Inventario',   'fa-boxes-stacked',  'bg-indigo-600 text-white'],
         'compras'    => ['Compras',      'fa-money-bill-wave','bg-emerald-600 text-white'],
         'produccion' => ['Producción',   'fa-industry',       'bg-purple-600 text-white'],
@@ -1274,6 +1275,8 @@ $stmt->close();
         </a>
     <?php endforeach; ?>
 </div>
+
+<?php if ($seccion === 'pedidos') { include __DIR__ . '/reportes_pedidos.php'; } ?>
 
 <?php if ($seccion === 'ventas'): ?>
 
