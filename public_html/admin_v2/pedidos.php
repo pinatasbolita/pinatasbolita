@@ -1455,30 +1455,36 @@ function imprimirPedidoTicket(id) {
                 return;
             }
             const p = data.pedido;
-            const itemsActivos = data.items.filter(it => {
-                const ped = parseInt(it.cantidad_pedida || 0, 10);
-                const ent = parseInt(it.cantidad_entregada || 0, 10);
-                const pen = parseInt(it.cantidad_pendiente || 0, 10);
-                return (ped > 0 || ent > 0 || pen > 0);
-            });
-            const filas = itemsActivos.map(it => {
-                const ped = parseInt(it.cantidad_pedida || 0, 10);
-                const ent = parseInt(it.cantidad_entregada || 0, 10);
-                const pen = parseInt(it.cantidad_pendiente || 0, 10);
-                return `<tr>
-                    <td class="col-mod">${escapeHtml(it.producto_nombre)}</td>
-                    <td class="col-num">${ped}</td>
-                    <td class="col-num">${ent}</td>
-                    <td class="col-num bold">${pen}</td>
-                </tr>`;
-            }).join('');
+            const itemsDisponibles = data.items
+                .map(it => {
+                    const pen = Math.max(0, parseInt(it.cantidad_pendiente || 0, 10));
+                    const disp = Math.max(0, parseInt(it.cantidad_disponible || 0, 10));
+                    const entregar = Math.min(pen, disp);
+                    return {
+                        nombre: it.producto_nombre,
+                        pen,
+                        entregar
+                    };
+                })
+                .filter(it => it.entregar > 0);
+
+            if (itemsDisponibles.length === 0) {
+                alert('Este pedido no tiene piezas disponibles en stock para entregar en este momento.');
+                return;
+            }
+
+            const totalEntregar = itemsDisponibles.reduce((acc, it) => acc + it.entregar, 0);
+            const filas = itemsDisponibles.map(it => `<tr>
+                <td class="col-mod">${escapeHtml(it.nombre)}</td>
+                <td class="col-num bold">${it.entregar}</td>
+            </tr>`).join('');
 
             const w = window.open('', '_blank', 'width=340,height=650');
             if (!w) {
                 alert('Permite las ventanas emergentes para imprimir el ticket.');
                 return;
             }
-            w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Ticket ${escapeHtml(p.folio_pedido)}</title>
+            w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Surtido ${escapeHtml(p.folio_pedido)}</title>
                 <style>
                     @page { size: 58mm auto; margin: 0; }
                     * { box-sizing: border-box; }
@@ -1486,15 +1492,16 @@ function imprimirPedidoTicket(id) {
                     .center { text-align: center; }
                     .bold { font-weight: bold; }
                     .titulo { font-size: 13px; font-weight: bold; letter-spacing: 0.5px; }
+                    .subtitulo { font-size: 10px; font-weight: bold; margin-top: 2px; }
                     .folio { font-size: 12px; font-weight: bold; margin: 2px 0; }
                     .sep { border-top: 1px dashed #000; margin: 5px 0; }
                     .meta { font-size: 10px; margin: 2px 0; }
                     .notas { font-size: 10px; border: 1px dashed #000; padding: 3px; margin: 5px 0; }
-                    table { width: 100%; border-collapse: collapse; font-size: 10px; }
+                    table { width: 100%; border-collapse: collapse; font-size: 11px; }
                     th { text-align: left; border-bottom: 1px solid #000; padding: 2px 1px; font-size: 9px; }
                     td { padding: 3px 1px; border-bottom: 1px dotted #999; vertical-align: top; }
-                    .col-mod { width: 58%; word-break: break-word; }
-                    .col-num { width: 14%; text-align: center; }
+                    .col-mod { width: 76%; word-break: break-word; }
+                    .col-num { width: 24%; text-align: right; padding-right: 2px; }
                     .totales { font-size: 11px; margin-top: 5px; }
                     .totales div { display: flex; justify-content: space-between; margin: 2px 0; }
                     .noprint { text-align: center; margin-bottom: 8px; }
@@ -1504,22 +1511,22 @@ function imprimirPedidoTicket(id) {
                 </head><body>
                 <div class="noprint"><button onclick="window.print()">Imprimir Ticket</button></div>
                 <div class="center titulo">PIÑATAS BOLITA</div>
+                <div class="center subtitulo">SURTIDO DISPONIBLE</div>
                 <div class="center folio">${escapeHtml(p.folio_pedido)}</div>
                 <div class="sep"></div>
                 <div class="meta"><strong>Cliente:</strong> ${escapeHtml(p.nombre_negocio || 'Sin cliente')}</div>
                 <div class="meta"><strong>Estado:</strong> ${escapeHtml(String(p.estado || '').toUpperCase())}</div>
-                <div class="meta"><strong>Avance:</strong> ${p.total_entregadas} / ${p.total_piezas} pzas</div>
                 ${p.notas ? `<div class="notas"><strong>Notas:</strong> ${escapeHtml(p.notas)}</div>` : ''}
                 <div class="sep"></div>
                 <table>
-                    <thead><tr><th class="col-mod">MODELO</th><th class="col-num">PED</th><th class="col-num">ENT</th><th class="col-num">PEN</th></tr></thead>
+                    <thead><tr><th class="col-mod">MODELO</th><th class="col-num">ENTREGAR</th></tr></thead>
                     <tbody>${filas}</tbody>
                 </table>
                 <div class="sep"></div>
                 <div class="totales">
-                    <div><span>Total pedido:</span><strong>${p.total_piezas} pzas</strong></div>
-                    <div><span>Entregado:</span><strong>${p.total_entregadas} pzas</strong></div>
-                    <div><span>Pendiente:</span><strong>${p.total_pendientes} pzas</strong></div>
+                    <div><span>Modelos:</span><strong>${itemsDisponibles.length}</strong></div>
+                    <div><span>A entregar hoy:</span><strong>${totalEntregar} pzas</strong></div>
+                    <div><span>Pendiente pedido:</span><strong>${p.total_pendientes} pzas</strong></div>
                 </div>
                 <script>window.onload = function(){ setTimeout(function(){ window.print(); }, 250); };<\/script>
                 </body></html>`);
