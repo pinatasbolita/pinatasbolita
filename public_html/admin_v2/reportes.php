@@ -1251,36 +1251,16 @@ $stmt->close();
     <?php endif; ?>
 </form>
 
-<!-- Tabs de sección y Exportar CSV -->
-<div class="flex flex-wrap items-center justify-between gap-2 mb-5">
-    <div id="tabs-scroll" class="flex flex-wrap items-center gap-1 bg-white p-1.5 rounded-2xl shadow-sm border border-slate-200 flex-1 min-w-0">
-        <?php
-        $tabs = [
-            'ventas'     => ['Ventas',       'fa-cart-shopping',     'bg-pink-600 text-white'],
-            'pedidos'    => ['Pedidos',      'fa-clipboard-list',    'bg-cyan-600 text-white'],
-            'inventario' => ['Inventario',   'fa-boxes-stacked',     'bg-indigo-600 text-white'],
-            'compras'    => ['Compras',      'fa-money-bill-wave',   'bg-emerald-600 text-white'],
-            'produccion' => ['Producción',   'fa-industry',          'bg-purple-600 text-white'],
-            'ingresos'   => ['Ingresos',     'fa-hand-holding-dollar','bg-amber-600 text-white'],
-            'finanzas'   => ['Finanzas',     'fa-scale-balanced',    'bg-slate-900 text-white'],
-            'por_cliente'=> ['Por Cliente',  'fa-users-between-lines','bg-slate-800 text-white'],
-            'gastos'     => ['Gastos',       'fa-money-bill-trend-up','bg-rose-500 text-white'],
-            'armadores'  => ['Armadores',    'fa-hammer',            'bg-indigo-600 text-white'],
-        ];
-        foreach ($tabs as $slug => $t):
-            $activo = ($seccion === $slug);
-        ?>
-            <a data-activo="<?= $activo ? '1' : '0' ?>" href="index.php?modulo=reportes&seccion=<?= $slug ?>&rango=<?= urlencode($rango) ?><?= $rango === 'custom' ? '&desde=' . urlencode($fecha_inicio) . '&hasta=' . urlencode($fecha_fin) : '' ?>"
-               class="px-3.5 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap <?= $activo ? $t[2] : 'text-slate-600 hover:bg-slate-100' ?>">
-                <i class="fa-solid <?= $t[1] ?> mr-1"></i> <?= $t[0] ?>
-            </a>
-        <?php endforeach; ?>
-    </div>
-    <a href="exportar_reporte_csv.php?seccion=<?= urlencode($seccion) ?>&desde=<?= urlencode($fecha_inicio) ?>&hasta=<?= urlencode($fecha_fin) ?>"
-       class="shrink-0 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 transition shadow-sm">
-        <i class="fa-solid fa-file-csv"></i> Exportar CSV
-    </a>
+<!-- Tabs y CSV -->
+<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-5">
+  <div id="tabs-scroll" class="flex flex-wrap items-center gap-1 bg-white p-1.5 rounded-2xl shadow-sm border border-slate-200 flex-1 min-w-0">
+    <?php foreach (['ventas'=>['Ventas','fa-cart-shopping','bg-pink-600 text-white'],'pedidos'=>['Pedidos','fa-clipboard-list','bg-cyan-600 text-white'],'inventario'=>['Inventario','fa-boxes-stacked','bg-indigo-600 text-white'],'compras'=>['Compras','fa-money-bill-wave','bg-emerald-600 text-white'],'produccion'=>['Producción','fa-industry','bg-purple-600 text-white'],'ingresos'=>['Ingresos','fa-hand-holding-dollar','bg-amber-600 text-white'],'finanzas'=>['Finanzas','fa-scale-balanced','bg-slate-900 text-white'],'por_cliente'=>['Por Cliente','fa-users-between-lines','bg-slate-800 text-white'],'gastos'=>['Gastos','fa-money-bill-trend-up','bg-rose-500 text-white'],'armadores'=>['Armadores','fa-hammer','bg-indigo-600 text-white']] as $slug=>$t): $act=($seccion===$slug); ?>
+      <a data-activo="<?= $act?'1':'0' ?>" href="index.php?modulo=reportes&seccion=<?= $slug ?>&rango=<?= urlencode($rango) ?><?= $rango==='custom'?'&desde='.urlencode($fecha_inicio).'&hasta='.urlencode($fecha_fin):'' ?>" class="px-3.5 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap <?= $act?$t[2]:'text-slate-600 hover:bg-slate-100' ?>"><i class="fa-solid <?= $t[1] ?> mr-1"></i><?= $t[0] ?></a>
+    <?php endforeach; ?>
+  </div>
+  <a href="exportar_reporte_csv.php?seccion=<?= urlencode($seccion) ?>&desde=<?= urlencode($fecha_inicio) ?>&hasta=<?= urlencode($fecha_fin) ?>" class="shrink-0 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 transition shadow-sm"><i class="fa-solid fa-file-csv"></i>Exportar CSV</a>
 </div>
+
 <?php if ($seccion === 'pedidos') { include __DIR__ . '/reportes_pedidos.php'; } ?>
 
 <?php if ($seccion === 'ventas'): ?>
