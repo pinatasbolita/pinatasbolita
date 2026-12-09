@@ -1200,6 +1200,10 @@ $stmt->close();
             Período: <strong class="text-slate-700"><?= htmlspecialchars($rango_label_actual) ?></strong>
         </p>
     </div>
+    <a href="exportar_reporte_csv.php?seccion=<?= urlencode($seccion) ?>&desde=<?= urlencode($fecha_inicio) ?>&hasta=<?= urlencode($fecha_fin) ?>"
+       class="shrink-0 inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 transition shadow-sm">
+        <i class="fa-solid fa-file-csv"></i> Exportar CSV
+    </a>
 </div>
 
 <!-- Filtros de rango -->
@@ -1305,10 +1309,6 @@ $stmt->close();
             <i class="fa-solid fa-hammer mr-1"></i> Armadores
         </a>
     </div>
-    <a href="exportar_reporte_csv.php?seccion=<?= urlencode($seccion) ?>&desde=<?= urlencode($fecha_inicio) ?>&hasta=<?= urlencode($fecha_fin) ?>"
-       class="shrink-0 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 transition shadow-sm">
-        <i class="fa-solid fa-file-csv"></i> Exportar CSV
-    </a>
 </div>
 
 <?php if ($seccion === 'pedidos') { include __DIR__ . '/reportes_pedidos.php'; } ?>
