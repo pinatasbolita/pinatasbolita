@@ -180,9 +180,6 @@ if (!$es_vista_nuevo) {
         }
 
         usort($todas_dem, function ($a, $b) {
-            if ($a['faltante_neto'] !== $b['faltante_neto']) {
-                return $b['faltante_neto'] <=> $a['faltante_neto'];
-            }
             return strcasecmp($a['producto_nombre'], $b['producto_nombre']);
         });
 
