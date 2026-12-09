@@ -59,9 +59,12 @@ if ($material_id <= 0 || $cantidad <= 0 || $precio_unitario < 0) {
     exit;
 }
 
-// Validar fecha (por si viene vacía)
-if ($fecha_compra === '' || !strtotime($fecha_compra)) {
+// Validar y normalizar fecha estricta (evita 0000-00-00 y fechas previas al inicio del sistema)
+$ts_compra = ($fecha_compra !== '') ? strtotime($fecha_compra) : false;
+if ($ts_compra === false || date('Y-m-d', $ts_compra) < '2026-09-03') {
     $fecha_compra = date('Y-m-d');
+} else {
+    $fecha_compra = date('Y-m-d', $ts_compra);
 }
 $fecha_dt = $fecha_compra . ' ' . date('H:i:s');
 
