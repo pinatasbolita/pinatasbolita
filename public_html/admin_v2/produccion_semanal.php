@@ -282,7 +282,7 @@ $motivo_cfg = [
     <?php if ($puede_editar): ?>
     <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mt-4 pt-4 border-t border-slate-100">
         <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
-            <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Meta del Taller</div>
+            <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Objetivo de la Semana</div>
             <div class="text-lg font-black text-slate-900 num"><?= number_format($taller_meta) ?> pzas</div>
         </div>
         <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
@@ -322,10 +322,10 @@ $motivo_cfg = [
 <div class="bg-white p-5 rounded-2xl shadow-sm border-2 mb-5" style="border-color:#09cddb;">
     <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div class="flex-1">
-            <div class="text-[11px] font-bold uppercase tracking-wider" style="color:#6a0973;">Tu Meta de Hoy</div>
+            <div class="text-[11px] font-bold uppercase tracking-wider" style="color:#6a0973;">Tu Objetivo de Hoy</div>
             <h3 class="text-lg md:text-xl font-black text-slate-900 mt-0.5">
                 <?php if ($mi_falta_hoy === 0): ?>
-                    ¡Meta diaria cumplida! Llevas <?= $mi_hoy ?> piezas hoy.
+                    ¡Objetivo diario cumplido! Llevas <?= $mi_hoy ?> piezas hoy.
                 <?php else: ?>
                     Llevas <?= $mi_hoy ?> de <?= $mi_diaria ?> piezas hoy — te faltan solo <span style="color:#D90D98;"><?= $mi_falta_hoy ?></span> para cerrar al 100%
                 <?php endif; ?>
@@ -392,12 +392,12 @@ $motivo_cfg = [
                     <div class="text-lg font-black text-slate-900"><?= htmlspecialchars($arm['nombre']) ?></div>
                     <div class="flex items-center gap-1.5">
                         <span class="px-2.5 py-1 rounded-lg text-xs font-black text-slate-900" style="background-color:#fde047;">
-                            Meta: <span id="meta-lbl-<?= $uid ?>"><?= $st['meta'] ?></span> pzas
+                            Objetivo de la semana: <span id="meta-lbl-<?= $uid ?>"><?= $st['meta'] ?></span> pzas
                         </span>
                         <?php if ($puede_editar): ?>
                         <button type="button"
                                 onclick="editarMetaArmador(<?= $uid ?>, '<?= htmlspecialchars(addslashes($arm['nombre'])) ?>', <?= $st['meta'] ?>)"
-                                title="Editar meta de esta semana"
+                                title="Editar objetivo de la semana"
                                 class="w-7 h-7 rounded-lg bg-white border border-slate-200 hover:border-pink-400 text-slate-600 hover:text-pink-600 flex items-center justify-center transition">
                             <i class="fa-solid fa-pen text-[11px]"></i>
                         </button>
@@ -541,7 +541,7 @@ $motivo_cfg = [
                     <span class="font-black text-emerald-600 num"><?= number_format($st['logrado']) ?></span>
                 </div>
                 <div class="flex justify-between font-bold text-slate-700">
-                    <span>% de Avance (vs Meta <?= $st['meta'] ?>)</span>
+                    <span>% de Avance (vs Objetivo <?= $st['meta'] ?>)</span>
                     <span class="font-black num" style="color:<?= $color_pct ?>;"><?= $pct ?>%</span>
                 </div>
                 <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden mt-1.5">
@@ -814,7 +814,7 @@ function cerrarModalPlan() {
     document.getElementById('modal-plan-asig').classList.add('hidden');
 }
 function editarMetaArmador(uid, nombre, actual) {
-    const nueva = prompt('Meta semanal de piezas para ' + nombre + ' (recomendado 200–250):', actual);
+    const nueva = prompt('Objetivo de la semana (piezas) para ' + nombre + ' (recomendado 200–250):', actual);
     if (nueva === null) return;
     const num = parseInt(nueva, 10);
     if (isNaN(num) || num < 20 || num > 500) {
