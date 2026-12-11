@@ -408,7 +408,7 @@ $error = $_GET['error'] ?? '';
                                 </a>
                                 <?php if (!empty($v['pedido_id']) && !empty($v['folio_pedido'])): ?>
                                     <div class="mt-1">
-                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-[#6a0973] text-white">
+                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold text-white" style="background-color:#6a0973;">
                                             <i class="fa-solid fa-box-open text-[9px]"></i> <?= htmlspecialchars($v['folio_pedido']) ?>
                                         </span>
                                     </div>
