@@ -572,12 +572,12 @@ $tabs_estado = [
         <table class="w-full text-sm text-left">
             <thead class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-400 uppercase tracking-wider">
                 <tr>
-                    <th class="px-5 py-3.5">Folio</th>
                     <th class="px-5 py-3.5">Cliente</th>
+                    <th class="px-5 py-3.5">Folio</th>
                     <th class="px-5 py-3.5">Fecha</th>
                     <th class="px-5 py-3.5">Origen</th>
-                    <th class="px-5 py-3.5">Avance</th>
                     <th class="px-5 py-3.5">Estado</th>
+                    <th class="px-5 py-3.5">Avance</th>
                     <th class="px-5 py-3.5 text-right">Acciones</th>
                 </tr>
             </thead>
@@ -597,20 +597,29 @@ $tabs_estado = [
                         $badge = $estado_badges[$p['estado']] ?? 'bg-slate-100 text-slate-600';
                     ?>
                         <tr class="hover:bg-slate-50/70 transition">
-                            <td class="px-5 py-3.5 font-bold pb-subtitle whitespace-nowrap">
-                                <?= htmlspecialchars($p['folio_pedido']) ?>
-                            </td>
                             <td class="px-5 py-3.5">
                                 <div class="font-bold text-slate-800"><?= htmlspecialchars($p['nombre_negocio'] ?: 'Sin cliente') ?></div>
                                 <?php if (!empty($p['contacto'])): ?>
                                     <div class="text-xs text-slate-400"><?= htmlspecialchars($p['contacto']) ?></div>
                                 <?php endif; ?>
                             </td>
+                            <td class="px-5 py-3.5 whitespace-nowrap">
+                                <button type="button" onclick="verDetallePedido(<?= intval($p['id']) ?>)"
+                                        class="font-bold pb-subtitle hover:underline cursor-pointer text-left"
+                                        title="Ver detalle y surtir">
+                                    <?= htmlspecialchars($p['folio_pedido']) ?>
+                                </button>
+                            </td>
                             <td class="px-5 py-3.5 text-xs text-slate-600 whitespace-nowrap">
                                 <?= date('d/m/Y H:i', strtotime($p['fecha_pedido'])) ?>
                             </td>
                             <td class="px-5 py-3.5 text-xs font-medium text-slate-600 whitespace-nowrap">
                                 <?= htmlspecialchars($origen_labels[$p['origen']] ?? $p['origen']) ?>
+                            </td>
+                            <td class="px-5 py-3.5 whitespace-nowrap">
+                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase <?= $badge ?>">
+                                    <?= htmlspecialchars($p['estado']) ?>
+                                </span>
                             </td>
                             <td class="px-5 py-3.5 min-w-[140px]">
                                 <div class="flex justify-between text-xs font-bold mb-1">
@@ -620,11 +629,6 @@ $tabs_estado = [
                                 <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
                                     <div class="h-full rounded-full" style="width: <?= $pct ?>%; background-color: var(--pb-turquoise);"></div>
                                 </div>
-                            </td>
-                            <td class="px-5 py-3.5 whitespace-nowrap">
-                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase <?= $badge ?>">
-                                    <?= htmlspecialchars($p['estado']) ?>
-                                </span>
                             </td>
                             <td class="px-5 py-3.5 text-right whitespace-nowrap">
                                 <div class="inline-flex items-center gap-1.5">
