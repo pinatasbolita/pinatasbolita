@@ -137,6 +137,7 @@ if (!$es_vista_nuevo) {
                 GREATEST(0, COALESCE(pr.cantidad_disponible, 0)) AS stock_actual,
                 COALESCE(SUM(pd.cantidad_pendiente), 0) AS demanda_pedidos,
                 COUNT(DISTINCT pd.pedido_id) AS num_pedidos,
+                GROUP_CONCAT(CONCAT(COALESCE(NULLIF(TRIM(c.nombre_negocio), ''), NULLIF(TRIM(c.contacto), ''), CONCAT('Cliente #', p.cliente_id)), '::', pd.cantidad_pendiente) ORDER BY c.nombre_negocio ASC SEPARATOR '||') AS clientes_raw,
                 COALESCE((
                     SELECT SUM(pa.cantidad)
                     FROM produccion_asignaciones pa
@@ -146,6 +147,7 @@ if (!$es_vista_nuevo) {
                 ), 0) AS en_produccion
             FROM pedido_detalle pd
             JOIN pedidos p ON pd.pedido_id = p.id
+            LEFT JOIN clientes c ON p.cliente_id = c.id
             JOIN productos pr ON pd.producto_id = pr.id
             WHERE p.estado IN ('pendiente', 'parcial')
               AND p.deleted_at IS NULL
@@ -175,6 +177,19 @@ if (!$es_vista_nuevo) {
                 $d['en_produccion']   = $en_pr;
                 $d['faltante_neto']   = $falt_n;
                 $d['num_pedidos']     = intval($d['num_pedidos']);
+                $clientes_map = [];
+                if (!empty($d['clientes_raw'])) {
+                    foreach (explode('||', $d['clientes_raw']) as $par_c) {
+                        $partes_c = explode('::', $par_c, 2);
+                        $nom_c = trim($partes_c[0] ?? '');
+                        $pzas_c = intval($partes_c[1] ?? 0);
+                        if ($nom_c !== '' && $pzas_c > 0) {
+                            $clientes_map[$nom_c] = ($clientes_map[$nom_c] ?? 0) + $pzas_c;
+                        }
+                    }
+                    uksort($clientes_map, 'strcasecmp');
+                }
+                $d['clientes_lista']  = $clientes_map;
                 $todas_dem[] = $d;
             }
         }
@@ -692,6 +707,7 @@ $tabs_estado = [
                 <tr>
                     <th class="px-5 py-3.5">Personaje / Modelo</th>
                     <th class="px-5 py-3.5 text-center">Pedidos Activos</th>
+                    <th class="px-5 py-3.5">Clientes</th>
                     <th class="px-5 py-3.5 text-center">Demanda Pedidos</th>
                     <th class="px-5 py-3.5 text-center">Stock Actual</th>
                     <th class="px-5 py-3.5 text-center">En Producción</th>
@@ -702,7 +718,7 @@ $tabs_estado = [
             <tbody class="divide-y divide-slate-100">
                 <?php if (empty($demanda_filas)): ?>
                     <tr>
-                        <td colspan="7" class="px-5 py-10 text-center text-slate-400">
+                        <td colspan="8" class="px-5 py-10 text-center text-slate-400">
                             <?= $dem_estado === 'faltante'
                                 ? '¡Todo cubierto! No hay personajes con faltante neto considerando stock y producción en curso.'
                                 : 'No se encontraron personajes con demanda activa para el filtro actual.' ?>
@@ -722,6 +738,20 @@ $tabs_estado = [
                             </td>
                             <td class="px-5 py-3.5 text-center text-xs font-semibold text-slate-600">
                                 <?= $df['num_pedidos'] ?> <?= $df['num_pedidos'] === 1 ? 'pedido' : 'pedidos' ?>
+                            </td>
+                            <td class="px-5 py-3.5">
+                                <?php if (!empty($df['clientes_lista'])): ?>
+                                    <div class="flex flex-wrap gap-1 max-w-xs">
+                                        <?php foreach ($df['clientes_lista'] as $c_nom => $c_pzas): ?>
+                                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[11px] font-semibold">
+                                                <?= htmlspecialchars($c_nom) ?>
+                                                <span class="font-bold pb-subtitle">(<?= number_format($c_pzas) ?>)</span>
+                                            </span>
+                                        <?php endforeach; ?>
+                                    </div>
+                                <?php else: ?>
+                                    <span class="text-slate-300 text-xs">—</span>
+                                <?php endif; ?>
                             </td>
                             <td class="px-5 py-3.5 text-center font-bold pb-subtitle">
                                 <?= number_format($df['demanda_pedidos']) ?> pzas
