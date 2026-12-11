@@ -58,6 +58,18 @@ while ($row = $res->fetch_assoc()) {
     ];
 }
 
+// ── 3b. Días no laborados de la semana ──
+$dias_no_lab = []; // [usuario_id][ymd] => motivo (0 = todo el taller)
+$stmt_nl = $conexion->prepare("SELECT usuario_id, fecha, motivo FROM produccion_dias_no_laborados WHERE fecha BETWEEN ? AND ?");
+if ($stmt_nl) {
+    $stmt_nl->bind_param('ss', $semana_inicio, $semana_dom);
+    $stmt_nl->execute();
+    $res_nl = $stmt_nl->get_result();
+    while ($rnl = $res_nl->fetch_assoc()) {
+        $dias_no_lab[intval($rnl['usuario_id'])][$rnl['fecha']] = $rnl['motivo'];
+    }
+}
+
 // ── 4. Asignaciones de la semana ──
 $asig_grid = [];   // [usuario_id][ymd][]
 $resumen   = [];   // [usuario_id] => stats
@@ -292,7 +304,12 @@ $motivo_cfg = [
     $mi_id   = intval($armadores[0]['id']);
     $mi_st   = $resumen[$mi_id];
     $mi_meta = max(1, $mi_st['meta']);
-    $mi_diaria = (int)ceil($mi_meta / 7);
+    $mi_no_lab_cnt = 0;
+    foreach ($dias_laborales as $dl_tmp) {
+        if (isset($dias_no_lab[$mi_id][$dl_tmp['ymd']]) || isset($dias_no_lab[0][$dl_tmp['ymd']])) $mi_no_lab_cnt++;
+    }
+    $mi_dias_hab = max(1, 7 - $mi_no_lab_cnt);
+    $mi_diaria = (int)ceil($mi_meta / $mi_dias_hab);
     $mi_hoy  = $mi_st['hoy_comp'];
     $mi_falta_hoy = max(0, $mi_diaria - $mi_hoy);
     $mi_pct_hoy   = min(100, (int)round(($mi_hoy / max(1, $mi_diaria)) * 100));
@@ -411,15 +428,25 @@ $motivo_cfg = [
                         if ($it['estatus'] === 'Completado') $comp_dia += intval($it['cantidad']);
                     }
                     $es_hoy = ($dia['ymd'] === $hoy_ymd);
+                    $motivo_nl = $dias_no_lab[$uid][$dia['ymd']] ?? ($dias_no_lab[0][$dia['ymd']] ?? null);
+                    $es_no_lab = ($motivo_nl !== null);
                 ?>
                 <div>
                     <!-- Banda de día estilo Excel -->
                     <div class="px-4 py-1.5 flex items-center justify-between text-xs font-black"
-                         style="background-color:<?= $es_hoy ? '#09cddb' : '#e0f2fe' ?>; color:<?= $es_hoy ? '#ffffff' : '#0c4a6e' ?>;">
+                         style="background-color:<?= $es_no_lab ? '#f1f5f9' : ($es_hoy ? '#09cddb' : '#e0f2fe') ?>; color:<?= $es_no_lab ? '#64748b' : ($es_hoy ? '#ffffff' : '#0c4a6e') ?>;">
                         <span><?= $dia['nombre'] ?> <span class="font-semibold opacity-80">(<?= date('d/m', strtotime($dia['ymd'])) ?>)</span></span>
                         <div class="flex items-center gap-2">
                             <span class="num"><?= $total_dia ?> pzas</span>
-                            <?php if ($puede_editar && $dia['ymd'] >= $hoy_ymd): ?>
+                            <?php if ($puede_editar): ?>
+                            <button type="button"
+                                    onclick="toggleDiaNoLaborado(<?= $uid ?>, '<?= $dia['ymd'] ?>', '<?= htmlspecialchars(addslashes($arm['nombre'])) ?>', <?= $es_no_lab ? 'true' : 'false' ?>)"
+                                    title="<?= $es_no_lab ? 'Reactivar día laborable' : 'Marcar como día no laborado' ?>"
+                                    class="w-5 h-5 rounded flex items-center justify-center text-[10px] transition <?= $es_no_lab ? 'bg-slate-300 text-slate-700 hover:bg-emerald-500 hover:text-white' : 'bg-white/60 text-slate-600 hover:bg-slate-700 hover:text-white' ?>">
+                                <i class="fa-solid <?= $es_no_lab ? 'fa-rotate-left' : 'fa-ban' ?>"></i>
+                            </button>
+                            <?php endif; ?>
+                            <?php if ($puede_editar && !$es_no_lab && $dia['ymd'] >= $hoy_ymd): ?>
                             <button type="button"
                                     onclick="abrirModalPlan(<?= $uid ?>, '<?= $dia['ymd'] ?>', '', '', 'demanda')"
                                     title="Asignar en <?= $dia['nombre'] ?>"
@@ -430,7 +457,9 @@ $motivo_cfg = [
                         </div>
                     </div>
 
-                    <?php if (empty($items_dia)): ?>
+                    <?php if ($es_no_lab && empty($items_dia)): ?>
+                        <div class="px-4 py-2 text-[11px] font-bold text-slate-500 bg-slate-50/70 flex items-center gap-1.5"><i class="fa-solid fa-calendar-xmark text-slate-400"></i> No laborado · <?= htmlspecialchars($motivo_nl) ?></div>
+                    <?php elseif (empty($items_dia)): ?>
                         <div class="px-4 py-2 text-[11px] text-slate-400 italic">Sin asignación</div>
                     <?php else: ?>
                         <table class="w-full text-xs">
@@ -687,6 +716,25 @@ function editarMetaArmador(uid, nombre, actual) {
                 alert(d.msg || 'No se pudo actualizar la meta');
             }
         })
+        .catch(() => alert('Error de conexión'));
+}
+function toggleDiaNoLaborado(uid, fecha, nombre, yaMarcado) {
+    const fd = new FormData();
+    fd.append('csrf_token', '<?= htmlspecialchars($csrf_token) ?>');
+    fd.append('usuario_id', uid);
+    fd.append('fecha', fecha);
+    if (yaMarcado) {
+        if (!confirm('¿Reactivar el día ' + fecha + ' para ' + nombre + ' como día laborable?')) return;
+        fd.append('accion', 'quitar');
+    } else {
+        const motivo = prompt('Motivo por el que no se laboró el ' + fecha + ' (' + nombre + ') — ej. Descanso, Falta, Festivo, Permiso:', 'Descanso');
+        if (motivo === null) return;
+        fd.append('accion', 'marcar');
+        fd.append('motivo', motivo.trim() || 'No laborado');
+    }
+    fetch('produccion_dia_ajax.php', { method: 'POST', body: fd })
+        .then(r => r.json())
+        .then(d => { if (d.ok) location.reload(); else alert(d.msg || 'No se pudo guardar'); })
         .catch(() => alert('Error de conexión'));
 }
 </script>
