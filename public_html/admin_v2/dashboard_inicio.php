@@ -31,7 +31,6 @@ $fin = [
     'flujo_neto'        => 0.0,
     'pct_cobranza'      => 0,
 ];
-$serie_30d = [];
 
 if ($es_superadmin) {
     $r = $conexion->query("SELECT COALESCE(SUM(monto), 0) AS total FROM pagos_recibidos WHERE DATE(fecha_pago) = CURDATE() AND deleted_at IS NULL");
@@ -69,43 +68,6 @@ if ($es_superadmin) {
     $fin['pct_cobranza'] = $fin['vendido_mes'] > 0
         ? min(999, (int)round(($fin['cobrado_mes'] / $fin['vendido_mes']) * 100))
         : 0;
-
-    // Serie diaria últimos 30 días: Ventas vs Cobranza
-    $ventas_dia = [];
-    $r = $conexion->query("
-        SELECT DATE(fecha_venta) AS dia, COALESCE(SUM(precio_de_venta), 0) AS total
-        FROM ventas
-        WHERE fecha_venta >= DATE_SUB(CURDATE(), INTERVAL 29 DAY)
-        GROUP BY DATE(fecha_venta)
-    ");
-    if ($r) {
-        while ($row = $r->fetch_assoc()) {
-            $ventas_dia[$row['dia']] = floatval($row['total']);
-        }
-    }
-
-    $cobros_dia = [];
-    $r = $conexion->query("
-        SELECT DATE(fecha_pago) AS dia, COALESCE(SUM(monto), 0) AS total
-        FROM pagos_recibidos
-        WHERE fecha_pago >= DATE_SUB(CURDATE(), INTERVAL 29 DAY) AND deleted_at IS NULL
-        GROUP BY DATE(fecha_pago)
-    ");
-    if ($r) {
-        while ($row = $r->fetch_assoc()) {
-            $cobros_dia[$row['dia']] = floatval($row['total']);
-        }
-    }
-
-    for ($i = 29; $i >= 0; $i--) {
-        $ts  = strtotime("-{$i} days");
-        $key = date('Y-m-d', $ts);
-        $serie_30d[] = [
-            'label'  => date('d/m', $ts),
-            'ventas' => $ventas_dia[$key] ?? 0,
-            'cobros' => $cobros_dia[$key] ?? 0,
-        ];
-    }
 }
 
 // ── 3. Pedidos activos urgentes (Top 5 más antiguos) ──
@@ -168,43 +130,21 @@ if ($r) {
 }
 ?>
 
-<!-- ═══ ZONA 1: BARRA DE COMANDO ═══ -->
-<div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-6">
-    <div>
-        <h2 class="text-xl md:text-2xl font-black text-slate-900">
-            <?php
-            $hora = intval(date('H'));
-            $saludo = $hora < 12 ? 'Buenos días' : ($hora < 19 ? 'Buenas tardes' : 'Buenas noches');
-            echo $saludo . ', ' . htmlspecialchars($nombre_usuario);
-            ?> 👋
-        </h2>
-        <p class="text-sm text-slate-500 mt-0.5">
-            Hoy es <?= date('d/m/Y') ?>, <span id="reloj-vivo" class="font-bold text-slate-700"><?= date('H:i:s') ?></span>
-        </p>
-    </div>
-
-    <div class="flex flex-wrap items-center gap-2">
-        <a href="index.php?modulo=pedidos"
-           class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold text-white shadow-sm hover:opacity-90 transition"
-           style="background-color:#D90D98;">
-            <i class="fa-solid fa-box-open"></i> Nuevo Pedido
-        </a>
-        <a href="index.php?modulo=ventas"
-           class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold text-white shadow-sm hover:opacity-90 transition"
-           style="background-color:#6a0973;">
-            <i class="fa-solid fa-cart-plus"></i> Nueva Venta
-        </a>
-        <?php if ($es_superadmin): ?>
-        <a href="index.php?modulo=pagos_clientes&nuevo=1"
-           class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold text-white shadow-sm hover:opacity-90 transition"
-           style="background-color:#09cddb;">
-            <i class="fa-solid fa-money-bill-wave"></i> Registrar Pago
-        </a>
-        <?php endif; ?>
-    </div>
+<!-- ═══ CABECERA ═══ -->
+<div class="mb-6">
+    <h2 class="text-xl md:text-2xl font-black text-slate-900">
+        <?php
+        $hora = intval(date('H'));
+        $saludo = $hora < 12 ? 'Buenos días' : ($hora < 19 ? 'Buenas tardes' : 'Buenas noches');
+        echo $saludo . ', ' . htmlspecialchars($nombre_usuario);
+        ?> 👋
+    </h2>
+    <p class="text-sm text-slate-500 mt-0.5">
+        Hoy es <?= date('d/m/Y') ?>, <span id="reloj-vivo" class="font-bold text-slate-700"><?= date('H:i:s') ?></span>
+    </p>
 </div>
 
-<!-- ═══ ZONA 2: 4 KPIs EJECUTIVOS CLICABLES ═══ -->
+<!-- ═══ 4 KPIs EJECUTIVOS CLICABLES ═══ -->
 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
 
     <!-- KPI 1: Ventas -->
@@ -367,85 +307,59 @@ if ($r) {
 </div>
 
 <?php if ($es_superadmin): ?>
-<!-- ═══ ZONA 3: INTELIGENCIA FINANCIERA (SUPERADMIN) ═══ -->
-<div class="grid grid-cols-1 lg:grid-cols-12 gap-4 mb-6">
-
-    <!-- Gráfica Ventas vs Cobranza (8 cols) -->
-    <div class="lg:col-span-8 bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
-        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
-            <div>
-                <h3 class="text-base font-black text-slate-900">Ventas vs. Cobranza</h3>
-                <p class="text-xs text-slate-500">Comparativa diaria de facturación contra dinero cobrado</p>
-            </div>
-            <div class="inline-flex rounded-xl bg-slate-100 p-1 self-start">
-                <button type="button" id="btn-chart-14" onclick="actualizarGraficaDias(14)"
-                        class="px-3 py-1 rounded-lg text-xs font-bold text-white transition"
-                        style="background-color:#D90D98;">14 días</button>
-                <button type="button" id="btn-chart-30" onclick="actualizarGraficaDias(30)"
-                        class="px-3 py-1 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition">30 días</button>
-            </div>
+<!-- ═══ PULSO FINANCIERO DEL MES (SUPERADMIN) ═══ -->
+<div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 mb-6">
+    <div class="flex items-center justify-between mb-4">
+        <div>
+            <h3 class="text-base font-black text-slate-900">Pulso Financiero</h3>
+            <p class="text-xs text-slate-500">Resumen operativo del mes actual y cartera activa</p>
         </div>
-        <div class="relative h-64 w-full">
-            <canvas id="chartVentasCobranza"></canvas>
-        </div>
+        <span class="text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-md bg-slate-100 text-slate-600">Mes actual</span>
     </div>
 
-    <!-- Pulso Financiero del Mes (4 cols) -->
-    <div class="lg:col-span-4 bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex flex-col justify-between">
-        <div>
-            <div class="flex items-center justify-between mb-4">
-                <h3 class="text-base font-black text-slate-900">Pulso Financiero</h3>
-                <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-slate-100 text-slate-600">Mes actual</span>
-            </div>
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-100">
+            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Vendido del mes</div>
+            <div class="text-lg font-black text-slate-900 num mt-1">$<?= formatoMoneda($fin['vendido_mes']) ?></div>
+            <div class="text-[11px] text-slate-400 mt-0.5"><?= intval($kpis['ventas']['mes']['n'] ?? 0) ?> ventas registradas</div>
+        </div>
 
-            <div class="space-y-3 text-sm">
-                <div class="flex justify-between items-center">
-                    <span class="text-slate-600 font-semibold">Vendido del mes</span>
-                    <span class="font-black text-slate-900 num">$<?= formatoMoneda($fin['vendido_mes']) ?></span>
-                </div>
-                <div class="flex justify-between items-center">
-                    <span class="text-slate-600 font-semibold">Cobrado del mes</span>
-                    <div class="text-right">
-                        <span class="font-black num" style="color:#09cddb;">$<?= formatoMoneda($fin['cobrado_mes']) ?></span>
-                        <span class="ml-1 text-[11px] font-bold text-slate-400">(<?= $fin['pct_cobranza'] ?>%)</span>
-                    </div>
-                </div>
-                <div class="flex justify-between items-center">
-                    <span class="text-slate-600 font-semibold">Egresos (Compras + Gastos)</span>
-                    <span class="font-black text-red-600 num">-$<?= formatoMoneda($fin['egresos_mes']) ?></span>
-                </div>
-                <div class="text-[11px] text-slate-400 flex justify-between pl-2">
-                    <span>Compras: $<?= formatoMoneda($fin['compras_mes']) ?></span>
-                    <span>Gastos Op: $<?= formatoMoneda($fin['gastos_mes']) ?></span>
-                </div>
+        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-100">
+            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Cobrado del mes</div>
+            <div class="text-lg font-black num mt-1" style="color:#09cddb;">$<?= formatoMoneda($fin['cobrado_mes']) ?></div>
+            <div class="text-[11px] font-bold text-slate-500 mt-0.5"><?= $fin['pct_cobranza'] ?>% sobre vendido</div>
+        </div>
 
-                <div class="pt-3 border-t border-slate-100 flex justify-between items-center">
-                    <span class="font-bold text-slate-800">Flujo neto operativo</span>
-                    <span class="text-lg font-black num <?= $fin['flujo_neto'] >= 0 ? 'text-emerald-600' : 'text-red-600' ?>">
-                        <?= $fin['flujo_neto'] >= 0 ? '+' : '-' ?>$<?= formatoMoneda(abs($fin['flujo_neto'])) ?>
-                    </span>
-                </div>
+        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-100">
+            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Egresos del mes</div>
+            <div class="text-lg font-black text-red-600 num mt-1">-$<?= formatoMoneda($fin['egresos_mes']) ?></div>
+            <div class="text-[11px] text-slate-400 mt-0.5">Comp: $<?= formatoMoneda($fin['compras_mes']) ?> · Gto: $<?= formatoMoneda($fin['gastos_mes']) ?></div>
+        </div>
+
+        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-100">
+            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Flujo neto</div>
+            <div class="text-lg font-black num mt-1 <?= $fin['flujo_neto'] >= 0 ? 'text-emerald-600' : 'text-red-600' ?>">
+                <?= $fin['flujo_neto'] >= 0 ? '+' : '-' ?>$<?= formatoMoneda(abs($fin['flujo_neto'])) ?>
             </div>
+            <div class="text-[11px] text-slate-400 mt-0.5">Cobrado menos egresos</div>
         </div>
 
         <a href="index.php?modulo=pagos_clientes"
-           class="mt-4 p-3 rounded-xl bg-slate-50 border border-slate-200 hover:border-pink-400 transition flex items-center justify-between">
-            <div>
-                <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Cartera por cobrar</div>
-                <div class="text-lg font-black text-slate-900 num">$<?= formatoMoneda($fin['por_cobrar']) ?></div>
-            </div>
-            <div class="text-right">
-                <span class="inline-block px-2.5 py-1 rounded-lg text-xs font-bold text-white" style="background-color:#6a0973;">
+           class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 hover:border-pink-400 transition flex flex-col justify-between">
+            <div class="flex items-center justify-between gap-2">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Por cobrar</span>
+                <span class="px-2 py-0.5 rounded-md text-[10px] font-bold text-white" style="background-color:#6a0973;">
                     <?= $fin['folios_pendientes'] ?> folio<?= $fin['folios_pendientes'] === 1 ? '' : 's' ?>
                 </span>
             </div>
+            <div class="text-lg font-black text-slate-900 num mt-1">$<?= formatoMoneda($fin['por_cobrar']) ?></div>
+            <div class="text-[11px] font-bold mt-0.5" style="color:#D90D98;">Ver cartera →</div>
         </a>
     </div>
-
 </div>
 <?php endif; ?>
 
-<!-- ═══ ZONA 4: CENTRO DE ACCIÓN DIARIA ═══ -->
+<!-- ═══ CENTRO DE ACCIÓN DIARIA ═══ -->
 <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
 
     <!-- Pedidos urgentes por surtir -->
@@ -562,97 +476,3 @@ if ($r) {
     </div>
 
 </div>
-
-<?php if ($es_superadmin): ?>
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
-<script>
-(function() {
-    const serie30 = <?= json_encode($serie_30d, JSON_UNESCAPED_UNICODE) ?>;
-    const ctx = document.getElementById('chartVentasCobranza');
-    if (!ctx || typeof Chart === 'undefined') return;
-
-    let chartInst = null;
-
-    window.actualizarGraficaDias = function(dias) {
-        const slice = serie30.slice(-dias);
-        const labels = slice.map(x => x.label);
-        const ventas = slice.map(x => x.ventas);
-        const cobros = slice.map(x => x.cobros);
-
-        const b14 = document.getElementById('btn-chart-14');
-        const b30 = document.getElementById('btn-chart-30');
-        if (b14 && b30) {
-            if (dias === 14) {
-                b14.style.backgroundColor = '#D90D98'; b14.classList.add('text-white'); b14.classList.remove('text-slate-600');
-                b30.style.backgroundColor = 'transparent'; b30.classList.remove('text-white'); b30.classList.add('text-slate-600');
-            } else {
-                b30.style.backgroundColor = '#D90D98'; b30.classList.add('text-white'); b30.classList.remove('text-slate-600');
-                b14.style.backgroundColor = 'transparent'; b14.classList.remove('text-white'); b14.classList.add('text-slate-600');
-            }
-        }
-
-        if (chartInst) {
-            chartInst.data.labels = labels;
-            chartInst.data.datasets[0].data = ventas;
-            chartInst.data.datasets[1].data = cobros;
-            chartInst.update();
-            return;
-        }
-
-        chartInst = new Chart(ctx, {
-            type: 'bar',
-            data: {
-                labels: labels,
-                datasets: [
-                    {
-                        label: 'Vendido',
-                        data: ventas,
-                        backgroundColor: '#D90D98',
-                        borderRadius: 5,
-                        maxBarThickness: 18
-                    },
-                    {
-                        label: 'Cobrado',
-                        data: cobros,
-                        backgroundColor: '#09cddb',
-                        borderRadius: 5,
-                        maxBarThickness: 18
-                    }
-                ]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                interaction: { mode: 'index', intersect: false },
-                plugins: {
-                    legend: {
-                        position: 'bottom',
-                        labels: { usePointStyle: true, boxWidth: 8, font: { weight: 'bold', size: 11 } }
-                    },
-                    tooltip: {
-                        callbacks: {
-                            label: function(c) {
-                                return ' ' + c.dataset.label + ': $' + Number(c.parsed.y || 0).toLocaleString('es-MX');
-                            }
-                        }
-                    }
-                },
-                scales: {
-                    x: { grid: { display: false }, ticks: { font: { size: 11 } } },
-                    y: {
-                        beginAtZero: true,
-                        grid: { color: '#f1f5f9' },
-                        ticks: {
-                            font: { size: 11 },
-                            callback: v => '$' + Number(v).toLocaleString('es-MX')
-                        }
-                    }
-                }
-            }
-        });
-    };
-
-    actualizarGraficaDias(14);
-})();
-</script>
-<?php endif; ?>
