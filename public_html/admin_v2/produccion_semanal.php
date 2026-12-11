@@ -430,12 +430,13 @@ $motivo_cfg = [
                     $es_hoy = ($dia['ymd'] === $hoy_ymd);
                     $motivo_nl = $dias_no_lab[$uid][$dia['ymd']] ?? ($dias_no_lab[0][$dia['ymd']] ?? null);
                     $es_no_lab = ($motivo_nl !== null);
+                    $es_finde  = in_array($dia['nombre'], ['Sábado', 'Domingo'], true);
                 ?>
                 <div>
                     <!-- Banda de día estilo Excel -->
                     <div class="px-4 py-1.5 flex items-center justify-between text-xs font-black"
-                         style="background-color:<?= $es_no_lab ? '#f1f5f9' : ($es_hoy ? '#09cddb' : '#e0f2fe') ?>; color:<?= $es_no_lab ? '#64748b' : ($es_hoy ? '#ffffff' : '#0c4a6e') ?>;">
-                        <span><?= $dia['nombre'] ?> <span class="font-semibold opacity-80">(<?= date('d/m', strtotime($dia['ymd'])) ?>)</span></span>
+                         style="background-color:<?= $es_no_lab ? '#f1f5f9' : ($es_hoy ? '#09cddb' : ($es_finde ? '#fef3c7' : '#e0f2fe')) ?>; color:<?= $es_no_lab ? '#64748b' : ($es_hoy ? '#ffffff' : ($es_finde ? '#92400e' : '#0c4a6e')) ?>;">
+                        <span><?= $dia['nombre'] ?> <span class="font-semibold opacity-80">(<?= date('d/m', strtotime($dia['ymd'])) ?>)</span><?php if ($es_finde && !$es_no_lab): ?> <span class="ml-1 px-1.5 py-0.5 rounded text-[9px] font-black uppercase" style="background-color:#fde68a; color:#92400e;">Extra</span><?php endif; ?></span>
                         <div class="flex items-center gap-2">
                             <span class="num"><?= $total_dia ?> pzas</span>
                             <?php if ($puede_editar): ?>
@@ -460,7 +461,7 @@ $motivo_cfg = [
                     <?php if ($es_no_lab && empty($items_dia)): ?>
                         <div class="px-4 py-2 text-[11px] font-bold text-slate-500 bg-slate-50/70 flex items-center gap-1.5"><i class="fa-solid fa-calendar-xmark text-slate-400"></i> No laborado · <?= htmlspecialchars($motivo_nl) ?></div>
                     <?php elseif (empty($items_dia)): ?>
-                        <div class="px-4 py-2 text-[11px] text-slate-400 italic">Sin asignación</div>
+                        <div class="px-4 py-2 text-[11px] italic <?= $es_finde ? 'text-amber-700/70 bg-amber-50/40' : 'text-slate-400' ?>"><?= $es_finde ? 'Fin de semana (solo tiempo extra)' : 'Sin asignación' ?></div>
                     <?php else: ?>
                         <table class="w-full text-xs">
                             <tbody class="divide-y divide-slate-100">
