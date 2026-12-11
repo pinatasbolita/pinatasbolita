@@ -19,8 +19,8 @@ $semana_sig     = date('Y-m-d', strtotime('+7 days', $ts_lunes));
 
 $meses_es = [1=>'Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
 $titulo_rango = 'Semana del ' . date('d', $ts_lunes) . ' ' . $meses_es[intval(date('n', $ts_lunes))]
-              . ' al ' . date('d', strtotime($semana_vie)) . ' ' . $meses_es[intval(date('n', strtotime($semana_vie)))]
-              . ' ' . date('Y', strtotime($semana_vie));
+              . ' al ' . date('d', strtotime($semana_dom)) . ' ' . $meses_es[intval(date('n', strtotime($semana_dom)))]
+              . ' ' . date('Y', strtotime($semana_dom));
 
 $dias_laborales = [
     ['ymd' => date('Y-m-d', $ts_lunes),                     'nombre' => 'Lunes'],
@@ -28,6 +28,8 @@ $dias_laborales = [
     ['ymd' => date('Y-m-d', strtotime('+2 days', $ts_lunes)),'nombre' => 'Miércoles'],
     ['ymd' => date('Y-m-d', strtotime('+3 days', $ts_lunes)),'nombre' => 'Jueves'],
     ['ymd' => date('Y-m-d', strtotime('+4 days', $ts_lunes)),'nombre' => 'Viernes'],
+    ['ymd' => date('Y-m-d', strtotime('+5 days', $ts_lunes)),'nombre' => 'Sábado'],
+    ['ymd' => date('Y-m-d', strtotime('+6 days', $ts_lunes)),'nombre' => 'Domingo'],
 ];
 
 // ── 2. Armadores activos (100% dinámico) ──
@@ -91,8 +93,6 @@ while ($row = $res->fetch_assoc()) {
     if (!isset($resumen[$uid])) continue;
 
     $dia = $row['dia_asig'];
-    // Si cae en sábado o domingo, agrupar en viernes para no perder piezas del tablero
-    if ($dia > $semana_vie) $dia = $semana_vie;
 
     $cant   = intval($row['cantidad']);
     $motivo = $row['motivo_asignacion'] ?: 'resurtido';
@@ -238,7 +238,7 @@ $motivo_cfg = [
         <div>
             <h2 class="text-xl md:text-2xl font-black text-slate-900"><?= htmlspecialchars($titulo_rango) ?></h2>
             <p class="text-xs text-slate-500 mt-0.5">
-                Plan semanal por armador (Lunes a Viernes) · Capacidad recomendada: 200–250 pzas/armador
+                Plan semanal por armador (Lunes a Domingo) · Capacidad recomendada: 200–250 pzas/armador
             </p>
         </div>
 
@@ -257,7 +257,7 @@ $motivo_cfg = [
                 Siguiente <i class="fa-solid fa-chevron-right ml-1"></i>
             </a>
             <?php if ($puede_editar): ?>
-            <button type="button" onclick="abrirModalPlan('', '<?= $hoy_ymd >= $semana_inicio && $hoy_ymd <= $semana_vie ? $hoy_ymd : $semana_inicio ?>', '', '', 'demanda')"
+            <button type="button" onclick="abrirModalPlan('', '<?= $hoy_ymd >= $semana_inicio && $hoy_ymd <= $semana_dom ? $hoy_ymd : $semana_inicio ?>', '', '', 'demanda')"
                     class="px-4 py-2 rounded-xl text-xs font-bold text-white shadow-sm hover:opacity-90 transition"
                     style="background-color:#D90D98;">
                 <i class="fa-solid fa-plus mr-1"></i> Asignar
@@ -292,11 +292,11 @@ $motivo_cfg = [
     $mi_id   = intval($armadores[0]['id']);
     $mi_st   = $resumen[$mi_id];
     $mi_meta = max(1, $mi_st['meta']);
-    $mi_diaria = (int)ceil($mi_meta / 5);
+    $mi_diaria = (int)ceil($mi_meta / 7);
     $mi_hoy  = $mi_st['hoy_comp'];
     $mi_falta_hoy = max(0, $mi_diaria - $mi_hoy);
     $mi_pct_hoy   = min(100, (int)round(($mi_hoy / max(1, $mi_diaria)) * 100));
-    $dia_lab_hoy  = min(5, max(1, intval(date('N'))));
+    $dia_lab_hoy  = min(7, max(1, intval(date('N'))));
     $esperado_hoy = min($mi_meta, $mi_diaria * $dia_lab_hoy);
     $dif_ritmo    = $mi_st['logrado'] - $esperado_hoy;
 ?>
@@ -515,7 +515,7 @@ $motivo_cfg = [
                             <div class="text-[11px] text-slate-400">Stock: <?= intval($s['stock']) ?> · Ped: <?= intval($s['demanda']) ?> · Prod: <?= intval($s['en_prod']) ?></div>
                         </div>
                         <button type="button"
-                                onclick="abrirModalPlan('', '<?= $hoy_ymd >= $semana_inicio && $hoy_ymd <= $semana_vie ? $hoy_ymd : $semana_inicio ?>', <?= intval($s['id']) ?>, <?= intval($s['sugerido']) ?>, 'demanda')"
+                                onclick="abrirModalPlan('', '<?= $hoy_ymd >= $semana_inicio && $hoy_ymd <= $semana_dom ? $hoy_ymd : $semana_inicio ?>', <?= intval($s['id']) ?>, <?= intval($s['sugerido']) ?>, 'demanda')"
                                 class="px-2.5 py-1 rounded-lg text-[11px] font-bold text-white shrink-0"
                                 style="background-color:#D90D98;">
                             +<?= intval($s['sugerido']) ?>
@@ -543,7 +543,7 @@ $motivo_cfg = [
                             <div class="text-[11px] text-slate-400">Vendidos 90d: <strong class="text-slate-700"><?= intval($s['vendido_90d']) ?></strong> · Prod: <?= intval($s['en_prod']) ?></div>
                         </div>
                         <button type="button"
-                                onclick="abrirModalPlan('', '<?= $hoy_ymd >= $semana_inicio && $hoy_ymd <= $semana_vie ? $hoy_ymd : $semana_inicio ?>', <?= intval($s['id']) ?>, <?= $sug_c ?>, 'stock_cero_rotacion')"
+                                onclick="abrirModalPlan('', '<?= $hoy_ymd >= $semana_inicio && $hoy_ymd <= $semana_dom ? $hoy_ymd : $semana_inicio ?>', <?= intval($s['id']) ?>, <?= $sug_c ?>, 'stock_cero_rotacion')"
                                 class="px-2.5 py-1 rounded-lg text-[11px] font-bold text-white shrink-0"
                                 style="background-color:#09cddb;">
                             +<?= $sug_c ?>
@@ -569,7 +569,7 @@ $motivo_cfg = [
                             <div class="text-[11px] text-slate-400">Stock: <?= intval($s['stock']) ?> · 90d: <?= intval($s['vendido_90d']) ?> · Prod: <?= intval($s['en_prod']) ?></div>
                         </div>
                         <button type="button"
-                                onclick="abrirModalPlan('', '<?= $hoy_ymd >= $semana_inicio && $hoy_ymd <= $semana_vie ? $hoy_ymd : $semana_inicio ?>', <?= intval($s['id']) ?>, 5, 'resurtido')"
+                                onclick="abrirModalPlan('', '<?= $hoy_ymd >= $semana_inicio && $hoy_ymd <= $semana_dom ? $hoy_ymd : $semana_inicio ?>', <?= intval($s['id']) ?>, 5, 'resurtido')"
                                 class="px-2.5 py-1 rounded-lg text-[11px] font-bold text-white shrink-0"
                                 style="background-color:#6a0973;">
                             +5
