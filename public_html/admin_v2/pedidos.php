@@ -691,7 +691,7 @@ $tabs_estado = [
 
     <div class="flex items-center justify-between gap-4 mt-4">
         <span class="text-xs text-slate-500">
-            <?= number_format(count($demanda_filas)) ?> personajes mostrados · Acumulado sin distinguir cliente
+            <?= number_format(count($demanda_filas)) ?> personajes mostrados · Acumulado con desglose por cliente
         </span>
         <div class="flex items-center gap-4">
             <a href="index.php?modulo=pedidos&vista=demanda" class="text-xs font-bold text-slate-600 hover:text-slate-900 transition">
