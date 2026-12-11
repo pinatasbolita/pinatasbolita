@@ -351,7 +351,7 @@ $motivo_cfg = [
             <a href="index.php?modulo=produccion&vista=detallada"
                class="px-4 py-2.5 rounded-xl text-xs font-bold text-white flex items-center gap-1.5"
                style="background-color:#D90D98;">
-                <i class="fa-solid fa-check-double"></i> Marcar avances
+                <i class="fa-solid fa-eye"></i> Mostrar avances
             </a>
         </div>
     </div>
@@ -513,6 +513,18 @@ $motivo_cfg = [
                                                     class="inline-flex items-center justify-center w-6 h-6 rounded-md bg-red-50 hover:bg-red-500 text-red-600 hover:text-white text-[10px] transition align-middle">
                                                 <i class="fa-solid fa-trash"></i>
                                             </button>
+                                        <?php endif; ?>
+                                        <?php if ($es_armador): ?>
+                                            <?php if ($done): ?>
+                                                <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-100 text-emerald-700 align-middle">Completada</span>
+                                            <?php else:
+                                                $dias_ret = (int)floor((strtotime($hoy_ymd) - strtotime($dia['ymd'])) / 86400);
+                                            ?>
+                                                <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-100 text-amber-800 align-middle">En proceso</span>
+                                                <?php if ($dias_ret > 0): ?>
+                                                    <span class="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-red-100 text-red-700 align-middle"><?= $dias_ret ?>d retraso</span>
+                                                <?php endif; ?>
+                                            <?php endif; ?>
                                         <?php endif; ?>
                                     </td>
                                 </tr>
