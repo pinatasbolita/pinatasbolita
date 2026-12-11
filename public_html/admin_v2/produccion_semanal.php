@@ -264,6 +264,7 @@ $motivo_cfg = [
                style="background-color:#6a0973;">
                 Semana actual
             </a>
+            <button type="button" onclick="toggleTodosDiasPlan()" id="btn-toggle-todos-dias" class="px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 transition"><i class="fa-solid fa-up-down mr-1"></i> Expandir días</button>
             <a href="index.php?modulo=produccion&vista=semanal&semana=<?= $semana_sig ?>"
                class="px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 transition">
                 Siguiente <i class="fa-solid fa-chevron-right ml-1"></i>
@@ -431,6 +432,9 @@ $motivo_cfg = [
                     $motivo_nl = $dias_no_lab[$uid][$dia['ymd']] ?? ($dias_no_lab[0][$dia['ymd']] ?? null);
                     $es_no_lab = ($motivo_nl !== null);
                     $es_finde  = in_array($dia['nombre'], ['Sábado', 'Domingo'], true);
+                    $tiene_asig = !empty($items_dia);
+                    $dia_dom_id = 'dia-body-' . $uid . '-' . $dia['ymd'];
+                    $inicia_abierto = ($es_hoy || !$tiene_asig);
                     $colores_dia = [
                         'Lunes'     => ['bg' => '#e0f2fe', 'txt' => '#0c4a6e'],
                         'Martes'    => ['bg' => '#fce7f3', 'txt' => '#831843'],
@@ -444,14 +448,14 @@ $motivo_cfg = [
                 ?>
                 <div>
                     <!-- Banda de día estilo Excel -->
-                    <div class="px-4 py-1.5 flex items-center justify-between text-xs font-black"
+                    <div <?php if ($tiene_asig): ?>onclick="toggleDiaAcordeon('<?= $dia_dom_id ?>')"<?php endif; ?> class="px-4 py-1.5 flex items-center justify-between text-xs font-black <?= $tiene_asig ? 'cursor-pointer select-none' : '' ?>"
                          style="background-color:<?= $es_no_lab ? '#f1f5f9' : $cd['bg'] ?>; color:<?= $es_no_lab ? '#64748b' : $cd['txt'] ?>; <?= $es_hoy && !$es_no_lab ? 'box-shadow: inset 4px 0 0 #09cddb;' : '' ?>">
-                        <span><?= $dia['nombre'] ?> <span class="font-semibold opacity-80">(<?= date('d/m', strtotime($dia['ymd'])) ?>)</span><?php if ($es_hoy && !$es_no_lab): ?> <span class="ml-1 px-1.5 py-0.5 rounded text-[9px] font-black uppercase text-white" style="background-color:#09cddb;">Hoy</span><?php endif; ?><?php if ($es_finde && !$es_no_lab): ?> <span class="ml-1 px-1.5 py-0.5 rounded text-[9px] font-black uppercase" style="background-color:#fde68a; color:#92400e;">Extra</span><?php endif; ?></span>
+                        <span class="flex items-center gap-1.5"><?php if ($tiene_asig): ?><i id="ico-<?= $dia_dom_id ?>" class="fa-solid fa-chevron-down text-[10px] transition-transform <?= $inicia_abierto ? '' : '-rotate-90' ?>"></i><?php endif; ?><?= $dia['nombre'] ?> <span class="font-semibold opacity-80">(<?= date('d/m', strtotime($dia['ymd'])) ?>)</span><?php if ($es_hoy && !$es_no_lab): ?> <span class="ml-1 px-1.5 py-0.5 rounded text-[9px] font-black uppercase text-white" style="background-color:#09cddb;">Hoy</span><?php endif; ?><?php if ($es_finde && !$es_no_lab): ?> <span class="ml-1 px-1.5 py-0.5 rounded text-[9px] font-black uppercase" style="background-color:#fde68a; color:#92400e;">Extra</span><?php endif; ?></span>
                         <div class="flex items-center gap-2">
                             <span class="num"><?= $total_dia ?> pzas</span>
                             <?php if ($puede_editar): ?>
                             <button type="button"
-                                    onclick="toggleDiaNoLaborado(<?= $uid ?>, '<?= $dia['ymd'] ?>', '<?= htmlspecialchars(addslashes($arm['nombre'])) ?>', <?= $es_no_lab ? 'true' : 'false' ?>)"
+                                    onclick="event.stopPropagation(); toggleDiaNoLaborado(<?= $uid ?>, '<?= $dia['ymd'] ?>', '<?= htmlspecialchars(addslashes($arm['nombre'])) ?>', <?= $es_no_lab ? 'true' : 'false' ?>)"
                                     title="<?= $es_no_lab ? 'Reactivar día laborable' : 'Marcar como día no laborado' ?>"
                                     class="w-5 h-5 rounded flex items-center justify-center text-[10px] transition <?= $es_no_lab ? 'bg-slate-300 text-slate-700 hover:bg-emerald-500 hover:text-white' : 'bg-white/60 text-slate-600 hover:bg-slate-700 hover:text-white' ?>">
                                 <i class="fa-solid <?= $es_no_lab ? 'fa-rotate-left' : 'fa-ban' ?>"></i>
@@ -459,7 +463,7 @@ $motivo_cfg = [
                             <?php endif; ?>
                             <?php if ($puede_editar && !$es_no_lab && $dia['ymd'] >= $hoy_ymd): ?>
                             <button type="button"
-                                    onclick="abrirModalPlan(<?= $uid ?>, '<?= $dia['ymd'] ?>', '', '', 'demanda')"
+                                    onclick="event.stopPropagation(); abrirModalPlan(<?= $uid ?>, '<?= $dia['ymd'] ?>', '', '', 'demanda')"
                                     title="Asignar en <?= $dia['nombre'] ?>"
                                     class="w-5 h-5 rounded flex items-center justify-center text-[11px] font-black text-white shadow-sm hover:opacity-90 transition" style="background-color:#D90D98;">
                                 +
@@ -473,7 +477,7 @@ $motivo_cfg = [
                     <?php elseif (empty($items_dia)): ?>
                         <div class="px-4 py-2 text-[11px] italic <?= $es_finde ? 'text-amber-700/70 bg-amber-50/40' : 'text-slate-400' ?>"><?= $es_finde ? 'Fin de semana (solo tiempo extra)' : 'Sin asignación' ?></div>
                     <?php else: ?>
-                        <table class="w-full text-xs">
+                        <div id="<?= $dia_dom_id ?>" data-dia-plegable="1" class="<?= $inicia_abierto ? '' : 'hidden' ?>"><table class="w-full text-xs">
                             <tbody class="divide-y divide-slate-100">
                                 <?php foreach ($items_dia as $it):
                                     $m_key = $it['motivo_asignacion'] ?: 'resurtido';
@@ -520,7 +524,7 @@ $motivo_cfg = [
                                     <td class="pr-4 py-1 text-right num"><?= $total_dia ?></td>
                                 </tr>
                             </tfoot>
-                        </table>
+                        </table></div>
                     <?php endif; ?>
                 </div>
                 <?php endforeach; ?>
@@ -852,5 +856,33 @@ function toggleDiaNoLaborado(uid, fecha, nombre, yaMarcado) {
         .then(d => { if (d.ok) location.reload(); else alert(d.msg || 'No se pudo guardar'); })
         .catch(() => alert('Error de conexión'));
 }
+function toggleDiaAcordeon(id) {
+    const el  = document.getElementById(id);
+    const ico = document.getElementById('ico-' + id);
+    if (!el) return;
+    const oculto = el.classList.toggle('hidden');
+    if (ico) ico.classList.toggle('-rotate-90', oculto);
+}
+let todosDiasAbiertos = false;
+function toggleTodosDiasPlan() {
+    todosDiasAbiertos = !todosDiasAbiertos;
+    document.querySelectorAll('[data-dia-plegable="1"]').forEach(el => {
+        el.classList.toggle('hidden', !todosDiasAbiertos);
+        const ico = document.getElementById('ico-' + el.id);
+        if (ico) ico.classList.toggle('-rotate-90', !todosDiasAbiertos);
+    });
+    const btn = document.getElementById('btn-toggle-todos-dias');
+    if (btn) btn.innerHTML = todosDiasAbiertos
+        ? '<i class="fa-solid fa-up-down mr-1"></i> Contraer días'
+        : '<i class="fa-solid fa-up-down mr-1"></i> Expandir días';
+}
 </script>
 <?php endif; ?>
+
+<script>
+if (typeof toggleDiaAcordeon === 'undefined') {
+    function toggleDiaAcordeon(id){ const el=document.getElementById(id), ico=document.getElementById('ico-'+id); if(!el) return; const h=el.classList.toggle('hidden'); if(ico) ico.classList.toggle('-rotate-90', h); }
+    let todosDiasAbiertos=false;
+    function toggleTodosDiasPlan(){ todosDiasAbiertos=!todosDiasAbiertos; document.querySelectorAll('[data-dia-plegable="1"]').forEach(el=>{ el.classList.toggle('hidden', !todosDiasAbiertos); const ico=document.getElementById('ico-'+el.id); if(ico) ico.classList.toggle('-rotate-90', !todosDiasAbiertos); }); const btn=document.getElementById('btn-toggle-todos-dias'); if(btn) btn.innerHTML=todosDiasAbiertos?'<i class="fa-solid fa-up-down mr-1"></i> Contraer días':'<i class="fa-solid fa-up-down mr-1"></i> Expandir días'; }
+}
+</script>
