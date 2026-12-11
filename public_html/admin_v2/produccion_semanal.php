@@ -431,12 +431,22 @@ $motivo_cfg = [
                     $motivo_nl = $dias_no_lab[$uid][$dia['ymd']] ?? ($dias_no_lab[0][$dia['ymd']] ?? null);
                     $es_no_lab = ($motivo_nl !== null);
                     $es_finde  = in_array($dia['nombre'], ['Sábado', 'Domingo'], true);
+                    $colores_dia = [
+                        'Lunes'     => ['bg' => '#e0f2fe', 'txt' => '#0c4a6e'],
+                        'Martes'    => ['bg' => '#fce7f3', 'txt' => '#831843'],
+                        'Miércoles' => ['bg' => '#ede9fe', 'txt' => '#4c1d95'],
+                        'Jueves'    => ['bg' => '#dcfce7', 'txt' => '#14532d'],
+                        'Viernes'   => ['bg' => '#ffedd5', 'txt' => '#7c2d12'],
+                        'Sábado'    => ['bg' => '#fef3c7', 'txt' => '#92400e'],
+                        'Domingo'   => ['bg' => '#ffe4e6', 'txt' => '#881337'],
+                    ];
+                    $cd = $colores_dia[$dia['nombre']] ?? ['bg' => '#e0f2fe', 'txt' => '#0c4a6e'];
                 ?>
                 <div>
                     <!-- Banda de día estilo Excel -->
                     <div class="px-4 py-1.5 flex items-center justify-between text-xs font-black"
-                         style="background-color:<?= $es_no_lab ? '#f1f5f9' : ($es_hoy ? '#09cddb' : ($es_finde ? '#fef3c7' : '#e0f2fe')) ?>; color:<?= $es_no_lab ? '#64748b' : ($es_hoy ? '#ffffff' : ($es_finde ? '#92400e' : '#0c4a6e')) ?>;">
-                        <span><?= $dia['nombre'] ?> <span class="font-semibold opacity-80">(<?= date('d/m', strtotime($dia['ymd'])) ?>)</span><?php if ($es_finde && !$es_no_lab): ?> <span class="ml-1 px-1.5 py-0.5 rounded text-[9px] font-black uppercase" style="background-color:#fde68a; color:#92400e;">Extra</span><?php endif; ?></span>
+                         style="background-color:<?= $es_no_lab ? '#f1f5f9' : $cd['bg'] ?>; color:<?= $es_no_lab ? '#64748b' : $cd['txt'] ?>; <?= $es_hoy && !$es_no_lab ? 'box-shadow: inset 4px 0 0 #09cddb;' : '' ?>">
+                        <span><?= $dia['nombre'] ?> <span class="font-semibold opacity-80">(<?= date('d/m', strtotime($dia['ymd'])) ?>)</span><?php if ($es_hoy && !$es_no_lab): ?> <span class="ml-1 px-1.5 py-0.5 rounded text-[9px] font-black uppercase text-white" style="background-color:#09cddb;">Hoy</span><?php endif; ?><?php if ($es_finde && !$es_no_lab): ?> <span class="ml-1 px-1.5 py-0.5 rounded text-[9px] font-black uppercase" style="background-color:#fde68a; color:#92400e;">Extra</span><?php endif; ?></span>
                         <div class="flex items-center gap-2">
                             <span class="num"><?= $total_dia ?> pzas</span>
                             <?php if ($puede_editar): ?>
@@ -451,7 +461,7 @@ $motivo_cfg = [
                             <button type="button"
                                     onclick="abrirModalPlan(<?= $uid ?>, '<?= $dia['ymd'] ?>', '', '', 'demanda')"
                                     title="Asignar en <?= $dia['nombre'] ?>"
-                                    class="w-5 h-5 rounded flex items-center justify-center text-[11px] font-black transition <?= $es_hoy ? 'bg-white text-cyan-700' : 'bg-white/80 text-sky-800 hover:bg-white' ?>">
+                                    class="w-5 h-5 rounded flex items-center justify-center text-[11px] font-black text-white shadow-sm hover:opacity-90 transition" style="background-color:#D90D98;">
                                 +
                             </button>
                             <?php endif; ?>
@@ -478,8 +488,28 @@ $motivo_cfg = [
                                             <i class="fa-solid fa-circle-check text-emerald-500 ml-1 text-[10px]"></i>
                                         <?php endif; ?>
                                     </td>
-                                    <td class="pr-4 py-1.5 text-right font-black num <?= $done ? 'text-emerald-600' : 'text-slate-900' ?>">
-                                        <?= intval($it['cantidad']) ?>
+                                    <td class="pr-3 py-1.5 text-right whitespace-nowrap">
+                                        <span class="font-black num <?= $done ? 'text-emerald-600' : 'text-slate-900' ?> mr-1.5"><?= intval($it['cantidad']) ?></span>
+                                        <?php if ($puede_editar && !$done): ?>
+                                            <button type="button"
+                                                    onclick="completarTareaPlan(<?= intval($it['id']) ?>, '<?= htmlspecialchars(addslashes($it['producto_nombre'])) ?>')"
+                                                    title="Completar tarea"
+                                                    class="inline-flex items-center justify-center w-6 h-6 rounded-md bg-emerald-500 hover:bg-emerald-600 text-white text-[10px] transition align-middle">
+                                                <i class="fa-solid fa-check"></i>
+                                            </button>
+                                            <button type="button"
+                                                    onclick="abrirModalEditarPlan(<?= intval($it['id']) ?>, <?= $uid ?>, '<?= $dia['ymd'] ?>', <?= intval($it['producto_id']) ?>, <?= intval($it['cantidad']) ?>, '<?= htmlspecialchars($m_key) ?>', '<?= htmlspecialchars($it['prioridad'] ?? 'Normal') ?>')"
+                                                    title="Editar asignación"
+                                                    class="inline-flex items-center justify-center w-6 h-6 rounded-md bg-blue-50 hover:bg-blue-500 text-blue-600 hover:text-white text-[10px] transition align-middle">
+                                                <i class="fa-solid fa-pen"></i>
+                                            </button>
+                                            <button type="button"
+                                                    onclick="abrirModalElimPlan(<?= intval($it['id']) ?>, '<?= htmlspecialchars(addslashes($it['producto_nombre'])) ?>', <?= intval($it['cantidad']) ?>, '<?= htmlspecialchars(addslashes($arm['nombre'])) ?>')"
+                                                    title="Eliminar asignación"
+                                                    class="inline-flex items-center justify-center w-6 h-6 rounded-md bg-red-50 hover:bg-red-500 text-red-600 hover:text-white text-[10px] transition align-middle">
+                                                <i class="fa-solid fa-trash"></i>
+                                            </button>
+                                        <?php endif; ?>
                                     </td>
                                 </tr>
                                 <?php endforeach; ?>
@@ -617,14 +647,15 @@ $motivo_cfg = [
     <div class="absolute inset-0 flex items-center justify-center p-4 pointer-events-none">
         <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md pointer-events-auto overflow-hidden">
             <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
-                <h3 class="font-black text-slate-900 text-base">Asignar al Plan Semanal</h3>
+                <h3 id="plan-modal-titulo" class="font-black text-slate-900 text-base">Asignar al Plan Semanal</h3>
                 <button type="button" onclick="cerrarModalPlan()" class="w-8 h-8 rounded-lg bg-slate-100 text-slate-600 hover:bg-red-100 hover:text-red-600">
                     <i class="fa-solid fa-xmark"></i>
                 </button>
             </div>
             <form method="POST" action="guardar_produccion.php" class="p-5 space-y-3.5 text-sm">
                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf_token) ?>">
-                <input type="hidden" name="accion" value="crear">
+                <input type="hidden" name="accion" id="plan-accion" value="crear">
+                <input type="hidden" name="id" id="plan-id" value="">
 
                 <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1">Armador *</label>
@@ -668,7 +699,7 @@ $motivo_cfg = [
 
                 <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1">Prioridad *</label>
-                    <select name="prioridad" class="w-full border border-slate-200 rounded-xl px-3 py-2 bg-white">
+                    <select name="prioridad" id="plan-prioridad" class="w-full border border-slate-200 rounded-xl px-3 py-2 bg-white">
                         <option value="Normal">Normal</option>
                         <option value="Urgente">Urgente</option>
                     </select>
@@ -683,14 +714,97 @@ $motivo_cfg = [
     </div>
 </div>
 
+<!-- ═══ MODAL ELIMINAR ASIGNACIÓN (AUDITORÍA) ═══ -->
+<div id="modal-plan-elim" class="hidden fixed inset-0 z-50">
+    <div class="absolute inset-0 bg-slate-900/50" onclick="cerrarModalElimPlan()"></div>
+    <div class="absolute inset-0 flex items-center justify-center p-4 pointer-events-none">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md pointer-events-auto overflow-hidden">
+            <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+                <h3 class="font-black text-slate-900 text-base"><i class="fa-solid fa-trash text-red-600 mr-1.5"></i>Eliminar asignación</h3>
+                <button type="button" onclick="cerrarModalElimPlan()" class="w-8 h-8 rounded-lg bg-slate-100 text-slate-600 hover:bg-red-100 hover:text-red-600">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <form method="POST" action="guardar_produccion.php" class="p-5 space-y-3.5 text-xs">
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf_token) ?>">
+                <input type="hidden" name="accion" value="eliminar">
+                <input type="hidden" name="id" id="plan-elim-id" value="">
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-1">
+                    <div><strong class="text-slate-500">Modelo:</strong> <span id="plan-elim-prod" class="font-bold text-slate-800">—</span></div>
+                    <div><strong class="text-slate-500">Cantidad:</strong> <span id="plan-elim-cant" class="font-bold text-slate-800">—</span> piezas</div>
+                    <div><strong class="text-slate-500">Armador:</strong> <span id="plan-elim-arm" class="font-bold text-slate-800">—</span></div>
+                </div>
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1.5">Motivo de eliminación *</label>
+                    <select name="motivo_eliminacion" required class="w-full border border-slate-200 rounded-xl px-3 py-2 bg-white">
+                        <option value="Cancelación de asignación">Cancelación de asignación</option>
+                        <option value="Cambio en la producción">Cambio en la producción</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block font-bold text-slate-700 mb-1">Nota (opcional)</label>
+                    <textarea name="nota_eliminacion" rows="2" maxlength="500" placeholder="Agrega contexto si es necesario..." class="w-full border border-slate-200 rounded-xl px-3 py-2"></textarea>
+                </div>
+                <div class="flex gap-2 pt-1">
+                    <button type="button" onclick="cerrarModalElimPlan()" class="px-4 py-2 rounded-xl border border-slate-200 font-bold text-slate-600">Cancelar</button>
+                    <button type="submit" class="flex-1 py-2 rounded-xl font-bold text-white bg-red-600 hover:bg-red-700">Eliminar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
 <script>
 function abrirModalPlan(uid, fecha, prodId, cant, motivo) {
-    document.getElementById('plan-armador').value  = uid || '';
-    document.getElementById('plan-fecha').value    = fecha || '<?= $hoy_ymd ?>';
-    document.getElementById('plan-producto').value = prodId || '';
-    document.getElementById('plan-cantidad').value = cant || '';
-    document.getElementById('plan-motivo').value   = motivo || 'demanda';
+    document.getElementById('plan-modal-titulo').textContent = 'Asignar al Plan Semanal';
+    document.getElementById('plan-accion').value    = 'crear';
+    document.getElementById('plan-id').value        = '';
+    document.getElementById('plan-armador').value   = uid || '';
+    document.getElementById('plan-fecha').value     = fecha || '<?= $hoy_ymd ?>';
+    document.getElementById('plan-producto').value  = prodId || '';
+    document.getElementById('plan-cantidad').value  = cant || '';
+    document.getElementById('plan-motivo').value    = motivo || 'demanda';
+    document.getElementById('plan-prioridad').value = 'Normal';
     document.getElementById('modal-plan-asig').classList.remove('hidden');
+}
+function abrirModalEditarPlan(id, uid, fecha, prodId, cant, motivo, prio) {
+    document.getElementById('plan-modal-titulo').textContent = 'Editar asignación';
+    document.getElementById('plan-accion').value    = 'editar';
+    document.getElementById('plan-id').value        = id;
+    document.getElementById('plan-armador').value   = uid;
+    document.getElementById('plan-fecha').value     = fecha;
+    document.getElementById('plan-producto').value  = prodId;
+    document.getElementById('plan-cantidad').value  = cant;
+    document.getElementById('plan-motivo').value    = motivo || 'resurtido';
+    document.getElementById('plan-prioridad').value = prio || 'Normal';
+    document.getElementById('modal-plan-asig').classList.remove('hidden');
+}
+function abrirModalElimPlan(id, prod, cant, arm) {
+    document.getElementById('plan-elim-id').value = id;
+    document.getElementById('plan-elim-prod').textContent = prod;
+    document.getElementById('plan-elim-cant').textContent = cant;
+    document.getElementById('plan-elim-arm').textContent  = arm;
+    document.getElementById('modal-plan-elim').classList.remove('hidden');
+}
+function cerrarModalElimPlan() {
+    document.getElementById('modal-plan-elim').classList.add('hidden');
+}
+function completarTareaPlan(id, nombre) {
+    if (!confirm('¿Marcar como completada la tarea de ' + nombre + '? (Se sumará al stock)')) return;
+    const fd = new FormData();
+    fd.append('csrf_token', '<?= htmlspecialchars($csrf_token) ?>');
+    fd.append('accion', 'completar');
+    fd.append('id', id);
+    fetch('produccion_acciones.php', { method: 'POST', body: fd })
+        .then(r => r.json())
+        .then(d => {
+            if (d.ok || d.success) {
+                location.reload();
+            } else {
+                alert(d.error || d.msg || 'No se pudo completar la tarea');
+            }
+        })
+        .catch(() => alert('Error de conexión'));
 }
 function cerrarModalPlan() {
     document.getElementById('modal-plan-asig').classList.add('hidden');
