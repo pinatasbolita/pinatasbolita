@@ -1,0 +1,693 @@
+<?php
+// Plan Semanal de Productividad — Piñatas Bolita
+$puede_editar = in_array($rol_usuario, ['superadmin', 'admin'], true);
+
+// ── 1. Cálculo de semana (Lunes a Domingo, vista principal Lunes a Viernes) ──
+$semana_param = trim($_GET['semana'] ?? '');
+if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $semana_param)) {
+    $ts_base = strtotime($semana_param);
+} else {
+    $ts_base = strtotime('today');
+}
+$dia_semana_num = intval(date('N', $ts_base)); // 1=Lun .. 7=Dom
+$ts_lunes       = strtotime('-' . ($dia_semana_num - 1) . ' days', $ts_base);
+$semana_inicio  = date('Y-m-d', $ts_lunes);
+$semana_vie     = date('Y-m-d', strtotime('+4 days', $ts_lunes));
+$semana_dom     = date('Y-m-d', strtotime('+6 days', $ts_lunes));
+$semana_ant     = date('Y-m-d', strtotime('-7 days', $ts_lunes));
+$semana_sig     = date('Y-m-d', strtotime('+7 days', $ts_lunes));
+
+$meses_es = [1=>'Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+$titulo_rango = 'Semana del ' . date('d', $ts_lunes) . ' ' . $meses_es[intval(date('n', $ts_lunes))]
+              . ' al ' . date('d', strtotime($semana_vie)) . ' ' . $meses_es[intval(date('n', strtotime($semana_vie)))]
+              . ' ' . date('Y', strtotime($semana_vie));
+
+$dias_laborales = [
+    ['ymd' => date('Y-m-d', $ts_lunes),                     'nombre' => 'Lunes'],
+    ['ymd' => date('Y-m-d', strtotime('+1 day', $ts_lunes)), 'nombre' => 'Martes'],
+    ['ymd' => date('Y-m-d', strtotime('+2 days', $ts_lunes)),'nombre' => 'Miércoles'],
+    ['ymd' => date('Y-m-d', strtotime('+3 days', $ts_lunes)),'nombre' => 'Jueves'],
+    ['ymd' => date('Y-m-d', strtotime('+4 days', $ts_lunes)),'nombre' => 'Viernes'],
+];
+
+// ── 2. Armadores activos (100% dinámico) ──
+$armadores = [];
+if ($es_armador && $usuario_actual_id > 0) {
+    $stmt = $conexion->prepare("SELECT id, nombre FROM usuarios WHERE id = ? AND deleted_at IS NULL LIMIT 1");
+    $stmt->bind_param('i', $usuario_actual_id);
+    $stmt->execute();
+    $res = $stmt->get_result();
+    while ($row = $res->fetch_assoc()) $armadores[] = $row;
+} else {
+    $res = $conexion->query("SELECT id, nombre FROM usuarios WHERE rol = 'armador' AND activo = 1 AND deleted_at IS NULL ORDER BY nombre ASC");
+    if ($res) while ($row = $res->fetch_assoc()) $armadores[] = $row;
+}
+
+// ── 3. Metas semanales dinámicas ──
+$metas = [];
+$stmt = $conexion->prepare("SELECT usuario_id, meta_piezas, nota FROM produccion_metas_semanales WHERE semana_inicio = ?");
+$stmt->bind_param('s', $semana_inicio);
+$stmt->execute();
+$res = $stmt->get_result();
+while ($row = $res->fetch_assoc()) {
+    $metas[intval($row['usuario_id'])] = [
+        'meta' => intval($row['meta_piezas']),
+        'nota' => $row['nota'] ?? '',
+    ];
+}
+
+// ── 4. Asignaciones de la semana ──
+$asig_grid = [];   // [usuario_id][ymd][]
+$resumen   = [];   // [usuario_id] => stats
+foreach ($armadores as $a) {
+    $uid = intval($a['id']);
+    $resumen[$uid] = [
+        'meta'      => $metas[$uid]['meta'] ?? 200,
+        'asignado'  => 0,
+        'logrado'   => 0,
+        'en_proc'   => 0,
+        'hoy_comp'  => 0,
+        'motivos'   => ['demanda' => 0, 'stock_cero_rotacion' => 0, 'resurtido' => 0],
+    ];
+}
+
+$stmt = $conexion->prepare("
+    SELECT pa.id, pa.usuario_id, pa.producto_id, pa.cantidad, pa.prioridad,
+           pa.motivo_asignacion, pa.estatus,
+           DATE(pa.fecha_asignacion) AS dia_asig,
+           DATE(COALESCE(pa.fecha_fin, pa.fecha_asignacion)) AS dia_fin,
+           p.nombre AS producto_nombre
+    FROM produccion_asignaciones pa
+    INNER JOIN productos p ON p.id = pa.producto_id
+    WHERE pa.deleted_at IS NULL
+      AND DATE(pa.fecha_asignacion) BETWEEN ? AND ?
+    ORDER BY pa.fecha_asignacion ASC, p.nombre ASC
+");
+$stmt->bind_param('ss', $semana_inicio, $semana_dom);
+$stmt->execute();
+$res = $stmt->get_result();
+while ($row = $res->fetch_assoc()) {
+    $uid = intval($row['usuario_id']);
+    if (!isset($resumen[$uid])) continue;
+
+    $dia = $row['dia_asig'];
+    // Si cae en sábado o domingo, agrupar en viernes para no perder piezas del tablero
+    if ($dia > $semana_vie) $dia = $semana_vie;
+
+    $cant   = intval($row['cantidad']);
+    $motivo = $row['motivo_asignacion'] ?: 'resurtido';
+    if (!isset($resumen[$uid]['motivos'][$motivo])) $motivo = 'resurtido';
+
+    $asig_grid[$uid][$dia][] = $row;
+    $resumen[$uid]['asignado'] += $cant;
+    $resumen[$uid]['motivos'][$motivo] += $cant;
+
+    if ($row['estatus'] === 'Completado') {
+        $resumen[$uid]['logrado'] += $cant;
+        if ($row['dia_fin'] === $hoy_ymd) {
+            $resumen[$uid]['hoy_comp'] += $cant;
+        }
+    } elseif ($row['estatus'] === 'En Proceso') {
+        $resumen[$uid]['en_proc'] += $cant;
+    }
+}
+
+// ── 5. Totales globales del taller ──
+$taller_meta     = 0;
+$taller_asignado = 0;
+$taller_logrado  = 0;
+foreach ($resumen as $st) {
+    $taller_meta     += $st['meta'];
+    $taller_asignado += $st['asignado'];
+    $taller_logrado  += $st['logrado'];
+}
+$taller_pct = $taller_meta > 0 ? min(999, (int)round(($taller_logrado / $taller_meta) * 100)) : 0;
+
+// ── 6. Récord personal (solo vista armador) ──
+$record_semanal = 0;
+if ($es_armador && $usuario_actual_id > 0) {
+    $stmt = $conexion->prepare("
+        SELECT COALESCE(MAX(tot), 0) AS rec
+        FROM (
+            SELECT YEARWEEK(COALESCE(fecha_fin, fecha_asignacion), 1) AS yw, SUM(cantidad) AS tot
+            FROM produccion_asignaciones
+            WHERE usuario_id = ? AND estatus = 'Completado' AND deleted_at IS NULL
+            GROUP BY yw
+        ) t
+    ");
+    $stmt->bind_param('i', $usuario_actual_id);
+    $stmt->execute();
+    $record_semanal = intval($stmt->get_result()->fetch_assoc()['rec'] ?? 0);
+}
+
+// ── 7. Motor de Sugerencia Inteligente (solo superadmin/admin) ──
+$sug_demanda   = [];
+$sug_stock0    = [];
+$sug_resurtido = [];
+$productos_cat = [];
+
+if ($puede_editar) {
+    $rp = $conexion->query("SELECT id, nombre, cantidad_disponible FROM productos WHERE deleted_at IS NULL ORDER BY nombre ASC");
+    if ($rp) while ($row = $rp->fetch_assoc()) $productos_cat[] = $row;
+
+    // 7a. Por demanda (Pedidos activos con déficit)
+    $r1 = $conexion->query("
+        SELECT pr.id, pr.nombre, pr.cantidad_disponible AS stock,
+               SUM(pd.cantidad_pendiente) AS demanda,
+               COALESCE(pa.en_prod, 0) AS en_prod,
+               GREATEST(SUM(pd.cantidad_pendiente) - pr.cantidad_disponible - COALESCE(pa.en_prod, 0), 0) AS sugerido
+        FROM pedido_detalle pd
+        INNER JOIN pedidos p ON p.id = pd.pedido_id AND p.deleted_at IS NULL AND p.estado IN ('pendiente','parcial')
+        INNER JOIN productos pr ON pr.id = pd.producto_id AND pr.deleted_at IS NULL
+        LEFT JOIN (
+            SELECT producto_id, SUM(cantidad) AS en_prod
+            FROM produccion_asignaciones
+            WHERE deleted_at IS NULL AND estatus IN ('Pendiente','En Proceso')
+            GROUP BY producto_id
+        ) pa ON pa.producto_id = pr.id
+        WHERE pd.cantidad_pendiente > 0
+        GROUP BY pr.id, pr.nombre, pr.cantidad_disponible, pa.en_prod
+        HAVING sugerido > 0
+        ORDER BY sugerido DESC, demanda DESC
+        LIMIT 12
+    ");
+    if ($r1) while ($row = $r1->fetch_assoc()) $sug_demanda[] = $row;
+
+    // 7b. Stock 0 con buena rotación (últimos 90 días >= 5 pzas vendidas)
+    $r2 = $conexion->query("
+        SELECT pr.id, pr.nombre, pr.cantidad_disponible AS stock,
+               COALESCE(v90.vendido, 0) AS vendido_90d,
+               COALESCE(pa.en_prod, 0) AS en_prod
+        FROM productos pr
+        INNER JOIN (
+            SELECT vd.producto_id, SUM(vd.cantidad) AS vendido
+            FROM ventas_detalle vd
+            INNER JOIN ventas v ON v.id = vd.venta_id
+            WHERE v.fecha_venta >= DATE_SUB(CURDATE(), INTERVAL 90 DAY)
+            GROUP BY vd.producto_id
+            HAVING SUM(vd.cantidad) >= 5
+        ) v90 ON v90.producto_id = pr.id
+        LEFT JOIN (
+            SELECT producto_id, SUM(cantidad) AS en_prod
+            FROM produccion_asignaciones
+            WHERE deleted_at IS NULL AND estatus IN ('Pendiente','En Proceso')
+            GROUP BY producto_id
+        ) pa ON pa.producto_id = pr.id
+        WHERE pr.deleted_at IS NULL AND pr.bajo_pedido = 0 AND pr.cantidad_disponible = 0
+        ORDER BY vendido_90d DESC
+        LIMIT 12
+    ");
+    if ($r2) while ($row = $r2->fetch_assoc()) $sug_stock0[] = $row;
+
+    // 7c. Resurtido general (stock 1-2 piezas)
+    $r3 = $conexion->query("
+        SELECT pr.id, pr.nombre, pr.cantidad_disponible AS stock,
+               COALESCE(v90.vendido, 0) AS vendido_90d,
+               COALESCE(pa.en_prod, 0) AS en_prod
+        FROM productos pr
+        LEFT JOIN (
+            SELECT vd.producto_id, SUM(vd.cantidad) AS vendido
+            FROM ventas_detalle vd
+            INNER JOIN ventas v ON v.id = vd.venta_id
+            WHERE v.fecha_venta >= DATE_SUB(CURDATE(), INTERVAL 90 DAY)
+            GROUP BY vd.producto_id
+        ) v90 ON v90.producto_id = pr.id
+        LEFT JOIN (
+            SELECT producto_id, SUM(cantidad) AS en_prod
+            FROM produccion_asignaciones
+            WHERE deleted_at IS NULL AND estatus IN ('Pendiente','En Proceso')
+            GROUP BY producto_id
+        ) pa ON pa.producto_id = pr.id
+        WHERE pr.deleted_at IS NULL AND pr.bajo_pedido = 0 AND pr.cantidad_disponible IN (1, 2)
+        ORDER BY vendido_90d DESC, pr.nombre ASC
+        LIMIT 12
+    ");
+    if ($r3) while ($row = $r3->fetch_assoc()) $sug_resurtido[] = $row;
+}
+
+$motivo_cfg = [
+    'demanda'             => ['label' => 'Pedidos',   'color' => '#D90D98', 'bg' => '#fce7f3', 'txt' => '#9d174d'],
+    'stock_cero_rotacion' => ['label' => 'Stock 0·AR','color' => '#09cddb', 'bg' => '#cffafe', 'txt' => '#155e75'],
+    'resurtido'           => ['label' => 'Resurtido', 'color' => '#6a0973', 'bg' => '#f3e8ff', 'txt' => '#581c87'],
+];
+?>
+
+<!-- ═══ CABECERA DE SEMANA Y RESUMEN GLOBAL ═══ -->
+<div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 mb-5">
+    <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div>
+            <h2 class="text-xl md:text-2xl font-black text-slate-900"><?= htmlspecialchars($titulo_rango) ?></h2>
+            <p class="text-xs text-slate-500 mt-0.5">
+                Plan semanal por armador (Lunes a Viernes) · Capacidad recomendada: 200–250 pzas/armador
+            </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+            <a href="index.php?modulo=produccion&vista=semanal&semana=<?= $semana_ant ?>"
+               class="px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 transition">
+                <i class="fa-solid fa-chevron-left mr-1"></i> Anterior
+            </a>
+            <a href="index.php?modulo=produccion&vista=semanal"
+               class="px-3 py-2 rounded-xl text-xs font-bold text-white transition"
+               style="background-color:#6a0973;">
+                Semana actual
+            </a>
+            <a href="index.php?modulo=produccion&vista=semanal&semana=<?= $semana_sig ?>"
+               class="px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 transition">
+                Siguiente <i class="fa-solid fa-chevron-right ml-1"></i>
+            </a>
+            <?php if ($puede_editar): ?>
+            <button type="button" onclick="abrirModalPlan('', '<?= $hoy_ymd >= $semana_inicio && $hoy_ymd <= $semana_vie ? $hoy_ymd : $semana_inicio ?>', '', '', 'demanda')"
+                    class="px-4 py-2 rounded-xl text-xs font-bold text-white shadow-sm hover:opacity-90 transition"
+                    style="background-color:#D90D98;">
+                <i class="fa-solid fa-plus mr-1"></i> Asignar
+            </button>
+            <?php endif; ?>
+        </div>
+    </div>
+
+    <?php if ($puede_editar): ?>
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mt-4 pt-4 border-t border-slate-100">
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Meta del Taller</div>
+            <div class="text-lg font-black text-slate-900 num"><?= number_format($taller_meta) ?> pzas</div>
+        </div>
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Asignado</div>
+            <div class="text-lg font-black text-slate-900 num"><?= number_format($taller_asignado) ?> pzas</div>
+        </div>
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Logrado (Completado)</div>
+            <div class="text-lg font-black text-emerald-600 num"><?= number_format($taller_logrado) ?> pzas</div>
+        </div>
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Cumplimiento Global</div>
+            <div class="text-lg font-black num" style="color:#D90D98;"><?= $taller_pct ?>%</div>
+        </div>
+    </div>
+    <?php endif; ?>
+</div>
+
+<?php if ($es_armador && !empty($armadores)):
+    $mi_id   = intval($armadores[0]['id']);
+    $mi_st   = $resumen[$mi_id];
+    $mi_meta = max(1, $mi_st['meta']);
+    $mi_diaria = (int)ceil($mi_meta / 5);
+    $mi_hoy  = $mi_st['hoy_comp'];
+    $mi_falta_hoy = max(0, $mi_diaria - $mi_hoy);
+    $mi_pct_hoy   = min(100, (int)round(($mi_hoy / max(1, $mi_diaria)) * 100));
+    $dia_lab_hoy  = min(5, max(1, intval(date('N'))));
+    $esperado_hoy = min($mi_meta, $mi_diaria * $dia_lab_hoy);
+    $dif_ritmo    = $mi_st['logrado'] - $esperado_hoy;
+?>
+<!-- ═══ PANEL MOTIVACIONAL PRIVADO DEL ARMADOR ═══ -->
+<div class="bg-white p-5 rounded-2xl shadow-sm border-2 mb-5" style="border-color:#09cddb;">
+    <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div class="flex-1">
+            <div class="text-[11px] font-bold uppercase tracking-wider" style="color:#6a0973;">Tu Meta de Hoy</div>
+            <h3 class="text-lg md:text-xl font-black text-slate-900 mt-0.5">
+                <?php if ($mi_falta_hoy === 0): ?>
+                    ¡Meta diaria cumplida! Llevas <?= $mi_hoy ?> piezas hoy.
+                <?php else: ?>
+                    Llevas <?= $mi_hoy ?> de <?= $mi_diaria ?> piezas hoy — te faltan solo <span style="color:#D90D98;"><?= $mi_falta_hoy ?></span> para cerrar al 100%
+                <?php endif; ?>
+            </h3>
+            <div class="mt-2.5 flex items-center gap-3">
+                <div class="flex-1 h-3 bg-slate-100 rounded-full overflow-hidden">
+                    <div class="h-full rounded-full transition-all" style="width:<?= $mi_pct_hoy ?>%; background-color:<?= $mi_falta_hoy === 0 ? '#10b981' : '#D90D98' ?>;"></div>
+                </div>
+                <span class="text-sm font-black text-slate-800 num"><?= $mi_pct_hoy ?>%</span>
+            </div>
+        </div>
+        <div class="flex flex-wrap gap-3 shrink-0">
+            <div class="px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-center">
+                <div class="text-[10px] font-bold uppercase text-slate-400">Ritmo Semanal</div>
+                <div class="text-sm font-black <?= $dif_ritmo >= 0 ? 'text-emerald-600' : 'text-amber-600' ?>">
+                    <?= $dif_ritmo >= 0 ? '+' . $dif_ritmo . ' pzas arriba' : abs($dif_ritmo) . ' pzas por recuperar' ?>
+                </div>
+            </div>
+            <div class="px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-center">
+                <div class="text-[10px] font-bold uppercase text-slate-400">Tu Récord Semanal</div>
+                <div class="text-sm font-black text-slate-900 num"><?= number_format($record_semanal) ?> pzas</div>
+            </div>
+            <a href="index.php?modulo=produccion&vista=detallada"
+               class="px-4 py-2.5 rounded-xl text-xs font-bold text-white flex items-center gap-1.5"
+               style="background-color:#D90D98;">
+                <i class="fa-solid fa-check-double"></i> Marcar avances
+            </a>
+        </div>
+    </div>
+</div>
+<?php endif; ?>
+
+<!-- ═══ LEYENDA DE CRITERIOS ═══ -->
+<div class="flex flex-wrap items-center gap-3 mb-4 text-xs font-bold text-slate-600">
+    <span class="text-slate-400 uppercase text-[10px] tracking-wider">Criterio:</span>
+    <?php foreach ($motivo_cfg as $mc): ?>
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg" style="background-color:<?= $mc['bg'] ?>; color:<?= $mc['txt'] ?>;">
+            <span class="w-2 h-2 rounded-full" style="background-color:<?= $mc['color'] ?>;"></span>
+            <?= $mc['label'] ?>
+        </span>
+    <?php endforeach; ?>
+</div>
+
+<!-- ═══ TABLERO SEMANAL POR ARMADOR (FORMATO EXCEL DINÁMICO) ═══ -->
+<?php if (empty($armadores)): ?>
+    <div class="bg-white p-10 rounded-2xl border border-slate-200 text-center text-slate-500 text-sm">
+        No hay armadores activos registrados.
+    </div>
+<?php else: ?>
+<div class="overflow-x-auto pb-2 mb-6">
+    <div class="grid gap-4" style="grid-template-columns: repeat(<?= count($armadores) ?>, minmax(310px, 1fr));">
+        <?php foreach ($armadores as $arm):
+            $uid  = intval($arm['id']);
+            $st   = $resumen[$uid];
+            $meta = max(1, $st['meta']);
+            $pct  = min(999, (int)round(($st['logrado'] / $meta) * 100));
+            $pct_bar = min(100, $pct);
+            $color_pct = $pct >= 95 ? '#10b981' : ($pct >= 75 ? '#c7990f' : '#D90D98');
+        ?>
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden flex flex-col">
+            <!-- Encabezado del Armador -->
+            <div class="p-4 border-b border-slate-200 bg-slate-50">
+                <div class="flex items-center justify-between gap-2">
+                    <div class="text-lg font-black text-slate-900"><?= htmlspecialchars($arm['nombre']) ?></div>
+                    <div class="flex items-center gap-1.5">
+                        <span class="px-2.5 py-1 rounded-lg text-xs font-black text-slate-900" style="background-color:#fde047;">
+                            Meta: <span id="meta-lbl-<?= $uid ?>"><?= $st['meta'] ?></span> pzas
+                        </span>
+                        <?php if ($puede_editar): ?>
+                        <button type="button"
+                                onclick="editarMetaArmador(<?= $uid ?>, '<?= htmlspecialchars(addslashes($arm['nombre'])) ?>', <?= $st['meta'] ?>)"
+                                title="Editar meta de esta semana"
+                                class="w-7 h-7 rounded-lg bg-white border border-slate-200 hover:border-pink-400 text-slate-600 hover:text-pink-600 flex items-center justify-center transition">
+                            <i class="fa-solid fa-pen text-[11px]"></i>
+                        </button>
+                        <?php endif; ?>
+                    </div>
+                </div>
+                <!-- Mezcla por criterio -->
+                <div class="mt-2.5 flex flex-wrap gap-1.5 text-[11px] font-bold">
+                    <span class="px-2 py-0.5 rounded-md" style="background-color:#fce7f3; color:#9d174d;">
+                        Ped: <?= $st['motivos']['demanda'] ?>
+                    </span>
+                    <span class="px-2 py-0.5 rounded-md" style="background-color:#cffafe; color:#155e75;">
+                        Stock0·AR: <?= $st['motivos']['stock_cero_rotacion'] ?>
+                    </span>
+                    <span class="px-2 py-0.5 rounded-md" style="background-color:#f3e8ff; color:#581c87;">
+                        Resurt: <?= $st['motivos']['resurtido'] ?>
+                    </span>
+                </div>
+            </div>
+
+            <!-- Bloques diarios Lunes a Viernes -->
+            <div class="flex-1 divide-y divide-slate-200">
+                <?php foreach ($dias_laborales as $dia):
+                    $items_dia = $asig_grid[$uid][$dia['ymd']] ?? [];
+                    $total_dia = 0;
+                    $comp_dia  = 0;
+                    foreach ($items_dia as $it) {
+                        $total_dia += intval($it['cantidad']);
+                        if ($it['estatus'] === 'Completado') $comp_dia += intval($it['cantidad']);
+                    }
+                    $es_hoy = ($dia['ymd'] === $hoy_ymd);
+                ?>
+                <div>
+                    <!-- Banda de día estilo Excel -->
+                    <div class="px-4 py-1.5 flex items-center justify-between text-xs font-black"
+                         style="background-color:<?= $es_hoy ? '#09cddb' : '#e0f2fe' ?>; color:<?= $es_hoy ? '#ffffff' : '#0c4a6e' ?>;">
+                        <span><?= $dia['nombre'] ?> <span class="font-semibold opacity-80">(<?= date('d/m', strtotime($dia['ymd'])) ?>)</span></span>
+                        <div class="flex items-center gap-2">
+                            <span class="num"><?= $total_dia ?> pzas</span>
+                            <?php if ($puede_editar && $dia['ymd'] >= $hoy_ymd): ?>
+                            <button type="button"
+                                    onclick="abrirModalPlan(<?= $uid ?>, '<?= $dia['ymd'] ?>', '', '', 'demanda')"
+                                    title="Asignar en <?= $dia['nombre'] ?>"
+                                    class="w-5 h-5 rounded flex items-center justify-center text-[11px] font-black transition <?= $es_hoy ? 'bg-white text-cyan-700' : 'bg-white/80 text-sky-800 hover:bg-white' ?>">
+                                +
+                            </button>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+
+                    <?php if (empty($items_dia)): ?>
+                        <div class="px-4 py-2 text-[11px] text-slate-400 italic">Sin asignación</div>
+                    <?php else: ?>
+                        <table class="w-full text-xs">
+                            <tbody class="divide-y divide-slate-100">
+                                <?php foreach ($items_dia as $it):
+                                    $m_key = $it['motivo_asignacion'] ?: 'resurtido';
+                                    $mc    = $motivo_cfg[$m_key] ?? $motivo_cfg['resurtido'];
+                                    $done  = ($it['estatus'] === 'Completado');
+                                ?>
+                                <tr class="<?= $done ? 'bg-emerald-50/50' : '' ?>">
+                                    <td class="pl-4 pr-2 py-1.5 font-semibold text-slate-800">
+                                        <span class="inline-block w-2 h-2 rounded-full mr-1.5" style="background-color:<?= $mc['color'] ?>;" title="<?= $mc['label'] ?>"></span>
+                                        <span class="<?= $done ? 'line-through text-slate-400' : '' ?>"><?= htmlspecialchars($it['producto_nombre']) ?></span>
+                                        <?php if ($done): ?>
+                                            <i class="fa-solid fa-circle-check text-emerald-500 ml-1 text-[10px]"></i>
+                                        <?php endif; ?>
+                                    </td>
+                                    <td class="pr-4 py-1.5 text-right font-black num <?= $done ? 'text-emerald-600' : 'text-slate-900' ?>">
+                                        <?= intval($it['cantidad']) ?>
+                                    </td>
+                                </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                            <tfoot>
+                                <tr class="bg-slate-50 font-black text-[11px] text-slate-700 border-t border-slate-200">
+                                    <td class="pl-4 py-1">Total <?= $dia['nombre'] ?> <?php if ($comp_dia > 0): ?><span class="text-emerald-600 font-bold">(<?= $comp_dia ?> listo)</span><?php endif; ?></td>
+                                    <td class="pr-4 py-1 text-right num"><?= $total_dia ?></td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    <?php endif; ?>
+                </div>
+                <?php endforeach; ?>
+            </div>
+
+            <!-- Cierre semanal estilo Excel -->
+            <div class="p-4 bg-slate-50 border-t-2 border-slate-200 space-y-1.5 text-xs">
+                <div class="flex justify-between font-bold text-slate-700">
+                    <span>Total de Producción de la Semana</span>
+                    <span class="font-black text-slate-900 num"><?= number_format($st['asignado']) ?></span>
+                </div>
+                <div class="flex justify-between font-bold text-slate-700">
+                    <span>Logrado</span>
+                    <span class="font-black text-emerald-600 num"><?= number_format($st['logrado']) ?></span>
+                </div>
+                <div class="flex justify-between font-bold text-slate-700">
+                    <span>% de Avance (vs Meta <?= $st['meta'] ?>)</span>
+                    <span class="font-black num" style="color:<?= $color_pct ?>;"><?= $pct ?>%</span>
+                </div>
+                <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden mt-1.5">
+                    <div class="h-full rounded-full" style="width:<?= $pct_bar ?>%; background-color:<?= $color_pct ?>;"></div>
+                </div>
+            </div>
+        </div>
+        <?php endforeach; ?>
+    </div>
+</div>
+<?php endif; ?>
+
+<?php if ($puede_editar): ?>
+<!-- ═══ MOTOR DE SUGERENCIA INTELIGENTE (DEMANDA + ROTACIÓN 90 DÍAS) ═══ -->
+<div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+    <div class="mb-4">
+        <h3 class="text-base font-black text-slate-900">Sugerencias de Producción (Demanda y Rotación 90 días)</h3>
+        <p class="text-xs text-slate-500">Asigna en 1 clic priorizando pedidos reales y modelos con buena rotación para evitar stock estancado</p>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <!-- Columna 1: Por Demanda -->
+        <div class="border border-slate-200 rounded-xl overflow-hidden">
+            <div class="px-3.5 py-2.5 text-xs font-black text-white flex justify-between items-center" style="background-color:#D90D98;">
+                <span>1. Por Demanda (Pedidos)</span>
+                <span><?= count($sug_demanda) ?></span>
+            </div>
+            <div class="divide-y divide-slate-100 max-h-72 overflow-y-auto">
+                <?php if (empty($sug_demanda)): ?>
+                    <div class="p-4 text-xs text-slate-400 text-center">Sin faltantes en pedidos activos.</div>
+                <?php else: foreach ($sug_demanda as $s): ?>
+                    <div class="px-3.5 py-2 flex items-center justify-between gap-2 text-xs">
+                        <div class="min-w-0">
+                            <div class="font-bold text-slate-800 truncate"><?= htmlspecialchars($s['nombre']) ?></div>
+                            <div class="text-[11px] text-slate-400">Stock: <?= intval($s['stock']) ?> · Ped: <?= intval($s['demanda']) ?> · Prod: <?= intval($s['en_prod']) ?></div>
+                        </div>
+                        <button type="button"
+                                onclick="abrirModalPlan('', '<?= $hoy_ymd >= $semana_inicio && $hoy_ymd <= $semana_vie ? $hoy_ymd : $semana_inicio ?>', <?= intval($s['id']) ?>, <?= intval($s['sugerido']) ?>, 'demanda')"
+                                class="px-2.5 py-1 rounded-lg text-[11px] font-bold text-white shrink-0"
+                                style="background-color:#D90D98;">
+                            +<?= intval($s['sugerido']) ?>
+                        </button>
+                    </div>
+                <?php endforeach; endif; ?>
+            </div>
+        </div>
+
+        <!-- Columna 2: Stock 0 + Alta Rotación -->
+        <div class="border border-slate-200 rounded-xl overflow-hidden">
+            <div class="px-3.5 py-2.5 text-xs font-black text-white flex justify-between items-center" style="background-color:#09cddb;">
+                <span>2. Stock 0 · Alta Rotación</span>
+                <span><?= count($sug_stock0) ?></span>
+            </div>
+            <div class="divide-y divide-slate-100 max-h-72 overflow-y-auto">
+                <?php if (empty($sug_stock0)): ?>
+                    <div class="p-4 text-xs text-slate-400 text-center">Sin modelos agotados de alta rotación.</div>
+                <?php else: foreach ($sug_stock0 as $s):
+                    $sug_c = max(5, min(15, (int)ceil(intval($s['vendido_90d']) / 6)));
+                ?>
+                    <div class="px-3.5 py-2 flex items-center justify-between gap-2 text-xs">
+                        <div class="min-w-0">
+                            <div class="font-bold text-slate-800 truncate"><?= htmlspecialchars($s['nombre']) ?></div>
+                            <div class="text-[11px] text-slate-400">Vendidos 90d: <strong class="text-slate-700"><?= intval($s['vendido_90d']) ?></strong> · Prod: <?= intval($s['en_prod']) ?></div>
+                        </div>
+                        <button type="button"
+                                onclick="abrirModalPlan('', '<?= $hoy_ymd >= $semana_inicio && $hoy_ymd <= $semana_vie ? $hoy_ymd : $semana_inicio ?>', <?= intval($s['id']) ?>, <?= $sug_c ?>, 'stock_cero_rotacion')"
+                                class="px-2.5 py-1 rounded-lg text-[11px] font-bold text-white shrink-0"
+                                style="background-color:#09cddb;">
+                            +<?= $sug_c ?>
+                        </button>
+                    </div>
+                <?php endforeach; endif; ?>
+            </div>
+        </div>
+
+        <!-- Columna 3: Resurtido General -->
+        <div class="border border-slate-200 rounded-xl overflow-hidden">
+            <div class="px-3.5 py-2.5 text-xs font-black text-white flex justify-between items-center" style="background-color:#6a0973;">
+                <span>3. Resurtido (Stock 1–2)</span>
+                <span><?= count($sug_resurtido) ?></span>
+            </div>
+            <div class="divide-y divide-slate-100 max-h-72 overflow-y-auto">
+                <?php if (empty($sug_resurtido)): ?>
+                    <div class="p-4 text-xs text-slate-400 text-center">Sin modelos en resurtido bajo.</div>
+                <?php else: foreach ($sug_resurtido as $s): ?>
+                    <div class="px-3.5 py-2 flex items-center justify-between gap-2 text-xs">
+                        <div class="min-w-0">
+                            <div class="font-bold text-slate-800 truncate"><?= htmlspecialchars($s['nombre']) ?></div>
+                            <div class="text-[11px] text-slate-400">Stock: <?= intval($s['stock']) ?> · 90d: <?= intval($s['vendido_90d']) ?> · Prod: <?= intval($s['en_prod']) ?></div>
+                        </div>
+                        <button type="button"
+                                onclick="abrirModalPlan('', '<?= $hoy_ymd >= $semana_inicio && $hoy_ymd <= $semana_vie ? $hoy_ymd : $semana_inicio ?>', <?= intval($s['id']) ?>, 5, 'resurtido')"
+                                class="px-2.5 py-1 rounded-lg text-[11px] font-bold text-white shrink-0"
+                                style="background-color:#6a0973;">
+                            +5
+                        </button>
+                    </div>
+                <?php endforeach; endif; ?>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ═══ MODAL RÁPIDO DE ASIGNACIÓN SEMANAL ═══ -->
+<div id="modal-plan-asig" class="hidden fixed inset-0 z-50">
+    <div class="absolute inset-0 bg-slate-900/50" onclick="cerrarModalPlan()"></div>
+    <div class="absolute inset-0 flex items-center justify-center p-4 pointer-events-none">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md pointer-events-auto overflow-hidden">
+            <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+                <h3 class="font-black text-slate-900 text-base">Asignar al Plan Semanal</h3>
+                <button type="button" onclick="cerrarModalPlan()" class="w-8 h-8 rounded-lg bg-slate-100 text-slate-600 hover:bg-red-100 hover:text-red-600">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <form method="POST" action="guardar_produccion.php" class="p-5 space-y-3.5 text-sm">
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf_token) ?>">
+                <input type="hidden" name="accion" value="crear">
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Armador *</label>
+                    <select name="usuario_id" id="plan-armador" required class="w-full border border-slate-200 rounded-xl px-3 py-2 bg-white">
+                        <option value="">-- Selecciona armador --</option>
+                        <?php foreach ($armadores as $arm): ?>
+                            <option value="<?= intval($arm['id']) ?>"><?= htmlspecialchars($arm['nombre']) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Modelo *</label>
+                    <select name="producto_id" id="plan-producto" required class="w-full border border-slate-200 rounded-xl px-3 py-2 bg-white">
+                        <option value="">-- Selecciona modelo --</option>
+                        <?php foreach ($productos_cat as $pc): ?>
+                            <option value="<?= intval($pc['id']) ?>"><?= htmlspecialchars($pc['nombre']) ?> (stock: <?= intval($pc['cantidad_disponible']) ?>)</option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Cantidad *</label>
+                        <input type="number" name="cantidad" id="plan-cantidad" min="1" required placeholder="Ej. 10" class="w-full border border-slate-200 rounded-xl px-3 py-2">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1">Fecha *</label>
+                        <input type="date" name="fecha_asignacion" id="plan-fecha" min="<?= $hoy_ymd ?>" required class="w-full border border-slate-200 rounded-xl px-3 py-2">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Criterio de asignación *</label>
+                    <select name="motivo_asignacion" id="plan-motivo" required class="w-full border border-slate-200 rounded-xl px-3 py-2 bg-white">
+                        <option value="demanda">Por Demanda (Pedidos)</option>
+                        <option value="stock_cero_rotacion">Stock 0 · Buena Rotación</option>
+                        <option value="resurtido">Resurtido General</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Prioridad *</label>
+                    <select name="prioridad" class="w-full border border-slate-200 rounded-xl px-3 py-2 bg-white">
+                        <option value="Normal">Normal</option>
+                        <option value="Urgente">Urgente</option>
+                    </select>
+                </div>
+
+                <div class="flex gap-2 pt-2">
+                    <button type="button" onclick="cerrarModalPlan()" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600">Cancelar</button>
+                    <button type="submit" class="flex-1 py-2 rounded-xl text-xs font-bold text-white" style="background-color:#D90D98;">Guardar asignación</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+function abrirModalPlan(uid, fecha, prodId, cant, motivo) {
+    document.getElementById('plan-armador').value  = uid || '';
+    document.getElementById('plan-fecha').value    = fecha || '<?= $hoy_ymd ?>';
+    document.getElementById('plan-producto').value = prodId || '';
+    document.getElementById('plan-cantidad').value = cant || '';
+    document.getElementById('plan-motivo').value   = motivo || 'demanda';
+    document.getElementById('modal-plan-asig').classList.remove('hidden');
+}
+function cerrarModalPlan() {
+    document.getElementById('modal-plan-asig').classList.add('hidden');
+}
+function editarMetaArmador(uid, nombre, actual) {
+    const nueva = prompt('Meta semanal de piezas para ' + nombre + ' (recomendado 200–250):', actual);
+    if (nueva === null) return;
+    const num = parseInt(nueva, 10);
+    if (isNaN(num) || num < 20 || num > 500) {
+        alert('Ingresa un número válido entre 20 y 500.');
+        return;
+    }
+    const fd = new FormData();
+    fd.append('csrf_token', '<?= htmlspecialchars($csrf_token) ?>');
+    fd.append('usuario_id', uid);
+    fd.append('semana_inicio', '<?= $semana_inicio ?>');
+    fd.append('meta_piezas', num);
+    fetch('produccion_meta_ajax.php', { method: 'POST', body: fd })
+        .then(r => r.json())
+        .then(d => {
+            if (d.ok) {
+                location.reload();
+            } else {
+                alert(d.msg || 'No se pudo actualizar la meta');
+            }
+        })
+        .catch(() => alert('Error de conexión'));
+}
+</script>
+<?php endif; ?>

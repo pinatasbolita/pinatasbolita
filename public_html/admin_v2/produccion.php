@@ -15,6 +15,18 @@ if (empty($_SESSION['csrf_token'])) {
 }
 $csrf_token = $_SESSION['csrf_token'];
 $hoy_ymd    = date('Y-m-d');
+$vista_prod = ($_GET['vista'] ?? 'semanal') === 'detallada' ? 'detallada' : 'semanal';
+?>
+<div class="inline-flex rounded-xl bg-white border border-slate-200 p-1 mb-5 shadow-sm">
+    <a href="index.php?modulo=produccion&vista=semanal" class="px-4 py-2 rounded-lg text-xs font-bold transition <?= $vista_prod === 'semanal' ? 'text-white' : 'text-slate-600 hover:text-slate-900' ?>" style="<?= $vista_prod === 'semanal' ? 'background-color:#D90D98;' : '' ?>"><i class="fa-solid fa-calendar-week mr-1.5"></i>Plan Semanal</a>
+    <a href="index.php?modulo=produccion&vista=detallada" class="px-4 py-2 rounded-lg text-xs font-bold transition <?= $vista_prod === 'detallada' ? 'text-white' : 'text-slate-600 hover:text-slate-900' ?>" style="<?= $vista_prod === 'detallada' ? 'background-color:#6a0973;' : '' ?>"><i class="fa-solid fa-list-check mr-1.5"></i>Vista Detallada</a>
+</div>
+<?php
+if ($vista_prod === 'semanal') {
+    include __DIR__ . '/produccion_semanal.php';
+    return;
+}
+
 
 // ─── Captura de Filtros ─────────────────────────────────────
 $buscar    = trim($_GET['buscar'] ?? '');

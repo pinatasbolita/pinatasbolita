@@ -34,6 +34,10 @@ if ($accion === 'crear' || $accion === 'editar') {
     $producto_id = intval($_POST['producto_id'] ?? 0);
     $cantidad    = intval($_POST['cantidad'] ?? 0);
     $prioridad   = trim($_POST['prioridad'] ?? 'Normal');
+    $motivo_asig = trim($_POST['motivo_asignacion'] ?? 'resurtido');
+    if (!in_array($motivo_asig, ['demanda', 'stock_cero_rotacion', 'resurtido'], true)) {
+        $motivo_asig = 'resurtido';
+    }
     $hoy_str     = date('Y-m-d');
 
     // Capturar fecha de asignación (por defecto el día de hoy)
@@ -70,8 +74,8 @@ if ($accion === 'crear' || $accion === 'editar') {
     if ($accion === 'crear') {
         $fecha_asignacion = $fecha_input . ' ' . date('H:i:s');
 
-        $stmt = $conexion->prepare("INSERT INTO produccion_asignaciones (usuario_id, producto_id, cantidad, prioridad, fecha_asignacion, estatus) VALUES (?, ?, ?, ?, ?, 'Pendiente')");
-        $stmt->bind_param('iiiss', $usuario_id, $producto_id, $cantidad, $prioridad, $fecha_asignacion);
+        $stmt = $conexion->prepare("INSERT INTO produccion_asignaciones (usuario_id, producto_id, cantidad, prioridad, motivo_asignacion, fecha_asignacion, estatus) VALUES (?, ?, ?, ?, ?, ?, 'Pendiente')");
+        $stmt->bind_param('iiisss', $usuario_id, $producto_id, $cantidad, $prioridad, $motivo_asig, $fecha_asignacion);
         $stmt->execute();
         $nuevo_id = $stmt->insert_id;
         $stmt->close();
@@ -106,8 +110,8 @@ if ($accion === 'crear' || $accion === 'editar') {
         $hora_conservar     = ($fecha_input === $fecha_original_dia) ? date('H:i:s', strtotime($antes['fecha_asignacion'])) : date('H:i:s');
         $fecha_asignacion   = $fecha_input . ' ' . $hora_conservar;
 
-        $stmt = $conexion->prepare("UPDATE produccion_asignaciones SET usuario_id = ?, producto_id = ?, cantidad = ?, prioridad = ?, fecha_asignacion = ? WHERE id = ?");
-        $stmt->bind_param('iiissi', $usuario_id, $producto_id, $cantidad, $prioridad, $fecha_asignacion, $id);
+        $stmt = $conexion->prepare("UPDATE produccion_asignaciones SET usuario_id = ?, producto_id = ?, cantidad = ?, prioridad = ?, motivo_asignacion = ?, fecha_asignacion = ? WHERE id = ?");
+        $stmt->bind_param('iiisssi', $usuario_id, $producto_id, $cantidad, $prioridad, $motivo_asig, $fecha_asignacion, $id);
         $stmt->execute();
         $stmt->close();
 
