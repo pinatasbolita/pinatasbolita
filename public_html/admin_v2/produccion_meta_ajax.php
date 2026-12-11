@@ -1,6 +1,10 @@
 <?php
-require_once __DIR__ . '/includes/guard.php';
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
 header('Content-Type: application/json; charset=utf-8');
+
+require_once __DIR__ . '/../conexion.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     http_response_code(405);
@@ -8,6 +12,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit;
 }
 
+$rol_usuario = $_SESSION['admin_rol'] ?? $_SESSION['rol'] ?? '';
 if (!in_array($rol_usuario, ['superadmin', 'admin'], true)) {
     http_response_code(403);
     echo json_encode(['ok' => false, 'msg' => 'Sin permiso para editar metas']);
@@ -42,10 +47,14 @@ $stmt = $conexion->prepare("
     VALUES (?, ?, ?, ?, ?)
     ON DUPLICATE KEY UPDATE meta_piezas = VALUES(meta_piezas), nota = VALUES(nota), updated_by = VALUES(updated_by)
 ");
+if (!$stmt) {
+    echo json_encode(['ok' => false, 'msg' => 'Error SQL: ' . $conexion->error]);
+    exit;
+}
 $stmt->bind_param('isisi', $usuario_id, $semana_inicio, $meta_piezas, $nota, $updated_by);
 
 if ($stmt->execute()) {
     echo json_encode(['ok' => true, 'meta_piezas' => $meta_piezas]);
 } else {
-    echo json_encode(['ok' => false, 'msg' => 'Error al guardar meta']);
+    echo json_encode(['ok' => false, 'msg' => 'Error al guardar meta: ' . $stmt->error]);
 }
