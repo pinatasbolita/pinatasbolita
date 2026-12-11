@@ -611,7 +611,7 @@ $tabs_estado = [
                                 </button>
                             </td>
                             <td class="px-5 py-3.5 text-xs text-slate-600 whitespace-nowrap">
-                                <?= date('d/m/Y H:i', strtotime($p['fecha_pedido'])) ?>
+                                <?= date('d/m/Y', strtotime($p['fecha_pedido'])) ?>
                             </td>
                             <td class="px-5 py-3.5 text-xs font-medium text-slate-600 whitespace-nowrap">
                                 <?= htmlspecialchars($origen_labels[$p['origen']] ?? $p['origen']) ?>
