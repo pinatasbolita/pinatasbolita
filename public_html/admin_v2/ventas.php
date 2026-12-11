@@ -94,7 +94,7 @@ if ($pagina > $total_paginas) {
 
 // ─── Query principal ────────────────────────────────────────
 $sql_ventas = "
-    SELECT v.*, c.nombre_negocio AS nombre_cliente, c.contacto AS contacto_cliente,
+    SELECT v.*, c.nombre_negocio AS nombre_cliente, c.contacto AS contacto_cliente, p.folio_pedido AS folio_pedido,
            EXISTS(SELECT 1 FROM pagos_recibidos pr WHERE pr.venta_id = v.id AND pr.deleted_at IS NULL) AS tiene_pago,
            (SELECT COALESCE(SUM(pr.monto), 0) FROM pagos_recibidos pr 
             WHERE pr.venta_id = v.id AND pr.deleted_at IS NULL) AS total_cobrado,
@@ -102,6 +102,7 @@ $sql_ventas = "
             WHERE pr.venta_id = v.id AND pr.deleted_at IS NULL) AS num_pagos
     FROM ventas v
     LEFT JOIN clientes c ON v.cliente_id = c.id
+    LEFT JOIN pedidos p ON v.pedido_id = p.id
     $where_sql
     ORDER BY v.fecha_venta DESC
     LIMIT ? OFFSET ?
@@ -405,6 +406,13 @@ $error = $_GET['error'] ?? '';
                                    title="Imprimir ticket">
                                     <i class="fa-solid fa-receipt"></i>
                                 </a>
+                                <?php if (!empty($v['pedido_id']) && !empty($v['folio_pedido'])): ?>
+                                    <div class="mt-1">
+                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-[#6a0973] text-white">
+                                            <i class="fa-solid fa-box-open text-[9px]"></i> <?= htmlspecialchars($v['folio_pedido']) ?>
+                                        </span>
+                                    </div>
+                                <?php endif; ?>
                             </td>
                             <td class="px-4 py-3 text-slate-600 num whitespace-nowrap">
                                 <?= date('d/m/Y', strtotime($v['fecha_venta'])) ?>
@@ -482,6 +490,14 @@ $error = $_GET['error'] ?? '';
                                        title="Registrar pago">
                                         <i class="fa-solid fa-money-bill-wave text-xs"></i>
                                     </a>
+                                    <?php endif; ?>
+                                    <?php if ($rol_usuario === 'superadmin' && intval($v['pedido_id'] ?? 0) > 0 && intval($v['num_pagos'] ?? 0) === 0): ?>
+                                    <button type="button"
+                                            onclick='reversarFolioAPedido(<?= intval($v["id"]) ?>, <?= htmlspecialchars(json_encode($v["folio_venta"]), ENT_QUOTES) ?>, <?= htmlspecialchars(json_encode($v["folio_pedido"] ?? ""), ENT_QUOTES) ?>)'
+                                            class="inline-flex w-9 h-9 items-center justify-center rounded-lg bg-slate-100 hover:bg-amber-100 text-slate-600 hover:text-amber-700 transition shrink-0"
+                                            title="Reversar folio a pedido">
+                                        <i class="fa-solid fa-rotate-left text-xs"></i>
+                                    </button>
                                     <?php endif; ?>
                                     <button type="button"
                                             onclick='eliminarFolioDesdeTabla(<?= intval($v["id"]) ?>, <?= htmlspecialchars(json_encode($v["folio_venta"]), ENT_QUOTES) ?>)'
@@ -1212,6 +1228,25 @@ $error = $_GET['error'] ?? '';
     }
 
     // ═══ Eliminar folio completo ═══
+    function reversarFolioAPedido(venta_id, folio, folioPedido) {
+        if (!confirm('↩️ ¿Reversar el folio ' + folio + ' al pedido ' + folioPedido + '?\n\nSe devolverá el stock al inventario y las piezas volverán a quedar pendientes en el pedido para volver a surtirlas.')) return;
+
+        const fd = new FormData();
+        fd.append('csrf_token', '<?= htmlspecialchars($csrf_token) ?>');
+        fd.append('folio', folio);
+
+        fetch('../reversar_folio_pedido.php', { method: 'POST', body: fd })
+            .then(r => r.json())
+            .then(data => {
+                if (data.ok) {
+                    recargarManteniendoEstado('exito=folio_reversado');
+                } else {
+                    alert('⚠️ ' + (data.error || 'No se pudo reversar el folio.'));
+                }
+            })
+            .catch(() => alert('Error de red al reversar el folio.'));
+    }
+
     function eliminarFolioDesdeTabla(venta_id, folio) {
         if (!confirm('⚠️ ¿Eliminar el folio ' + folio + '?\n\nSe restaurará el stock de todos los productos.')) return;
 
