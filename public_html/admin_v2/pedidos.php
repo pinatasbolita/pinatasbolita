@@ -1481,9 +1481,24 @@ function verDetallePedido(id) {
                 html += `
                     <div id="box-agregar-partida" class="hidden mb-3 p-3 rounded-xl bg-slate-50 border border-slate-200">
                         <div class="grid grid-cols-12 gap-2 items-end">
-                            <div class="col-span-12 sm:col-span-6">
+                            <div class="col-span-12 sm:col-span-6 relative">
                                 <label class="block text-[11px] font-bold text-slate-600 mb-1">Personaje / Modelo</label>
-                                <select id="add-prod-id" class="w-full border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs bg-white">${optsProd}</select>
+                                <input type="hidden" id="add-prod-id" value="">
+                                <div class="flex items-center gap-1.5">
+                                    <input type="text" id="add-prod-buscar" autocomplete="off"
+                                           placeholder="Escribe o dicta personaje / código..."
+                                           oninput="filtrarPersonajesAgregar(this.value, false)"
+                                           onfocus="filtrarPersonajesAgregar(this.value, false)"
+                                           class="w-full border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs bg-white focus:outline-none focus:border-slate-400">
+                                    <button type="button" id="btn-voz-add-prod" onclick="iniciarVozAgregarPartida()"
+                                            title="Dictar personaje por voz"
+                                            class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-600 text-xs transition shrink-0">
+                                        <i class="fa-solid fa-microphone"></i>
+                                    </button>
+                                </div>
+                                <div id="add-prod-sugerencias"
+                                     class="hidden absolute z-30 left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-lg max-h-52 overflow-y-auto divide-y divide-slate-100"></div>
+                                <div id="add-prod-voz-estado" class="hidden text-[11px] mt-1 font-semibold" style="color:#D90D98;"></div>
                             </div>
                             <div class="col-span-6 sm:col-span-2">
                                 <label class="block text-[11px] font-bold text-slate-600 mb-1">Cantidad</label>
@@ -1709,8 +1724,168 @@ function imprimirPedidoTicket(id) {
 
 function toggleFormAgregarPartida() {
     const box = document.getElementById('box-agregar-partida');
-    if (box) box.classList.toggle('hidden');
+    if (!box) return;
+    box.classList.toggle('hidden');
+    if (!box.classList.contains('hidden')) {
+        const inp = document.getElementById('add-prod-buscar');
+        if (inp) setTimeout(() => inp.focus(), 50);
+    }
 }
+
+function normalizarTxtPed(txt) {
+    return String(txt || '')
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .trim();
+}
+
+function seleccionarPersonajeAgregar(pr) {
+    const hid = document.getElementById('add-prod-id');
+    const inp = document.getElementById('add-prod-buscar');
+    const sug = document.getElementById('add-prod-sugerencias');
+    const cant = document.getElementById('add-prod-cant');
+    const st = parseInt(pr.cantidad_disponible || 0, 10);
+
+    if (hid) hid.value = pr.id;
+    if (inp) inp.value = `${pr.nombre} [Stock: ${st}]`;
+    if (sug) sug.classList.add('hidden');
+    if (cant) {
+        cant.focus();
+        cant.select();
+    }
+}
+
+function filtrarPersonajesAgregar(texto, autoSeleccionar) {
+    const hid = document.getElementById('add-prod-id');
+    const sug = document.getElementById('add-prod-sugerencias');
+    if (!sug) return;
+
+    if (hid) hid.value = '';
+    const q = normalizarTxtPed(texto);
+
+    const matches = (typeof PB_PRODUCTOS !== 'undefined' ? PB_PRODUCTOS : []).filter(pr => {
+        if (!q) return true;
+        const nom = normalizarTxtPed(pr.nombre);
+        const cod = normalizarTxtPed(pr.codigo_interno || '');
+        return nom.includes(q) || cod.includes(q);
+    });
+
+    if (autoSeleccionar && q) {
+        const exacto = matches.find(pr =>
+            normalizarTxtPed(pr.nombre) === q || normalizarTxtPed(pr.codigo_interno || '') === q
+        );
+        if (exacto) {
+            seleccionarPersonajeAgregar(exacto);
+            return;
+        }
+        if (matches.length === 1) {
+            seleccionarPersonajeAgregar(matches[0]);
+            return;
+        }
+    }
+
+    if (matches.length === 0) {
+        sug.innerHTML = '<div class="px-3 py-2 text-xs text-slate-400">Sin coincidencias</div>';
+        sug.classList.remove('hidden');
+        return;
+    }
+
+    const top = matches.slice(0, 25);
+    sug.innerHTML = top.map(pr => {
+        const st = parseInt(pr.cantidad_disponible || 0, 10);
+        const cod = pr.codigo_interno ? `<span class="text-[10px] text-slate-400 ml-1.5">${escapeHtml(pr.codigo_interno)}</span>` : '';
+        return `<button type="button" onclick="seleccionarPersonajeAgregarPorId(${pr.id})"
+                    class="w-full text-left px-3 py-2 hover:bg-slate-50 flex items-center justify-between text-xs transition">
+                    <span class="font-semibold text-slate-800">${escapeHtml(pr.nombre)}${cod}</span>
+                    <span class="text-[11px] font-bold ${st > 0 ? 'text-emerald-600' : 'text-rose-500'}">Stock: ${st}</span>
+                </button>`;
+    }).join('');
+    sug.classList.remove('hidden');
+}
+
+function seleccionarPersonajeAgregarPorId(id) {
+    const pr = (typeof PB_PRODUCTOS !== 'undefined' ? PB_PRODUCTOS : []).find(x => parseInt(x.id, 10) === parseInt(id, 10));
+    if (pr) seleccionarPersonajeAgregar(pr);
+}
+
+let _pbSpeechRec = null;
+function iniciarVozAgregarPartida() {
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const est = document.getElementById('add-prod-voz-estado');
+    const btn = document.getElementById('btn-voz-add-prod');
+
+    if (!SpeechRecognition) {
+        alert('Tu navegador no soporta dictado por voz. Usa Chrome o Edge.');
+        return;
+    }
+
+    if (_pbSpeechRec) {
+        try { _pbSpeechRec.stop(); } catch (e) {}
+        _pbSpeechRec = null;
+        return;
+    }
+
+    const rec = new SpeechRecognition();
+    rec.lang = 'es-MX';
+    rec.interimResults = false;
+    rec.maxAlternatives = 1;
+    _pbSpeechRec = rec;
+
+    if (est) {
+        est.textContent = 'Escuchando... di el nombre del personaje';
+        est.classList.remove('hidden');
+    }
+    if (btn) {
+        btn.style.backgroundColor = '#D90D98';
+        btn.style.color = '#ffffff';
+        btn.style.borderColor = '#D90D98';
+    }
+
+    const limpiarEstadoVoz = () => {
+        _pbSpeechRec = null;
+        if (btn) {
+            btn.style.backgroundColor = '';
+            btn.style.color = '';
+            btn.style.borderColor = '';
+        }
+    };
+
+    rec.onresult = (ev) => {
+        const texto = (ev.results[0]?.[0]?.transcript || '').replace(/\.$/, '').trim();
+        const inp = document.getElementById('add-prod-buscar');
+        if (inp) inp.value = texto;
+        if (est) est.textContent = `Dictado: "${texto}"`;
+        filtrarPersonajesAgregar(texto, true);
+        setTimeout(() => { if (est) est.classList.add('hidden'); }, 2500);
+        limpiarEstadoVoz();
+    };
+
+    rec.onerror = () => {
+        if (est) {
+            est.textContent = 'No se pudo escuchar. Intenta de nuevo.';
+            setTimeout(() => est.classList.add('hidden'), 2500);
+        }
+        limpiarEstadoVoz();
+    };
+
+    rec.onend = () => {
+        limpiarEstadoVoz();
+    };
+
+    rec.start();
+}
+
+document.addEventListener('click', function(ev) {
+    const sug = document.getElementById('add-prod-sugerencias');
+    const inp = document.getElementById('add-prod-buscar');
+    const btn = document.getElementById('btn-voz-add-prod');
+    if (sug && !sug.classList.contains('hidden')) {
+        if (!sug.contains(ev.target) && ev.target !== inp && (!btn || !btn.contains(ev.target))) {
+            sug.classList.add('hidden');
+        }
+    }
+});
 
 function guardarAgregarPartida(pedidoId) {
     const prodId = document.getElementById('add-prod-id')?.value || '';
