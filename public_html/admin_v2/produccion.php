@@ -324,6 +324,7 @@ elseif ($fecha_f === 'rango' && ($fecha_inicio !== '' || $fecha_fin !== '')) {
     </div>
 <?php endif; ?>
 
+<?php include __DIR__ . '/recordatorio_produccion.php'; ?>
 <!-- ENCABEZADO ESTANDARIZADO + NAVEGACIÓN SEMANAL + KPIs -->
 <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 mb-5">
     <div class="flex flex-wrap items-center justify-between gap-3">

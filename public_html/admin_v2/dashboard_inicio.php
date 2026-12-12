@@ -145,6 +145,7 @@ if ($r) {
 </div>
 
 <!-- ═══ 4 KPIs EJECUTIVOS CLICABLES ═══ -->
+<?php include __DIR__ . '/recordatorio_produccion.php'; ?>
 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
 
     <!-- KPI 1: Ventas -->

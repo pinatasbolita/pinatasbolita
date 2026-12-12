@@ -245,6 +245,7 @@ $motivo_cfg = [
 ?>
 
 <!-- ═══ CABECERA DE SEMANA Y RESUMEN GLOBAL ═══ -->
+<?php include __DIR__ . '/recordatorio_produccion.php'; ?>
 <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 mb-5">
     <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div>
