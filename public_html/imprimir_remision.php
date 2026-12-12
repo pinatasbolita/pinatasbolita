@@ -345,9 +345,9 @@ if (!in_array($formato, ['carta', 'ticket'], true)) $formato = 'carta';
     <?php else: ?>
     <!-- BARRA DE ACCIÓN (Se oculta al imprimir) -->
     <div class="no-print mb-4 flex gap-4 w-full max-w-2xl justify-between items-center bg-slate-100 p-3 rounded-2xl border border-slate-200">
-        <a href="<?= htmlspecialchars($url_volver) ?>" class="px-4 py-1 bg-white border border-slate-300 text-slate-700 font-bold rounded-xl text-sm hover:bg-slate-50 transition shadow-sm">
-            ← Regresar al Panel
-        </a>
+        <button type="button" onclick="window.close(); setTimeout(function(){ if (!window.closed) { window.location.href = '<?= htmlspecialchars($url_volver, ENT_QUOTES) ?>'; } }, 150);" class="px-4 py-1 bg-white border border-slate-300 text-slate-700 font-bold rounded-xl text-sm hover:bg-slate-50 transition shadow-sm cursor-pointer">
+            ✕ Cerrar
+        </button>
         <button onclick="window.print()" class="px-6 py-1 bg-[#D90D98] hover:bg-pink-700 text-white font-bold rounded-xl text-sm uppercase tracking-wider transition shadow-md flex items-center gap-2">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path></svg>
             Imprimir Nota
