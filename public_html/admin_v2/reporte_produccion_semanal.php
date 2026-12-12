@@ -93,6 +93,15 @@ while ($row = $res->fetch_assoc()) {
     if ($row['estatus'] === 'Completado') $totales[$uid]['logrado'] += $cant;
 }
 
+// ── Totales globales del taller ──
+$taller_meta = 0; $taller_asig = 0; $taller_logr = 0;
+foreach ($totales as $t) {
+    $taller_meta += $t['meta'];
+    $taller_asig += $t['asignado'];
+    $taller_logr += $t['logrado'];
+}
+$taller_pct = $taller_meta > 0 ? round(($taller_logr / $taller_meta) * 100) : 0;
+
 // ── Exportar como Excel (.xls) si se solicita ──
 $es_excel = (($_GET['formato'] ?? '') === 'excel');
 if ($es_excel) {
@@ -108,31 +117,66 @@ if ($es_excel) {
 <title>Reporte de Producción — <?= htmlspecialchars($titulo_semana) ?></title>
 <style>
     * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Arial, sans-serif; }
-    body { margin: 0; padding: 20px; background: #ffffff; color: #1e293b; font-size: 12px; }
-    .toolbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; padding-bottom: 12px; border-bottom: 2px solid #f1f5f9; }
-    .btn { display: inline-block; padding: 8px 14px; border-radius: 8px; font-weight: 700; font-size: 12px; text-decoration: none; cursor: pointer; border: none; }
+    body { margin: 0; padding: 24px; background: #ffffff; color: #1e293b; font-size: 12px; }
+    .hoja { max-width: 1120px; margin: 0 auto; }
+
+    /* Barra de acciones (solo pantalla) */
+    .toolbar { display: flex; justify-content: flex-end; gap: 8px; margin-bottom: 18px; }
+    .btn { display: inline-block; padding: 8px 16px; border-radius: 8px; font-weight: 700; font-size: 12px; text-decoration: none; cursor: pointer; border: none; }
     .btn-fiusha { background: #D90D98; color: #ffffff; }
     .btn-morado { background: #6a0973; color: #ffffff; }
-    .btn-gris { background: #f1f5f9; color: #334155; }
+    .btn-gris   { background: #f1f5f9; color: #334155; }
+
+    /* Encabezado corporativo ligero */
+    .doc-header { display: flex; justify-content: space-between; align-items: center; padding-bottom: 14px; border-bottom: 3px solid #D90D98; margin-bottom: 16px; }
+    .doc-brand { display: flex; align-items: center; gap: 12px; }
+    .doc-brand img { height: 48px; width: auto; }
+    .doc-brand-title { font-size: 18px; font-weight: 900; color: #6a0973; line-height: 1.1; }
+    .doc-brand-sub { font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: .5px; }
+    .doc-meta { text-align: right; }
+    .doc-meta-sem { font-size: 15px; font-weight: 900; color: #0f172a; }
+    .doc-meta-fecha { font-size: 11px; color: #64748b; margin-top: 2px; }
+
+    /* Resumen global en 4 tarjetas */
+    .kpi-grid { display: table; width: 100%; table-layout: fixed; border-spacing: 10px 0; margin: 0 -10px 18px -10px; }
+    .kpi-card { display: table-cell; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 14px; }
+    .kpi-lbl { font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: .5px; color: #64748b; }
+    .kpi-val { font-size: 18px; font-weight: 900; color: #0f172a; margin-top: 2px; font-variant-numeric: tabular-nums; }
+
+    /* Tabla limpia sin cuadrícula pesada */
     table.reporte { width: 100%; border-collapse: collapse; table-layout: fixed; }
-    table.reporte th, table.reporte td { border: 1px solid #cbd5e1; padding: 5px 8px; vertical-align: middle; }
-    .hdr-marca { background: #6a0973; color: #ffffff; font-size: 16px; font-weight: 900; text-align: center; padding: 10px !important; }
-    .hdr-sub { background: #D90D98; color: #ffffff; font-size: 12px; font-weight: 700; text-align: center; }
-    .arm-nombre { background: #f8fafc; color: #6a0973; font-size: 14px; font-weight: 900; text-align: left; }
-    .arm-obj { background: #fef3c7; color: #92400e; font-weight: 800; text-align: center; }
-    .banda-dia { background: #09cddb; color: #ffffff; font-weight: 900; text-align: center; font-size: 12px; letter-spacing: .3px; }
-    .banda-finde { background: #c7990f; color: #ffffff; font-weight: 900; text-align: center; font-size: 12px; }
-    .col-hdr { background: #f1f5f9; color: #334155; font-weight: 800; font-size: 11px; text-transform: uppercase; }
-    .num { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
-    .st-comp { color: #047857; font-weight: 800; text-align: center; background: #ecfdf5; }
-    .st-proc { color: #1e3a8a; font-weight: 700; text-align: center; background: #eff6ff; }
-    .row-sub { background: #f8fafc; font-weight: 800; color: #0f172a; }
-    .row-sub-val { background: #cffafe; color: #155e75; font-weight: 900; text-align: right; }
-    .cierre-lbl { background: #f8fafc; font-weight: 800; color: #334155; }
-    .cierre-asig { background: #e0f2fe; color: #0c4a6e; font-weight: 900; text-align: right; }
-    .cierre-logr { background: #dcfce7; color: #166534; font-weight: 900; text-align: right; }
-    .cierre-pct { background: #fce7f3; color: #9d174d; font-weight: 900; text-align: right; }
-    .sin-asig { color: #94a3b8; font-style: italic; text-align: center; }
+    table.reporte th, table.reporte td { padding: 6px 10px; vertical-align: middle; border-bottom: 1px solid #e2e8f0; }
+    .sep-arm { border-left: 2px solid #cbd5e1; }
+
+    .arm-hdr { background: #ffffff; border-bottom: 2px solid #6a0973 !important; padding: 10px !important; }
+    .arm-name { font-size: 15px; font-weight: 900; color: #6a0973; }
+    .arm-obj-pill { display: inline-block; background: #fef3c7; color: #92400e; font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 6px; margin-left: 8px; }
+
+    .banda-dia { background: #f8fafc; color: #0f172a; font-weight: 900; font-size: 12px; border-left: 4px solid #6a0973; border-top: 1px solid #cbd5e1; padding: 7px 10px !important; }
+    .banda-finde { background: #fffbeb; color: #92400e; font-weight: 900; font-size: 12px; border-left: 4px solid #c7990f; border-top: 1px solid #fde68a; padding: 7px 10px !important; }
+
+    .col-hdr { background: #ffffff; color: #64748b; font-weight: 800; font-size: 10px; text-transform: uppercase; letter-spacing: .4px; border-bottom: 1px solid #cbd5e1 !important; }
+    .num { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; color: #0f172a; }
+
+    /* Píldoras de estatus */
+    .pill { display: inline-block; padding: 2px 8px; border-radius: 99px; font-size: 10px; font-weight: 800; }
+    .pill-comp { background: #dcfce7; color: #166534; }
+    .pill-proc { background: #e0f2fe; color: #075985; }
+
+    .row-sub td { background: #f8fafc; font-weight: 800; color: #334155; border-bottom: 1px solid #cbd5e1; }
+    .row-sub-val { color: #6a0973 !important; font-weight: 900 !important; text-align: right; }
+    .sin-asig { color: #94a3b8; font-style: italic; text-align: center; font-size: 11px; }
+
+    /* Cierre semanal */
+    .cierre-row td { background: #f8fafc; font-weight: 800; color: #334155; }
+    .cierre-val { text-align: right; font-weight: 900; font-size: 13px; font-variant-numeric: tabular-nums; }
+    .bar-wrap { width: 100%; height: 6px; background: #e2e8f0; border-radius: 99px; overflow: hidden; margin-top: 4px; }
+    .bar-fill { height: 100%; border-radius: 99px; }
+
+    /* Pie de documento */
+    .doc-footer { margin-top: 24px; padding-top: 12px; border-top: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: flex-end; color: #64748b; font-size: 11px; }
+    .firma-linea { width: 220px; border-top: 1px solid #94a3b8; text-align: center; padding-top: 4px; font-weight: 700; color: #475569; }
+
     @media print {
         body { padding: 0; }
         .no-print { display: none !important; }
@@ -141,20 +185,52 @@ if ($es_excel) {
 </style>
 </head>
 <body>
+<div class="hoja">
 
 <?php if (!$es_excel): ?>
 <div class="toolbar no-print">
-    <div>
-        <strong style="color:#6a0973; font-size:15px;">Piñatas Bolita</strong>
-        <span style="color:#64748b; margin-left:8px;">Reporte Semanal de Producción</span>
-    </div>
-    <div style="display:flex; gap:8px;">
-        <button onclick="window.print()" class="btn btn-fiusha">Imprimir / Guardar PDF</button>
-        <a href="reporte_produccion_semanal.php?semana=<?= urlencode($semana_inicio) ?>&formato=excel" class="btn btn-morado">Descargar Excel</a>
-        <button onclick="window.close()" class="btn btn-gris">Cerrar</button>
-    </div>
+    <button onclick="window.print()" class="btn btn-fiusha">Imprimir / Guardar PDF</button>
+    <a href="reporte_produccion_semanal.php?semana=<?= urlencode($semana_inicio) ?>&formato=excel" class="btn btn-morado">Descargar Excel</a>
+    <button onclick="window.close()" class="btn btn-gris">Cerrar</button>
 </div>
 <?php endif; ?>
+
+<!-- Encabezado corporativo -->
+<div class="doc-header">
+    <div class="doc-brand">
+        <?php if (!$es_excel): ?>
+            <img src="../img/logo.png" alt="Piñatas Bolita" onerror="this.style.display='none'">
+        <?php endif; ?>
+        <div>
+            <div class="doc-brand-title">PIÑATAS BOLITA</div>
+            <div class="doc-brand-sub">Reporte de Producción Semanal</div>
+        </div>
+    </div>
+    <div class="doc-meta">
+        <div class="doc-meta-sem"><?= htmlspecialchars($titulo_semana) ?></div>
+        <div class="doc-meta-fecha">Emitido el <?= date('d/m/Y \a \l\a\s H:i') ?></div>
+    </div>
+</div>
+
+<!-- Resumen global -->
+<div class="kpi-grid">
+    <div class="kpi-card">
+        <div class="kpi-lbl">Objetivo de la Semana</div>
+        <div class="kpi-val"><?= number_format($taller_meta) ?> pzas</div>
+    </div>
+    <div class="kpi-card">
+        <div class="kpi-lbl">Asignado</div>
+        <div class="kpi-val"><?= number_format($taller_asig) ?> pzas</div>
+    </div>
+    <div class="kpi-card">
+        <div class="kpi-lbl">Logrado (Completado)</div>
+        <div class="kpi-val" style="color:#047857;"><?= number_format($taller_logr) ?> pzas</div>
+    </div>
+    <div class="kpi-card">
+        <div class="kpi-lbl">Cumplimiento Global</div>
+        <div class="kpi-val" style="color:#D90D98;"><?= $taller_pct ?>%</div>
+    </div>
+</div>
 
 <?php
 $num_arm = count($armadores);
@@ -164,18 +240,15 @@ $total_cols = max(3, $num_arm * 3);
 <table class="reporte">
     <thead>
         <tr>
-            <th colspan="<?= $total_cols ?>" class="hdr-marca">PIÑATAS BOLITA — REPORTE DE PRODUCCIÓN SEMANAL</th>
-        </tr>
-        <tr>
-            <th colspan="<?= $total_cols ?>" class="hdr-sub"><?= htmlspecialchars($titulo_semana) ?> · Emitido: <?= date('d/m/Y H:i') ?></th>
-        </tr>
-        <tr>
-            <?php foreach ($armadores as $arm):
+            <?php foreach ($armadores as $idx => $arm):
                 $uid = intval($arm['id']);
                 $obj = $totales[$uid]['meta'];
+                $sep = $idx > 0 ? ' sep-arm' : '';
             ?>
-                <th colspan="2" class="arm-nombre">Armador: <?= htmlspecialchars($arm['nombre']) ?></th>
-                <th class="arm-obj">Objetivo: <?= number_format($obj) ?> pzas</th>
+                <th colspan="3" class="arm-hdr<?= $sep ?>" style="text-align:left;">
+                    <span class="arm-name"><?= htmlspecialchars($arm['nombre']) ?></span>
+                    <span class="arm-obj-pill">Objetivo: <?= number_format($obj) ?> pzas</span>
+                </th>
             <?php endforeach; ?>
         </tr>
     </thead>
@@ -188,45 +261,50 @@ $total_cols = max(3, $num_arm * 3);
                 $cnt = count($grid[$uid][$dia['ymd']] ?? []);
                 if ($cnt > $max_filas) $max_filas = $cnt;
             }
-            // Omitir sábado y domingo en el reporte impreso si nadie tiene asignaciones ese día
             if ($es_finde && $max_filas === 0) continue;
         ?>
             <tr>
                 <td colspan="<?= $total_cols ?>" class="<?= $es_finde ? 'banda-finde' : 'banda-dia' ?>">
-                    <?= $dia['nombre'] ?> (<?= date('d/m/Y', strtotime($dia['ymd'])) ?>)<?= $es_finde ? ' · TIEMPO EXTRA' : '' ?>
+                    <?= $dia['nombre'] ?> · <?= date('d/m/Y', strtotime($dia['ymd'])) ?><?= $es_finde ? ' (Tiempo Extra)' : '' ?>
                 </td>
             </tr>
             <tr>
-                <?php foreach ($armadores as $arm): ?>
-                    <td class="col-hdr">Modelo</td>
-                    <td class="col-hdr" style="width:65px; text-align:right;">Cantidad</td>
+                <?php foreach ($armadores as $idx => $arm):
+                    $sep = $idx > 0 ? ' sep-arm' : '';
+                ?>
+                    <td class="col-hdr<?= $sep ?>">Modelo</td>
+                    <td class="col-hdr" style="width:65px; text-align:right;">Piezas</td>
                     <td class="col-hdr" style="width:95px; text-align:center;">Estatus</td>
                 <?php endforeach; ?>
             </tr>
 
             <?php if ($max_filas === 0): ?>
                 <tr>
-                    <?php foreach ($armadores as $arm):
+                    <?php foreach ($armadores as $idx => $arm):
                         $uid = intval($arm['id']);
+                        $sep = $idx > 0 ? ' sep-arm' : '';
                         $nl = $no_lab[$uid][$dia['ymd']] ?? ($no_lab[0][$dia['ymd']] ?? null);
                     ?>
-                        <td colspan="3" class="sin-asig"><?= $nl ? 'No laborado · ' . htmlspecialchars($nl) : 'Sin asignación' ?></td>
+                        <td colspan="3" class="sin-asig<?= $sep ?>"><?= $nl ? 'No laborado · ' . htmlspecialchars($nl) : 'Sin asignación' ?></td>
                     <?php endforeach; ?>
                 </tr>
             <?php else: ?>
                 <?php for ($i = 0; $i < $max_filas; $i++): ?>
                 <tr>
-                    <?php foreach ($armadores as $arm):
+                    <?php foreach ($armadores as $idx => $arm):
                         $uid = intval($arm['id']);
+                        $sep = $idx > 0 ? ' sep-arm' : '';
                         $item = $grid[$uid][$dia['ymd']][$i] ?? null;
                         if ($item):
                             $comp = ($item['estatus'] === 'Completado');
                     ?>
-                            <td><?= htmlspecialchars($item['modelo']) ?></td>
+                            <td class="<?= $sep ?>"><?= htmlspecialchars($item['modelo']) ?></td>
                             <td class="num"><?= intval($item['cantidad']) ?></td>
-                            <td class="<?= $comp ? 'st-comp' : 'st-proc' ?>"><?= $comp ? 'Completo' : 'En Proceso' ?></td>
+                            <td style="text-align:center;">
+                                <span class="pill <?= $comp ? 'pill-comp' : 'pill-proc' ?>"><?= $comp ? 'Completo' : 'En Proceso' ?></span>
+                            </td>
                         <?php else: ?>
-                            <td>&nbsp;</td>
+                            <td class="<?= $sep ?>">&nbsp;</td>
                             <td>&nbsp;</td>
                             <td>&nbsp;</td>
                         <?php endif; ?>
@@ -236,54 +314,76 @@ $total_cols = max(3, $num_arm * 3);
             <?php endif; ?>
 
             <!-- Subtotal del día -->
-            <tr>
-                <?php foreach ($armadores as $arm):
+            <tr class="row-sub">
+                <?php foreach ($armadores as $idx => $arm):
                     $uid = intval($arm['id']);
+                    $sep = $idx > 0 ? ' sep-arm' : '';
                     $sum_dia = 0;
                     foreach ($grid[$uid][$dia['ymd']] ?? [] as $it) $sum_dia += intval($it['cantidad']);
                 ?>
-                    <td class="row-sub">Total <?= $dia['nombre'] ?></td>
+                    <td class="<?= $sep ?>">Total <?= $dia['nombre'] ?></td>
                     <td class="row-sub-val"><?= $sum_dia ?></td>
-                    <td class="row-sub">&nbsp;</td>
+                    <td>&nbsp;</td>
                 <?php endforeach; ?>
             </tr>
         <?php endforeach; ?>
 
         <!-- Cierre Semanal -->
         <tr>
-            <td colspan="<?= $total_cols ?>" style="height:8px; background:#ffffff; border-left:none; border-right:none;"></td>
+            <td colspan="<?= $total_cols ?>" style="height:10px; border:none; background:#ffffff;"></td>
         </tr>
-        <tr>
-            <?php foreach ($armadores as $arm):
+        <tr class="cierre-row">
+            <?php foreach ($armadores as $idx => $arm):
                 $uid = intval($arm['id']);
+                $sep = $idx > 0 ? ' sep-arm' : '';
             ?>
-                <td class="cierre-lbl">Total de Producción de la Semana</td>
-                <td class="cierre-asig"><?= number_format($totales[$uid]['asignado']) ?></td>
-                <td class="cierre-lbl">pzas asignadas</td>
+                <td class="<?= $sep ?>">Total Asignado en la Semana</td>
+                <td class="cierre-val" style="color:#0f172a;"><?= number_format($totales[$uid]['asignado']) ?></td>
+                <td style="font-size:11px; color:#64748b;">piezas</td>
             <?php endforeach; ?>
         </tr>
-        <tr>
-            <?php foreach ($armadores as $arm):
+        <tr class="cierre-row">
+            <?php foreach ($armadores as $idx => $arm):
                 $uid = intval($arm['id']);
+                $sep = $idx > 0 ? ' sep-arm' : '';
             ?>
-                <td class="cierre-lbl">Logrado</td>
-                <td class="cierre-logr"><?= number_format($totales[$uid]['logrado']) ?></td>
-                <td class="cierre-lbl">pzas completadas</td>
+                <td class="<?= $sep ?>">Logrado (Completado)</td>
+                <td class="cierre-val" style="color:#047857;"><?= number_format($totales[$uid]['logrado']) ?></td>
+                <td style="font-size:11px; color:#64748b;">piezas</td>
             <?php endforeach; ?>
         </tr>
-        <tr>
-            <?php foreach ($armadores as $arm):
+        <tr class="cierre-row">
+            <?php foreach ($armadores as $idx => $arm):
                 $uid = intval($arm['id']);
+                $sep = $idx > 0 ? ' sep-arm' : '';
                 $obj = max(1, $totales[$uid]['meta']);
                 $pct = round(($totales[$uid]['logrado'] / $obj) * 100);
+                $pct_bar = min(100, $pct);
+                $color_pct = $pct >= 95 ? '#047857' : ($pct >= 75 ? '#c7990f' : '#D90D98');
             ?>
-                <td class="cierre-lbl">% de Avance (vs Objetivo <?= $totales[$uid]['meta'] ?>)</td>
-                <td class="cierre-pct"><?= $pct ?>%</td>
-                <td class="cierre-lbl">&nbsp;</td>
+                <td class="<?= $sep ?>" colspan="3">
+                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                        <span>% de Avance (vs Objetivo <?= $totales[$uid]['meta'] ?> pzas)</span>
+                        <span style="font-size:14px; font-weight:900; color:<?= $color_pct ?>;"><?= $pct ?>%</span>
+                    </div>
+                    <?php if (!$es_excel): ?>
+                    <div class="bar-wrap">
+                        <div class="bar-fill" style="width:<?= $pct_bar ?>%; background:<?= $color_pct ?>;"></div>
+                    </div>
+                    <?php endif; ?>
+                </td>
             <?php endforeach; ?>
         </tr>
     </tbody>
 </table>
 
+<?php if (!$es_excel): ?>
+<div class="doc-footer">
+    <div>Piñatas Bolita · Sistema de Administración · <?= htmlspecialchars($titulo_semana) ?></div>
+    <div class="firma-linea">Revisado / Visto Bueno</div>
+</div>
+<?php endif; ?>
+
+</div>
 </body>
 </html>
