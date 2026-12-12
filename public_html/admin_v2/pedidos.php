@@ -750,33 +750,36 @@ $tabs_estado = [
 </div>
 <?php if ($stmt_list) $stmt_list->close(); ?>
 
-<?php else: ?>
-<form method="GET" action="index.php" class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm mb-6">
+<?php else:
+$cnt_dem = ['todos' => count($todas_dem), 'faltante' => 0, 'produccion' => 0, 'cubierto' => 0];
+foreach ($todas_dem as $_d_cnt) {
+    if ($_d_cnt['faltante_neto'] > 0) {
+        $cnt_dem['faltante']++;
+    } elseif ($_d_cnt['stock_actual'] < $_d_cnt['demanda_pedidos']) {
+        $cnt_dem['produccion']++;
+    } else {
+        $cnt_dem['cubierto']++;
+    }
+}
+$tabs_demanda = [
+    'faltante'   => ['label' => 'Con faltante',  'cnt' => $cnt_dem['faltante']],
+    'produccion' => ['label' => 'En producción', 'cnt' => $cnt_dem['produccion']],
+    'cubierto'   => ['label' => 'Cubiertos',     'cnt' => $cnt_dem['cubierto']],
+    ''           => ['label' => 'Todos',         'cnt' => $cnt_dem['todos']],
+];
+?>
+<form method="GET" action="index.php" class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm mb-4">
     <input type="hidden" name="modulo" value="pedidos">
     <input type="hidden" name="vista" value="demanda">
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
-        <div class="md:col-span-2">
+    <?php if ($dem_estado !== ''): ?>
+        <input type="hidden" name="dem_estado" value="<?= htmlspecialchars($dem_estado) ?>">
+    <?php endif; ?>
+    <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+        <div class="flex-1">
             <label class="block text-xs font-bold text-slate-700 mb-1">Buscar personaje o código</label>
             <input type="text" name="dem_buscar" value="<?= htmlspecialchars($dem_buscar) ?>" placeholder="Ej. Harry Potter, Abejita, 1PB..."
                    class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-slate-400">
         </div>
-
-        <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">Filtrar por estado</label>
-            <select name="dem_estado" onchange="this.form.submit()"
-                    class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-white focus:outline-none focus:border-slate-400">
-                <option value="" <?= $dem_estado === '' ? 'selected' : '' ?>>Todos los estados</option>
-                <option value="faltante" <?= $dem_estado === 'faltante' ? 'selected' : '' ?>>Con faltante por programar</option>
-                <option value="produccion" <?= $dem_estado === 'produccion' ? 'selected' : '' ?>>En producción</option>
-                <option value="cubierto" <?= $dem_estado === 'cubierto' ? 'selected' : '' ?>>Cubiertos en stock</option>
-            </select>
-        </div>
-    </div>
-
-    <div class="flex items-center justify-between gap-4 mt-4">
-        <span class="text-xs text-slate-500">
-            <?= number_format(count($demanda_filas)) ?> personajes mostrados · Acumulado con desglose por cliente
-        </span>
         <div class="flex items-center gap-4">
             <a href="index.php?modulo=pedidos&vista=demanda" class="text-xs font-bold text-slate-600 hover:text-slate-900 transition">
                 Limpiar
@@ -786,7 +789,30 @@ $tabs_estado = [
             </button>
         </div>
     </div>
+    <div class="mt-3">
+        <span class="text-xs text-slate-500">
+            <?= number_format(count($demanda_filas)) ?> personajes mostrados · Acumulado con desglose por cliente
+        </span>
+    </div>
 </form>
+
+<div class="flex flex-wrap items-center gap-2 mb-4">
+    <?php foreach ($tabs_demanda as $k => $info):
+        $activo_dem = ($dem_estado === $k);
+        $q_dem = array_filter([
+            'modulo'     => 'pedidos',
+            'vista'      => 'demanda',
+            'dem_estado' => $k,
+            'dem_buscar' => $dem_buscar,
+        ], function($v){ return $v !== '' && $v !== null; });
+    ?>
+        <a href="index.php?<?= htmlspecialchars(http_build_query($q_dem)) ?>"
+           class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition <?= $activo_dem ? 'pb-btn-primary text-white shadow-sm' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50' ?>">
+            <span><?= $info['label'] ?></span>
+            <span class="px-2 py-0.5 rounded-full text-[11px] <?= $activo_dem ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600' ?>"><?= number_format($info['cnt']) ?></span>
+        </a>
+    <?php endforeach; ?>
+</div>
 
 <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
     <div class="overflow-x-auto">
