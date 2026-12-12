@@ -77,8 +77,19 @@ $fecha_condicion = "";
 $fecha_params    = [];
 $fecha_types     = "";
 
+$sem_param = trim($_GET['semana'] ?? '');
+$ts_sem_base = preg_match('/^\d{4}-\d{2}-\d{2}$/', $sem_param) ? strtotime($sem_param) : strtotime('today');
+$ts_sem_lun  = strtotime('-' . (intval(date('N', $ts_sem_base)) - 1) . ' days', $ts_sem_base);
+$sem_ini_ymd = date('Y-m-d', $ts_sem_lun);
+$sem_fin_ymd = date('Y-m-d', strtotime('+6 days', $ts_sem_lun));
+$sem_ant_ymd = date('Y-m-d', strtotime('-7 days', $ts_sem_lun));
+$sem_sig_ymd = date('Y-m-d', strtotime('+7 days', $ts_sem_lun));
+$sem_hoy_ymd = date('Y-m-d', strtotime('-' . (intval(date('N')) - 1) . ' days'));
 if ($fecha_f === 'semana') {
-    $fecha_condicion = "YEARWEEK(COALESCE(pa.fecha_fin, pa.fecha_asignacion), 1) = YEARWEEK(CURDATE(), 1)";
+    $fecha_condicion = "DATE(COALESCE(pa.fecha_fin, pa.fecha_asignacion)) BETWEEN ? AND ?";
+    $fecha_params[]  = $sem_ini_ymd;
+    $fecha_params[]  = $sem_fin_ymd;
+    $fecha_types    .= 'ss';
 } elseif ($fecha_f === 'dia' && $dia_f !== '') {
     $fecha_condicion = "DATE(COALESCE(pa.fecha_fin, pa.fecha_asignacion)) = ?";
     $fecha_params[]  = $dia_f;
@@ -265,12 +276,16 @@ $exito = $_GET['exito'] ?? '';
 $error = $_GET['error'] ?? '';
 
 // Rango exacto de la semana actual (Lunes a Domingo)
-$lunes_sem   = date('d/m/Y', strtotime('monday this week'));
-$domingo_sem = date('d/m/Y', strtotime('sunday this week'));
+$meses_cortos = [1=>'Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+$lunes_sem   = date('d/m/Y', $ts_sem_lun);
+$domingo_sem = date('d/m/Y', strtotime($sem_fin_ymd));
+$titulo_sem_estandar = 'Semana del ' . date('d', $ts_sem_lun) . ' ' . $meses_cortos[intval(date('n', $ts_sem_lun))]
+                     . ' al ' . date('d', strtotime($sem_fin_ymd)) . ' ' . $meses_cortos[intval(date('n', strtotime($sem_fin_ymd)))]
+                     . ' ' . date('Y', strtotime($sem_fin_ymd));
 
 // Título dinámico
 $titulo_semana = "Producción (Filtrada)";
-if ($fecha_f === 'semana') $titulo_semana = "Producción de la Semana Actual ($lunes_sem al $domingo_sem)";
+if ($fecha_f === 'semana') $titulo_semana = $titulo_sem_estandar;
 elseif ($fecha_f === 'mes') $titulo_semana = "Producción de " . ($meses[$mes_f] ?? '') . " " . $ano_f;
 elseif ($fecha_f === 'ano') $titulo_semana = "Producción del Año " . $ano_f;
 elseif ($fecha_f === 'dia' && $dia_f !== '') $titulo_semana = "Producción del Día " . date('d/m/Y', strtotime($dia_f));
@@ -309,42 +324,61 @@ elseif ($fecha_f === 'rango' && ($fecha_inicio !== '' || $fecha_fin !== '')) {
     </div>
 <?php endif; ?>
 
-<!-- KPIs -->
-<div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-    <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
-        <div class="flex items-center justify-between mb-2"><span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Pendientes</span><i class="fa-solid fa-clock text-amber-500"></i></div>
-        <div class="text-xl md:text-2xl font-black text-slate-900 num"><?= number_format($kpi['pendientes']) ?></div>
-        <div class="text-[10px] text-slate-400 font-semibold mt-1"><i class="fa-solid fa-cubes"></i> <?= number_format($kpi['piezas_pendientes']) ?> piezas</div>
+<!-- ENCABEZADO ESTANDARIZADO + NAVEGACIÓN SEMANAL + KPIs -->
+<div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 mb-5">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+            <h2 class="text-xl md:text-2xl font-black text-slate-900"><?= htmlspecialchars($titulo_semana) ?></h2>
+            <p class="text-xs text-slate-500 mt-0.5">Vista detallada de tareas por armador (Lunes a Domingo)</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+            <a href="index.php?modulo=produccion&vista=detallada&fecha=semana&semana=<?= urlencode($sem_ant_ymd) ?>" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 transition">
+                <i class="fa-solid fa-chevron-left text-[10px]"></i> Anterior
+            </a>
+            <a href="index.php?modulo=produccion&vista=detallada&fecha=semana&semana=<?= urlencode($sem_hoy_ymd) ?>" class="inline-flex items-center px-3.5 py-2 rounded-xl text-xs font-bold text-white shadow-sm hover:opacity-90 transition" style="background-color:#6a0973;">
+                Semana actual
+            </a>
+            <a href="index.php?modulo=produccion&vista=detallada&fecha=semana&semana=<?= urlencode($sem_sig_ymd) ?>" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 transition">
+                Siguiente <i class="fa-solid fa-chevron-right text-[10px]"></i>
+            </a>
+            <?php if (!$es_armador): ?>
+            <a href="exportar_produccion_excel.php?<?= http_build_query($_GET) ?>" target="_blank" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-sm transition">
+                <i class="fa-solid fa-file-excel"></i> Excel
+            </a>
+            <button onclick="abrirModalProduccion()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-white font-bold text-xs shadow-sm hover:opacity-90 transition" style="background-color:#D90D98;">
+                <i class="fa-solid fa-plus"></i> Asignar
+            </button>
+            <?php endif; ?>
+        </div>
     </div>
-    <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
-        <div class="flex items-center justify-between mb-2"><span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Urgentes</span><i class="fa-solid fa-fire text-red-500"></i></div>
-        <div class="text-xl md:text-2xl font-black text-red-600 num"><?= number_format($kpi['urgentes']) ?></div>
-        <div class="text-[10px] text-red-400 font-semibold mt-1"><i class="fa-solid fa-cubes"></i> <?= number_format($kpi['piezas_urgentes']) ?> piezas</div>
-    </div>
-    <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
-        <div class="flex items-center justify-between mb-2"><span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Completadas (Periodo)</span><i class="fa-solid fa-circle-check text-emerald-500"></i></div>
-        <div class="text-xl md:text-2xl font-black text-emerald-600 num"><?= number_format($kpi['completadas_semana']) ?></div>
-        <div class="text-[10px] text-emerald-500 font-semibold mt-1"><i class="fa-solid fa-cubes"></i> <?= number_format($kpi['piezas_completadas_semana']) ?> piezas</div>
-    </div>
-    <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
-        <div class="flex items-center justify-between mb-2"><span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Armadores activos</span><i class="fa-solid fa-hammer text-indigo-500"></i></div>
-        <div class="text-xl md:text-2xl font-black text-indigo-600 num"><?= number_format($kpi['armadores_activos']) ?></div>
-    </div>
-</div>
 
-<!-- TÍTULO PRINCIPAL Y BOTONES -->
-<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6 bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
-    <div><h2 class="text-2xl font-black text-slate-900"><?= $titulo_semana ?></h2></div>
-    <?php if (!$es_armador): ?>
-    <div class="flex items-center gap-2">
-        <a href="exportar_produccion_excel.php?<?= http_build_query($_GET) ?>" target="_blank" class="inline-flex items-center justify-center gap-2 px-5 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm rounded-xl shadow-sm transition shrink-0">
-            <i class="fa-solid fa-file-excel"></i> Descargar Excel
-        </a>
-        <button onclick="abrirModalProduccion()" class="inline-flex items-center justify-center gap-2 px-5 py-3 bg-pink-600 hover:bg-pink-700 text-white font-bold text-sm rounded-xl shadow-sm transition shrink-0">
-            <i class="fa-solid fa-plus"></i> Nueva asignación
-        </button>
+    <div class="grid gap-2.5 mt-3 pt-3 border-t border-slate-100" style="grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));">
+        <div class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between gap-2">
+            <div>
+                <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Pendientes</div>
+                <div class="text-[11px] font-semibold text-slate-500"><?= number_format($kpi['piezas_pendientes']) ?> pzas</div>
+            </div>
+            <div class="text-lg font-black text-amber-600 num"><?= number_format($kpi['pendientes']) ?></div>
+        </div>
+        <div class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between gap-2">
+            <div>
+                <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Urgentes</div>
+                <div class="text-[11px] font-semibold text-red-400"><?= number_format($kpi['piezas_urgentes']) ?> pzas</div>
+            </div>
+            <div class="text-lg font-black text-red-600 num"><?= number_format($kpi['urgentes']) ?></div>
+        </div>
+        <div class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between gap-2">
+            <div>
+                <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Completadas</div>
+                <div class="text-[11px] font-semibold text-emerald-600"><?= number_format($kpi['piezas_completadas_semana']) ?> pzas</div>
+            </div>
+            <div class="text-lg font-black text-emerald-600 num"><?= number_format($kpi['completadas_semana']) ?></div>
+        </div>
+        <div class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between gap-2">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Armadores Activos</div>
+            <div class="text-lg font-black num" style="color:#6a0973;"><?= number_format($kpi['armadores_activos']) ?></div>
+        </div>
     </div>
-    <?php endif; ?>
 </div>
 
 <!-- FILTROS -->
