@@ -9,7 +9,7 @@ session_set_cookie_params([
     'httponly' => true,
     'samesite' => 'Lax',
 ]);
-session_start();
+require_once __DIR__ . '/admin_v2/includes/session_init.php';
 
 // Detectar desde dónde vino el usuario
 $volver_v2 = (($_GET['volver'] ?? '') === 'admin_v2');

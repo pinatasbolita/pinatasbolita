@@ -1,5 +1,5 @@
 <?php
-session_start();
+require_once __DIR__ . '/admin_v2/includes/session_init.php';
 
 // Generamos los números aleatorios de la CAPTCHA de Contacto en el servidor
 // random_int() es criptográficamente seguro (a diferencia de rand())

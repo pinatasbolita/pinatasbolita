@@ -5,7 +5,7 @@ error_reporting(E_ALL);
 ini_set('display_errors', 0);
 ini_set('log_errors', 1);
 
-session_start();
+require_once __DIR__ . '/admin_v2/includes/session_init.php';
 
 // 1) Verificar sesión
 if (!isset($_SESSION['admin_logueado']) || $_SESSION['admin_logueado'] !== true) {

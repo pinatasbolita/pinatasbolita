@@ -1,5 +1,5 @@
 <?php
-session_start();
+require_once __DIR__ . '/admin_v2/includes/session_init.php';
 if (!isset($_SESSION['admin_logueado']) || $_SESSION['admin_logueado'] !== true
     || ($_SESSION['admin_rol'] ?? '') !== 'superadmin') {
     header("Location: login_admin.php");

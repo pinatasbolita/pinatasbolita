@@ -1,5 +1,5 @@
 <?php
-session_start();
+require_once __DIR__ . '/admin_v2/includes/session_init.php';
 header('Content-Type: application/json; charset=utf-8');
 
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
