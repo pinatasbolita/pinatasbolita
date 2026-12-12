@@ -125,9 +125,16 @@ $sql_semanal = "
            COUNT(*) AS total_ventas,
            COALESCE(SUM(v.total_piezas), 0) AS total_piezas,
            COALESCE(SUM(v.precio_de_venta), 0) AS total_monto,
+           COALESCE(SUM(pr_sum.cobrado), 0) AS total_cobrado,
            COUNT(DISTINCT v.cliente_id) AS total_clientes
     FROM ventas v
     LEFT JOIN clientes c ON v.cliente_id = c.id
+    LEFT JOIN (
+        SELECT venta_id, SUM(monto) AS cobrado
+        FROM pagos_recibidos
+        WHERE deleted_at IS NULL
+        GROUP BY venta_id
+    ) pr_sum ON pr_sum.venta_id = v.id
     $where_sql
     GROUP BY semana_inicio
 ";
