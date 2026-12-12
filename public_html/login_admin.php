@@ -4,17 +4,19 @@
 ini_set('session.use_strict_mode', '1');
 ini_set('session.use_only_cookies', '1');
 ini_set('session.cookie_httponly', '1');
+ini_set('session.gc_maxlifetime', '28800');
+ini_set('session.save_path', '/home/pinatasb/tmp_sessions');
 
 // Enrutar error_log fuera del web root
 ini_set('error_log', '/home/pinatasb/logs/php_errors.log');
 
 session_set_cookie_params([
-    'lifetime' => 0,
+    'lifetime' => 28800,
     'path'     => '/',
     'domain'   => '',
     'secure'   => true,
     'httponly' => true,
-    'samesite' => 'Strict',
+    'samesite' => 'Lax',
 ]);
 
 session_start();

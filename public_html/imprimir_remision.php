@@ -1,4 +1,14 @@
 <?php
+ini_set('session.gc_maxlifetime', '28800');
+ini_set('session.save_path', '/home/pinatasb/tmp_sessions');
+session_set_cookie_params([
+    'lifetime' => 28800,
+    'path'     => '/',
+    'domain'   => '',
+    'secure'   => true,
+    'httponly' => true,
+    'samesite' => 'Lax',
+]);
 session_start();
 
 // Detectar desde dónde vino el usuario
