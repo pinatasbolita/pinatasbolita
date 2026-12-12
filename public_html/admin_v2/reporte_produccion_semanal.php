@@ -178,9 +178,32 @@ if ($es_excel) {
     .firma-linea { width: 220px; border-top: 1px solid #94a3b8; text-align: center; padding-top: 4px; font-weight: 700; color: #475569; }
 
     @media print {
-        body { padding: 0; }
+        @page { size: portrait; margin: 6mm 7mm; }
+        body { padding: 0; font-size: 9.5px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
         .no-print { display: none !important; }
-        @page { size: landscape; margin: 10mm; }
+        .hoja { max-width: 100%; }
+        .doc-header { padding-bottom: 6px; margin-bottom: 8px; border-bottom-width: 2px; }
+        .doc-brand img { height: 32px; }
+        .doc-brand-title { font-size: 14px; }
+        .doc-brand-sub { font-size: 9px; }
+        .doc-meta-sem { font-size: 12px; }
+        .doc-meta-fecha { font-size: 9px; }
+        .kpi-grid { margin: 0 -6px 8px -6px; border-spacing: 6px 0; }
+        .kpi-card { padding: 5px 8px; border-radius: 6px; }
+        .kpi-lbl { font-size: 8px; }
+        .kpi-val { font-size: 13px; margin-top: 1px; }
+        table.reporte th, table.reporte td { padding: 2.5px 5px; line-height: 1.15; }
+        .arm-hdr { padding: 4px 6px !important; }
+        .arm-name { font-size: 11.5px; }
+        .arm-obj-pill { font-size: 9px; padding: 1px 5px; }
+        .banda-dia, .banda-finde { padding: 3px 6px !important; font-size: 9.5px; }
+        .col-hdr { font-size: 8.5px; }
+        .pill { padding: 1px 5px; font-size: 8.5px; }
+        .cierre-val { font-size: 10.5px; }
+        .bar-wrap { height: 4px; margin-top: 2px; }
+        .doc-footer { margin-top: 10px; padding-top: 6px; font-size: 9px; }
+        .firma-linea { width: 170px; }
+        tr { page-break-inside: avoid; }
     }
 </style>
 </head>
