@@ -577,9 +577,9 @@ $motivo_cfg = [
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
         <!-- Columna 1: Por Demanda -->
         <div class="border border-slate-200 rounded-xl overflow-hidden">
-            <div class="px-3.5 py-2.5 text-xs font-black text-white flex justify-between items-center" style="background-color:#D90D98;">
-                <span>1. Por Demanda (Pedidos)</span>
-                <span><?= count($sug_demanda) ?></span>
+            <div class="px-3.5 py-2.5 text-xs font-black text-white flex justify-between items-center" style="background-color:#D90D98; padding: 10px 16px; display: flex; align-items: center; justify-content: space-between; gap: 10px;">
+                    <span>1. Por Demanda (Pedidos)</span>
+                    <span style="background: rgba(255,255,255,0.22); color: #ffffff; padding: 2px 10px; border-radius: 999px; font-size: 11px; font-weight: 800; white-space: nowrap;"><?= count($sug_demanda) ?></span>
             </div>
             <div class="divide-y divide-slate-100 max-h-72 overflow-y-auto">
                 <?php if (empty($sug_demanda)): ?>
@@ -603,9 +603,9 @@ $motivo_cfg = [
 
         <!-- Columna 2: Stock 0 + Alta Rotación -->
         <div class="border border-slate-200 rounded-xl overflow-hidden">
-            <div class="px-3.5 py-2.5 text-xs font-black text-white flex justify-between items-center" style="background-color:#09cddb;">
-                <span>2. Stock 0 · Alta Rotación</span>
-                <span><?= count($sug_stock0) ?></span>
+            <div class="px-3.5 py-2.5 text-xs font-black text-white flex justify-between items-center" style="background-color:#09cddb; padding: 10px 16px; display: flex; align-items: center; justify-content: space-between; gap: 10px;">
+                    <span>2. Stock 0 · Alta Rotación</span>
+                    <span style="background: rgba(255,255,255,0.22); color: #ffffff; padding: 2px 10px; border-radius: 999px; font-size: 11px; font-weight: 800; white-space: nowrap;"><?= count($sug_stock0) ?></span>
             </div>
             <div class="divide-y divide-slate-100 max-h-72 overflow-y-auto">
                 <?php if (empty($sug_stock0)): ?>
@@ -631,9 +631,9 @@ $motivo_cfg = [
 
         <!-- Columna 3: Resurtido General -->
         <div class="border border-slate-200 rounded-xl overflow-hidden">
-            <div class="px-3.5 py-2.5 text-xs font-black text-white flex justify-between items-center" style="background-color:#6a0973;">
-                <span>3. Resurtido (Stock 1–2)</span>
-                <span><?= count($sug_resurtido) ?></span>
+            <div class="px-3.5 py-2.5 text-xs font-black text-white flex justify-between items-center" style="background-color:#6a0973; padding: 10px 16px; display: flex; align-items: center; justify-content: space-between; gap: 10px;">
+                    <span>3. Resurtido (Stock 1–2)</span>
+                    <span style="background: rgba(255,255,255,0.22); color: #ffffff; padding: 2px 10px; border-radius: 999px; font-size: 11px; font-weight: 800; white-space: nowrap;"><?= count($sug_resurtido) ?></span>
             </div>
             <div class="divide-y divide-slate-100 max-h-72 overflow-y-auto">
                 <?php if (empty($sug_resurtido)): ?>
