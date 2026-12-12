@@ -384,6 +384,8 @@ elseif ($fecha_f === 'rango' && ($fecha_inicio !== '' || $fecha_fin !== '')) {
 <!-- FILTROS -->
 <form method="GET" action="index.php" class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 mb-5">
     <input type="hidden" name="modulo" value="produccion">
+        <input type="hidden" name="vista" value="detallada">
+        <?php if (!empty($_GET['semana'])): ?><input type="hidden" name="semana" value="<?= htmlspecialchars($_GET['semana']) ?>"><?php endif; ?>
     <input type="hidden" name="prioridad" id="filtro-prior" value="<?= htmlspecialchars($prior_f) ?>">
     <div class="flex flex-wrap gap-2 mb-3">
         <?php $chips_prio = [['', 'Todas', 'bg-slate-800 text-white', 'bg-slate-100 text-slate-700 hover:bg-slate-200'], ['Urgente', 'Urgentes', 'bg-red-600 text-white', 'bg-red-50 text-red-700 hover:bg-red-100'], ['Normal', 'Normales', 'bg-blue-600 text-white', 'bg-blue-50 text-blue-700 hover:bg-blue-100']]; foreach ($chips_prio as $c): $val = $c[0]; $lbl = $c[1]; $activo = ($prior_f === $val); ?>
@@ -431,7 +433,7 @@ elseif ($fecha_f === 'rango' && ($fecha_inicio !== '' || $fecha_fin !== '')) {
         </div>
     </div>
     <div class="flex justify-end gap-2 mt-3">
-        <a href="index.php?modulo=produccion" class="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-lg transition">Limpiar</a>
+        <a href="index.php?modulo=produccion&vista=detallada" class="px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-lg transition">Limpiar</a>
         <button type="submit" class="px-4 py-2 bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs rounded-lg transition"><i class="fa-solid fa-magnifying-glass"></i> Filtrar</button>
     </div>
 </form>
