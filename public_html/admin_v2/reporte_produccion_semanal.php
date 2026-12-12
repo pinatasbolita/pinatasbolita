@@ -177,8 +177,8 @@ if ($es_excel) {
     .doc-footer { margin-top: 24px; padding-top: 12px; border-top: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: flex-end; color: #64748b; font-size: 11px; }
     .firma-linea { width: 220px; border-top: 1px solid #94a3b8; text-align: center; padding-top: 4px; font-weight: 700; color: #475569; }
 
+    @page { size: letter portrait; margin: 6mm 7mm; }
     @media print {
-        @page { size: portrait; margin: 6mm 7mm; }
         body { padding: 0; font-size: 9.5px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
         .no-print { display: none !important; }
         .hoja { max-width: 100%; }
