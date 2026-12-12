@@ -597,14 +597,19 @@ $tabs_estado = [
 <?php if (!empty($resumen_semanal_pedidos)): ?>
 <?php $_meses_ped = [1=>'Ene',2=>'Feb',3=>'Mar',4=>'Abr',5=>'May',6=>'Jun',7=>'Jul',8=>'Ago',9=>'Sep',10=>'Oct',11=>'Nov',12=>'Dic']; ?>
 <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden mb-5">
-    <div class="px-5 py-3 border-b border-slate-100 flex items-center justify-between">
+    <button type="button"
+            onclick="const b=document.getElementById('resumen-semanal-pedidos-body'); const i=document.getElementById('resumen-semanal-pedidos-ico'); b.classList.toggle('hidden'); i.classList.toggle('rotate-180');"
+            class="w-full px-5 py-3 flex items-center justify-between hover:bg-slate-50 transition cursor-pointer text-left">
         <div class="flex items-center gap-2 font-black text-xs uppercase tracking-wider" style="color:#6a0973;">
             <i class="fa-regular fa-calendar-days"></i>
             <span>Resumen semanal de pedidos</span>
         </div>
-        <span class="text-[11px] text-slate-400">Últimas <?= count($resumen_semanal_pedidos) ?> semanas (según filtros)</span>
-    </div>
-    <div class="overflow-x-auto">
+        <div class="flex items-center gap-2.5">
+            <span class="text-[11px] text-slate-400">Últimas <?= count($resumen_semanal_pedidos) ?> semanas (clic para ver)</span>
+            <i id="resumen-semanal-pedidos-ico" class="fa-solid fa-chevron-down text-xs text-slate-400 transition-transform duration-200"></i>
+        </div>
+    </button>
+    <div id="resumen-semanal-pedidos-body" class="overflow-x-auto hidden border-t border-slate-100">
         <table class="w-full text-xs text-left">
             <thead class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-400 uppercase tracking-wider">
                 <tr>
