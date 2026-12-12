@@ -280,20 +280,20 @@ $motivo_cfg = [
     </div>
 
     <?php if ($puede_editar): ?>
-    <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mt-4 pt-4 border-t border-slate-100">
-        <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+    <div class="grid gap-2.5 mt-3 pt-3 border-t border-slate-100" style="grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));">
+        <div class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between gap-2">
             <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Objetivo de la Semana</div>
             <div class="text-lg font-black text-slate-900 num"><?= number_format($taller_meta) ?> pzas</div>
         </div>
-        <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+        <div class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between gap-2">
             <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Asignado</div>
             <div class="text-lg font-black text-slate-900 num"><?= number_format($taller_asignado) ?> pzas</div>
         </div>
-        <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+        <div class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between gap-2">
             <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Logrado (Completado)</div>
             <div class="text-lg font-black text-emerald-600 num"><?= number_format($taller_logrado) ?> pzas</div>
         </div>
-        <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+        <div class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between gap-2">
             <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Cumplimiento Global</div>
             <div class="text-lg font-black num" style="color:#D90D98;"><?= $taller_pct ?>%</div>
         </div>
