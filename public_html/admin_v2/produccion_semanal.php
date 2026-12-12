@@ -319,6 +319,23 @@ $motivo_cfg = [
     $dif_ritmo    = $mi_st['logrado'] - $esperado_hoy;
     $mi_logrado   = intval($mi_st['logrado']);
     $mi_pct_sem   = min(100, (int)round(($mi_logrado / max(1, $mi_meta)) * 100));
+    $mi_asig_hoy = 0;
+    $mi_pend_ant = 0;
+    $stmt_mi = $conexion->prepare("
+        SELECT
+            COALESCE(SUM(CASE WHEN DATE(fecha_asignacion) = ? THEN cantidad ELSE 0 END), 0) AS asig_hoy,
+            COALESCE(SUM(CASE WHEN DATE(fecha_asignacion) < ? AND estatus <> 'Completado' THEN cantidad ELSE 0 END), 0) AS pend_ant
+        FROM produccion_asignaciones
+        WHERE usuario_id = ? AND deleted_at IS NULL
+    ");
+    if ($stmt_mi) {
+        $stmt_mi->bind_param('ssi', $hoy_ymd, $hoy_ymd, $mi_id);
+        $stmt_mi->execute();
+        $r_mi = $stmt_mi->get_result()->fetch_assoc();
+        $mi_asig_hoy = intval($r_mi['asig_hoy'] ?? 0);
+        $mi_pend_ant = intval($r_mi['pend_ant'] ?? 0);
+        $stmt_mi->close();
+    }
 ?>
 <!-- ═══ PANEL MOTIVACIONAL PRIVADO DEL ARMADOR ═══ -->
 <div class="bg-white p-5 rounded-2xl shadow-sm border-2 mb-5" style="border-color:#09cddb;">
@@ -329,7 +346,16 @@ $motivo_cfg = [
                 Tu objetivo de la semana es <span style="color:#6a0973;"><?= number_format($mi_meta) ?></span> piñatas; llevas de avance <span class="text-emerald-600"><?= number_format($mi_logrado) ?></span> piezas terminadas (<span style="color:#D90D98;"><?= $mi_pct_sem ?>%</span> de avance en relación al objetivo).
             </h3>
             <p class="text-xs md:text-sm text-slate-600 font-semibold mt-1">
-                Te presento el detalle de piñatas que tienes asignadas por día. El día de hoy tu objetivo es de <span class="font-black" style="color:#6a0973;"><?= number_format($mi_diaria) ?> piñatas</span>.
+                Te presento el detalle de piñatas que tienes asignadas por día. El día de hoy tu objetivo es de <span class="font-black" style="color:#6a0973;"><?= number_format($mi_asig_hoy) ?> piñatas</span>.
+                <?php if ($mi_pend_ant > 0): ?>
+                    <span class="inline-flex items-center gap-1 ml-1 px-2 py-0.5 rounded-md text-xs font-black bg-red-100 text-red-700">
+                        <i class="fa-solid fa-triangle-exclamation"></i> Tienes <?= number_format($mi_pend_ant) ?> piñatas pendientes de días anteriores
+                    </span>
+                <?php else: ?>
+                    <span class="inline-flex items-center gap-1 ml-1 px-2 py-0.5 rounded-md text-xs font-bold bg-emerald-100 text-emerald-700">
+                        <i class="fa-solid fa-circle-check"></i> Sin pendientes de días anteriores
+                    </span>
+                <?php endif; ?>
             </p>
             <div class="mt-2.5 flex items-center gap-3">
                 <div class="flex-1 h-3 bg-slate-100 rounded-full overflow-hidden">
