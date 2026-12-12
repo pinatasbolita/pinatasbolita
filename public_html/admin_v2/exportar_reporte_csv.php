@@ -1,6 +1,6 @@
 <?php
 if (session_status() === PHP_SESSION_NONE) {
-    session_start();
+    require_once __DIR__ . '/includes/session_init.php';
 }
 foreach (['conexion.php', '../conexion.php', 'config/conexion.php', 'includes/conexion.php'] as $p) {
     if (file_exists(__DIR__ . '/' . $p)) {

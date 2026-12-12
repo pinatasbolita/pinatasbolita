@@ -2,7 +2,7 @@
 // admin_v2/exportar_finanzas_csv.php
 // Exporta el reporte Finanzas a CSV con 4 secciones
 
-session_start();
+require_once __DIR__ . '/includes/session_init.php';
 
 if (!isset($_SESSION['admin_logueado']) || $_SESSION['admin_logueado'] !== true) {
     http_response_code(401); die('No autorizado.');
