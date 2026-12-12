@@ -429,7 +429,7 @@ $error = $_GET['error'] ?? '';
 
                         if ($_sem_key !== $_semana_actual):
                             $_semana_actual = $_sem_key;
-                            $_rs = $resumen_semanal[$_sem_key] ?? ['total_ventas'=>0, 'total_piezas'=>0, 'total_monto'=>0, 'total_clientes'=>0];
+                            $_rs = $resumen_semanal[$_sem_key] ?? ['total_ventas'=>0, 'total_piezas'=>0, 'total_monto'=>0, 'total_cobrado'=>0, 'total_clientes'=>0];
                             $_m_lun = $_meses_es[(int)date('n', $_lun)];
                             $_m_dom = $_meses_es[(int)date('n', $_dom)];
                             $_rango_sem = (date('n', $_lun) === date('n', $_dom))
@@ -455,6 +455,10 @@ $error = $_GET['error'] ?? '';
                                         <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-700 font-semibold">
                                             <i class="fa-solid fa-users text-slate-400"></i>
                                             <?= number_format((int)$_rs['total_clientes']) ?> <?= ((int)$_rs['total_clientes'] === 1 ? 'cliente' : 'clientes') ?>
+                                        </span>
+                                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 font-bold" title="Cobrado de esta semana">
+                                            <i class="fa-solid fa-circle-check text-emerald-600"></i>
+                                            Cobrado $<?= number_format((float)$_rs['total_cobrado'], 0) ?>
                                         </span>
                                         <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-white font-bold" style="background-color:#6a0973;">
                                             $<?= number_format((float)$_rs['total_monto'], 0) ?>
