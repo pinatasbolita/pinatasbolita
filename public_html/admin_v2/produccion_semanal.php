@@ -348,12 +348,12 @@ $motivo_cfg = [
             <p class="text-xs md:text-sm text-slate-600 font-semibold mt-1">
                 Te presento el detalle de piñatas que tienes asignadas por día. El día de hoy tu objetivo es de <span class="font-black" style="color:#6a0973;"><?= number_format($mi_asig_hoy) ?> piñatas</span>.
                 <?php if ($mi_pend_ant > 0): ?>
-                    <span class="inline-flex items-center gap-1 ml-1 px-2 py-0.5 rounded-md text-xs font-black bg-red-100 text-red-700">
-                        <i class="fa-solid fa-triangle-exclamation"></i> Tienes <?= number_format($mi_pend_ant) ?> piñatas pendientes de días anteriores
-                    </span>
+                    <div class="mt-2 px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-50 border border-amber-200 text-amber-800">
+                        <i class="fa-solid fa-circle-info mr-1"></i> Debes revisar con tu coordinador para completar las tareas que ya se han terminado, ya que al parecer tienes <strong><?= number_format($mi_pend_ant) ?> piñatas</strong> asignadas sin marcar como tarea completada.
+                    </div>
                 <?php else: ?>
                     <span class="inline-flex items-center gap-1 ml-1 px-2 py-0.5 rounded-md text-xs font-bold bg-emerald-100 text-emerald-700">
-                        <i class="fa-solid fa-circle-check"></i> Sin pendientes de días anteriores
+                        <i class="fa-solid fa-circle-check"></i> Sin tareas pendientes de días anteriores
                     </span>
                 <?php endif; ?>
             </p>
