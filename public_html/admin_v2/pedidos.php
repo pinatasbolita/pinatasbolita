@@ -128,6 +128,33 @@ if (!$es_vista_nuevo) {
         $stmt_list->execute();
         $pedidos_res = $stmt_list->get_result();
         $total_pedidos_mostrados = $pedidos_res->num_rows;
+
+        // ─── Resumen semanal de pedidos (respeta filtros activos) ───
+        $resumen_semanal_pedidos = [];
+        $sql_sem_ped = "
+            SELECT DATE_SUB(DATE(p.fecha_pedido), INTERVAL WEEKDAY(p.fecha_pedido) DAY) AS semana_inicio,
+                   COUNT(*) AS total_pedidos,
+                   COALESCE(SUM(p.total_piezas), 0) AS total_piezas,
+                   COALESCE(SUM(p.total_entregadas), 0) AS total_entregadas,
+                   COALESCE(SUM(p.total_pendientes), 0) AS total_pendientes,
+                   COUNT(DISTINCT p.cliente_id) AS total_clientes
+            FROM pedidos p
+            LEFT JOIN clientes c ON p.cliente_id = c.id
+            WHERE " . implode(" AND ", $where) . "
+            GROUP BY semana_inicio
+            ORDER BY semana_inicio DESC
+            LIMIT 8
+        ";
+        $stmt_sem_ped = $conexion->prepare($sql_sem_ped);
+        if (!empty($params)) {
+            $stmt_sem_ped->bind_param($types, ...$params);
+        }
+        $stmt_sem_ped->execute();
+        $res_sem_ped = $stmt_sem_ped->get_result();
+        while ($rsp = $res_sem_ped->fetch_assoc()) {
+            $resumen_semanal_pedidos[] = $rsp;
+        }
+        $stmt_sem_ped->close();
     } else {
         $sql_dem = "
             SELECT
@@ -567,6 +594,58 @@ $tabs_estado = [
     <?php endforeach; ?>
 </div>
 
+<?php if (!empty($resumen_semanal_pedidos)): ?>
+<?php $_meses_ped = [1=>'Ene',2=>'Feb',3=>'Mar',4=>'Abr',5=>'May',6=>'Jun',7=>'Jul',8=>'Ago',9=>'Sep',10=>'Oct',11=>'Nov',12=>'Dic']; ?>
+<div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden mb-5">
+    <div class="px-5 py-3 border-b border-slate-100 flex items-center justify-between">
+        <div class="flex items-center gap-2 font-black text-xs uppercase tracking-wider" style="color:#6a0973;">
+            <i class="fa-regular fa-calendar-days"></i>
+            <span>Resumen semanal de pedidos</span>
+        </div>
+        <span class="text-[11px] text-slate-400">Últimas <?= count($resumen_semanal_pedidos) ?> semanas (según filtros)</span>
+    </div>
+    <div class="overflow-x-auto">
+        <table class="w-full text-xs text-left">
+            <thead class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+                <tr>
+                    <th class="px-5 py-2.5">Semana</th>
+                    <th class="px-4 py-2.5 text-center">Pedidos</th>
+                    <th class="px-4 py-2.5 text-center">Piezas</th>
+                    <th class="px-4 py-2.5 text-center">Entregadas / Pend.</th>
+                    <th class="px-5 py-2.5 text-center">Clientes</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+                <?php foreach ($resumen_semanal_pedidos as $rsp):
+                    $_lun = strtotime($rsp['semana_inicio']);
+                    $_dom = strtotime('+6 days', $_lun);
+                    $_m_l = $_meses_ped[(int)date('n', $_lun)];
+                    $_m_d = $_meses_ped[(int)date('n', $_dom)];
+                    $_rango = (date('n', $_lun) === date('n', $_dom))
+                        ? date('j', $_lun) . ' al ' . date('j', $_dom) . ' ' . $_m_d . ' ' . date('Y', $_dom)
+                        : date('j', $_lun) . ' ' . $_m_l . ' al ' . date('j', $_dom) . ' ' . $_m_d . ' ' . date('Y', $_dom);
+                ?>
+                <tr class="hover:bg-slate-50/70">
+                    <td class="px-5 py-2.5 font-bold text-slate-800"><?= htmlspecialchars($_rango) ?></td>
+                    <td class="px-4 py-2.5 text-center font-semibold text-slate-700"><?= number_format((int)$rsp['total_pedidos']) ?></td>
+                    <td class="px-4 py-2.5 text-center">
+                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-lg text-white font-bold" style="background-color:#6a0973;">
+                            <?= number_format((int)$rsp['total_piezas']) ?> pzas
+                        </span>
+                    </td>
+                    <td class="px-4 py-2.5 text-center text-slate-600">
+                        <span class="font-semibold text-emerald-700"><?= number_format((int)$rsp['total_entregadas']) ?></span>
+                        <span class="text-slate-300 mx-1">/</span>
+                        <span class="font-semibold text-amber-600"><?= number_format((int)$rsp['total_pendientes']) ?></span>
+                    </td>
+                    <td class="px-5 py-2.5 text-center font-semibold text-slate-700"><?= number_format((int)$rsp['total_clientes']) ?></td>
+                </tr>
+                <?php endforeach; ?>
+            </tbody>
+        </table>
+    </div>
+</div>
+<?php endif; ?>
 <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
     <div class="overflow-x-auto">
         <table class="w-full text-sm text-left">
