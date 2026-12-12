@@ -118,6 +118,37 @@ $stmt->execute();
 $resultado_ventas = $stmt->get_result();
 $stmt->close();
 
+// ─── Resumen semanal (respeta filtros activos, sin corte de paginación) ──
+$resumen_semanal = [];
+$sql_semanal = "
+    SELECT DATE_SUB(DATE(v.fecha_venta), INTERVAL WEEKDAY(v.fecha_venta) DAY) AS semana_inicio,
+           COUNT(*) AS total_ventas,
+           COALESCE(SUM(v.total_piezas), 0) AS total_piezas,
+           COALESCE(SUM(v.precio_de_venta), 0) AS total_monto,
+           COUNT(DISTINCT v.cliente_id) AS total_clientes
+    FROM ventas v
+    LEFT JOIN clientes c ON v.cliente_id = c.id
+    $where_sql
+    GROUP BY semana_inicio
+";
+if ($params) {
+    $stmt_sem = $conexion->prepare($sql_semanal);
+    $stmt_sem->bind_param($types, ...$params);
+    $stmt_sem->execute();
+    $res_sem = $stmt_sem->get_result();
+    while ($rs = $res_sem->fetch_assoc()) {
+        $resumen_semanal[$rs['semana_inicio']] = $rs;
+    }
+    $stmt_sem->close();
+} else {
+    $res_sem = $conexion->query($sql_semanal);
+    if ($res_sem) {
+        while ($rs = $res_sem->fetch_assoc()) {
+            $resumen_semanal[$rs['semana_inicio']] = $rs;
+        }
+    }
+}
+
 // ─── KPIs del día + Semana/Mes con comparativos ────────────
 $kpi = [
     'hoy'     => ['total_hoy'=>0, 'monto_hoy'=>0, 'piezas_hoy'=>0],
@@ -386,7 +417,53 @@ $error = $_GET['error'] ?? '';
             </thead>
             <tbody class="divide-y divide-slate-100">
                 <?php if ($resultado_ventas && $resultado_ventas->num_rows > 0): ?>
-                    <?php while ($v = $resultado_ventas->fetch_assoc()): ?>
+                    <?php
+                    $_semana_actual = null;
+                    $_meses_es = [1=>'Ene',2=>'Feb',3=>'Mar',4=>'Abr',5=>'May',6=>'Jun',7=>'Jul',8=>'Ago',9=>'Sep',10=>'Oct',11=>'Nov',12=>'Dic'];
+                    while ($v = $resultado_ventas->fetch_assoc()):
+                        $_ts_v = strtotime($v['fecha_venta']);
+                        $_dow  = (int)date('N', $_ts_v);
+                        $_lun  = strtotime('-' . ($_dow - 1) . ' days', strtotime(date('Y-m-d', $_ts_v)));
+                        $_dom  = strtotime('+6 days', $_lun);
+                        $_sem_key = date('Y-m-d', $_lun);
+
+                        if ($_sem_key !== $_semana_actual):
+                            $_semana_actual = $_sem_key;
+                            $_rs = $resumen_semanal[$_sem_key] ?? ['total_ventas'=>0, 'total_piezas'=>0, 'total_monto'=>0, 'total_clientes'=>0];
+                            $_m_lun = $_meses_es[(int)date('n', $_lun)];
+                            $_m_dom = $_meses_es[(int)date('n', $_dom)];
+                            $_rango_sem = (date('n', $_lun) === date('n', $_dom))
+                                ? 'Semana del ' . date('j', $_lun) . ' al ' . date('j', $_dom) . ' ' . $_m_dom . ' ' . date('Y', $_dom)
+                                : 'Semana del ' . date('j', $_lun) . ' ' . $_m_lun . ' al ' . date('j', $_dom) . ' ' . $_m_dom . ' ' . date('Y', $_dom);
+                    ?>
+                        <tr class="bg-slate-100 border-y border-slate-200">
+                            <td colspan="7" class="px-4 py-2.5">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <div class="flex items-center gap-2 font-black text-xs uppercase tracking-wider" style="color:#6a0973;">
+                                        <i class="fa-regular fa-calendar-days"></i>
+                                        <span><?= htmlspecialchars($_rango_sem) ?></span>
+                                    </div>
+                                    <div class="flex flex-wrap items-center gap-2 text-xs">
+                                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-700 font-semibold">
+                                            <i class="fa-solid fa-receipt text-slate-400"></i>
+                                            <?= number_format((int)$_rs['total_ventas']) ?> <?= ((int)$_rs['total_ventas'] === 1 ? 'venta' : 'ventas') ?>
+                                        </span>
+                                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-700 font-semibold">
+                                            <i class="fa-solid fa-cubes text-slate-400"></i>
+                                            <?= number_format((int)$_rs['total_piezas']) ?> pzas
+                                        </span>
+                                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-700 font-semibold">
+                                            <i class="fa-solid fa-users text-slate-400"></i>
+                                            <?= number_format((int)$_rs['total_clientes']) ?> <?= ((int)$_rs['total_clientes'] === 1 ? 'cliente' : 'clientes') ?>
+                                        </span>
+                                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-white font-bold" style="background-color:#6a0973;">
+                                            $<?= number_format((float)$_rs['total_monto'], 0) ?>
+                                        </span>
+                                    </div>
+                                </div>
+                            </td>
+                        </tr>
+                    <?php endif; ?>
                         <tr class="hover:bg-slate-50 transition">
                             <td class="px-4 py-3 font-semibold text-slate-800">
                                 <?= htmlspecialchars($v['nombre_cliente'] ?? '—') ?>
