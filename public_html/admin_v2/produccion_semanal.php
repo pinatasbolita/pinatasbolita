@@ -317,24 +317,25 @@ $motivo_cfg = [
     $dia_lab_hoy  = min(7, max(1, intval(date('N'))));
     $esperado_hoy = min($mi_meta, $mi_diaria * $dia_lab_hoy);
     $dif_ritmo    = $mi_st['logrado'] - $esperado_hoy;
+    $mi_logrado   = intval($mi_st['logrado']);
+    $mi_pct_sem   = min(100, (int)round(($mi_logrado / max(1, $mi_meta)) * 100));
 ?>
 <!-- ═══ PANEL MOTIVACIONAL PRIVADO DEL ARMADOR ═══ -->
 <div class="bg-white p-5 rounded-2xl shadow-sm border-2 mb-5" style="border-color:#09cddb;">
     <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div class="flex-1">
-            <div class="text-[11px] font-bold uppercase tracking-wider" style="color:#6a0973;">Tu Objetivo de Hoy</div>
-            <h3 class="text-lg md:text-xl font-black text-slate-900 mt-0.5">
-                <?php if ($mi_falta_hoy === 0): ?>
-                    ¡Objetivo diario cumplido! Llevas <?= $mi_hoy ?> piezas hoy.
-                <?php else: ?>
-                    Llevas <?= $mi_hoy ?> de <?= $mi_diaria ?> piezas hoy — te faltan solo <span style="color:#D90D98;"><?= $mi_falta_hoy ?></span> para cerrar al 100%
-                <?php endif; ?>
+            <div class="text-[11px] font-bold uppercase tracking-wider" style="color:#6a0973;">Tu Avance Semanal</div>
+            <h3 class="text-base md:text-lg font-black text-slate-900 mt-1 leading-snug">
+                Tu objetivo de la semana es <span style="color:#6a0973;"><?= number_format($mi_meta) ?></span> piñatas; llevas de avance <span class="text-emerald-600"><?= number_format($mi_logrado) ?></span> piezas terminadas (<span style="color:#D90D98;"><?= $mi_pct_sem ?>%</span> de avance en relación al objetivo).
             </h3>
+            <p class="text-xs md:text-sm text-slate-600 font-semibold mt-1">
+                Te presento el detalle de piñatas que tienes asignadas por día. El día de hoy tu objetivo es de <span class="font-black" style="color:#6a0973;"><?= number_format($mi_diaria) ?> piñatas</span>.
+            </p>
             <div class="mt-2.5 flex items-center gap-3">
                 <div class="flex-1 h-3 bg-slate-100 rounded-full overflow-hidden">
-                    <div class="h-full rounded-full transition-all" style="width:<?= $mi_pct_hoy ?>%; background-color:<?= $mi_falta_hoy === 0 ? '#10b981' : '#D90D98' ?>;"></div>
+                    <div class="h-full rounded-full transition-all" style="width:<?= $mi_pct_sem ?>%; background-color:<?= $mi_pct_sem >= 100 ? '#10b981' : '#D90D98' ?>;"></div>
                 </div>
-                <span class="text-sm font-black text-slate-800 num"><?= $mi_pct_hoy ?>%</span>
+                <span class="text-sm font-black text-slate-800 num"><?= $mi_pct_sem ?>%</span>
             </div>
         </div>
         <div class="flex flex-wrap gap-3 shrink-0">
