@@ -856,9 +856,9 @@ $conexion->close();
                     </form>
                 </div>
             </div>
-
-            <div class="mt-16 pt-8 border-t border-slate-300 text-center text-xs flex flex-col sm:flex-row items-center justify-between gap-4">
-                <p class="text-[#6a0973] font-medium">&copy; 2026 Piñatas Bolita. Todos los derechos reservados.</p>
+            <div class="mt-16 pt-8 border-t border-slate-300 text-center text-xs flex flex-col items-center justify-center gap-1.5">
+                <p class="text-[#6a0973] font-medium">&copy; <?= date('Y') ?> Piñatas Bolita. Todos los derechos reservados.</p>
+                <p class="text-[#6a0973]/90">Página web desarrollada por <span class="font-bold">Comerbol</span>, para mayor información escriba a <a href="mailto:contacto@comerbol.com" class="font-bold text-pink-600 hover:underline">contacto@comerbol.com</a></p>
             </div>
         </div>
     </section>
