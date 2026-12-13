@@ -111,6 +111,9 @@
                             <span>Solo con faltante:</span>
                             <input type="checkbox" id="abcSoloFaltante" onchange="filtrarTablaABC()" class="w-4 h-4 text-pink-600 rounded focus:ring-pink-500">
                         </label>
+                        <button type="button" onclick="limpiarFiltrosABC()" title="Limpiar filtros" class="px-2.5 py-1.5 text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-lg transition flex items-center gap-1">
+                            <i class="fa-solid fa-eraser"></i> Limpiar
+                        </button>
                     </div>
                 </div>
                 <div class="overflow-x-auto">

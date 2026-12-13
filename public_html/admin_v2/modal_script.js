@@ -229,3 +229,17 @@ function exportarCSVABC() {
     const url = `reporte_abc_print.php?periodo=${periodo}&dias_cobertura=${diasCobertura}&excluir_pedidos_grandes=${excluirGrandes}&umbral_fijo=20&excluir_temporada=${excluirTemporada}&excluir_cliente_id=${excluirClienteId}&solo_faltante=${soloFaltante}&format=csv`;
     window.location.href = url;
 }
+
+
+// ─── Limpiar filtros del modal ──────────────────────────────────
+function limpiarFiltrosABC() {
+    const inputBuscar = document.getElementById('abcBuscarProducto');
+    const selectSeg = document.getElementById('abcFiltroSegmento');
+    const chkFaltante = document.getElementById('abcSoloFaltante');
+
+    if (inputBuscar) inputBuscar.value = '';
+    if (selectSeg) selectSeg.value = '';
+    if (chkFaltante) chkFaltante.checked = false;
+
+    filtrarTablaABC();
+}
