@@ -10,7 +10,7 @@
 require_once __DIR__ . '/../conexion.php';
 
 // ─── 1. Parámetros (mismos que el modal) ────────────────────────
-$periodo        = isset($_GET['periodo'])        ? (int)$_GET['periodo']        : 30;
+$periodo        = isset($_GET['periodo'])        ? (int)$_GET['periodo']        : 90;
 $dias_cobertura = isset($_GET['dias_cobertura']) ? (int)$_GET['dias_cobertura'] : 15;
 $excluir_grandes = isset($_GET['excluir_pedidos_grandes']) ? (int)$_GET['excluir_pedidos_grandes'] : 0;
 $umbral_fijo    = isset($_GET['umbral_fijo'])    ? (int)$_GET['umbral_fijo']    : 20;

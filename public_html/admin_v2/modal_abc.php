@@ -31,9 +31,9 @@
                     <span>Periodo de venta:</span>
                     <select id="abcPeriodo" class="border border-slate-300 rounded-lg px-3 py-1.5 text-sm focus:ring-2 focus:ring-pink-500 focus:border-pink-500">
                         <option value="15">15 días</option>
-                        <option value="30" selected>30 días</option>
+                        <option value="30">30 días</option>
                         <option value="60">60 días</option>
-                        <option value="90">90 días</option>
+                        <option value="90" selected>90 días</option>
                     </select>
                 </label>
 

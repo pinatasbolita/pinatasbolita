@@ -18,7 +18,7 @@ require_once __DIR__ . '/../conexion.php';
 header('Content-Type: application/json; charset=utf-8');
 
 // ─── 1. Parámetros ───────────────────────────────────────────────
-$periodo        = isset($_GET['periodo'])        ? (int)$_GET['periodo']        : 30;
+$periodo        = isset($_GET['periodo'])        ? (int)$_GET['periodo']        : 90;
 $dias_cobertura = isset($_GET['dias_cobertura']) ? (int)$_GET['dias_cobertura'] : 15;
 $factor_a       = isset($_GET['factor_a'])       ? (float)$_GET['factor_a']     : 1.5;
 $factor_b       = isset($_GET['factor_b'])       ? (float)$_GET['factor_b']     : 1.2;
@@ -41,7 +41,7 @@ $desde = $_GET['desde'] ?? '';
 $hasta = $_GET['hasta'] ?? '';
 
 // Validaciones mínimas
-if ($periodo < 1)        $periodo = 30;
+if ($periodo < 1)        $periodo = 90;
 if ($dias_cobertura < 1) $dias_cobertura = 15;
 if ($base_a < 1)         $base_a = 10;
 if ($base_b < 1)         $base_b = 5;
