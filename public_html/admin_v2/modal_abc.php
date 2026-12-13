@@ -99,6 +99,7 @@
                             <i class="fa-solid fa-magnifying-glass text-slate-400 text-xs absolute left-3 top-1/2 -translate-y-1/2"></i>
                             <input type="text" id="abcBuscarProducto" oninput="filtrarTablaABC()" placeholder="Buscar producto..." class="border border-slate-300 rounded-lg pl-8 pr-3 py-1.5 text-sm focus:ring-2 focus:ring-pink-500 focus:border-pink-500 w-56">
                         </div>
+                        <span id="abcContadorFiltrados" class="text-xs font-bold text-slate-600 bg-slate-100 border border-slate-200 px-2.5 py-1 rounded-full whitespace-nowrap"></span>
                         <select id="abcFiltroSegmento" onchange="filtrarTablaABC()" class="border border-slate-300 rounded-lg px-3 py-1.5 text-sm font-semibold text-slate-700 focus:ring-2 focus:ring-pink-500 focus:border-pink-500">
                             <option value="">Todos los segmentos</option>
                             <option value="A">Segmento A</option>

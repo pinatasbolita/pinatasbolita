@@ -161,10 +161,13 @@ function filtrarTablaABC() {
         : '';
     const segmentoSel = selectSeg ? selectSeg.value : '';
     const filas = document.querySelectorAll('#abcTablaBody tr');
+    let total = 0;
+    let visibles = 0;
 
     filas.forEach(fila => {
         const celdas = fila.querySelectorAll('td');
         if (celdas.length === 7) {
+            total++;
             const nombreTexto = celdas[0].textContent.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
             const accionTexto = celdas[6].textContent.trim();
             const segFila = fila.dataset.segmento || '';
@@ -174,9 +177,22 @@ function filtrarTablaABC() {
             const coincideSegmento = !segmentoSel || segFila === segmentoSel;
             const coincideFaltante = !soloFaltante || !esSuficiente;
 
-            fila.style.display = (coincideNombre && coincideSegmento && coincideFaltante) ? '' : 'none';
+            const mostrar = coincideNombre && coincideSegmento && coincideFaltante;
+            fila.style.display = mostrar ? '' : 'none';
+            if (mostrar) visibles++;
         }
     });
+
+    const badge = document.getElementById('abcContadorFiltrados');
+    if (badge) {
+        if (total === 0) {
+            badge.textContent = '0 productos';
+        } else if (visibles === total) {
+            badge.textContent = `${total} productos`;
+        } else {
+            badge.textContent = `Mostrando ${visibles} de ${total}`;
+        }
+    }
 }
 
 // ─── Imprimir / PDF ─────────────────────────────────────────────
