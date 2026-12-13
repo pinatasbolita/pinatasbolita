@@ -268,7 +268,7 @@ $conexion->close();
                     </p>
 
                     <p class="text-lg text-[#6a0973] font-medium leading-relaxed">
-                        Nuestra misión es ser el alma de tu celebración, ofreciendo diseños de personajes tradicionales más queridos hasta espectaculares colecciones de temporada...
+                        Nuestra misión es ser el alma de tu celebración, ofreciendo desde los diseños de personajes tradicionales más queridos hasta espectaculares colecciones de temporada...
                     </p>
                     <div class="pt-2 grid grid-cols-3 gap-4 text-center">
                         <div class="p-3 bg-white/40 backdrop-blur-sm rounded-xl border border-white/40 shadow-sm">
@@ -307,7 +307,7 @@ $conexion->close();
                         <p class="text-sm text-[#6a0973] font-medium"><strong class="text-[#D90D98]">Estructura Reforzada:</strong> base de papel kraft de alta resistencia y cartón reforzado que mantiene su forma y resiste la emoción del juego.</p>
                     </div>
                     <div class="p-4 bg-white/40 backdrop-blur-sm rounded-xl border border-white/40 shadow-sm">
-                        <p class="text-sm text-[#6a0973] font-medium"><strong class="text-[#D90D98]">Colores Vibrantes y Seguros:</strong> pinturas acrílicas-vinílicas de primera calidad, intensas y seguras para los niños.</p>
+                        <p class="text-sm text-[#6a0973] font-medium"><strong class="text-[#D90D98]">Colores Vibrantes y Seguros:</strong> pinturas acrílico-vinílicas de primera calidad, intensas y seguras para los niños.</p>
                     </div>
                     <div class="p-4 bg-white/40 backdrop-blur-sm rounded-xl border border-white/40 shadow-sm">
                         <p class="text-sm text-[#6a0973] font-medium"><strong class="text-[#D90D98]">Proceso Artesanal:</strong> pintura 100% manual aplicada con técnicas de precisión para un acabado perfecto y uniforme.</p>
@@ -782,7 +782,7 @@ $conexion->close();
                             </div>
                             <div>
                                 <p class="text-sm text-[#6a0973] font-bold">Ubicación en Querétaro</p>
-                                <p class="text-base text-pink-600 font-semibold">Calle Espiga #135, Colonia El Sol, Querétaro, Qro. CP. 76113</p>
+                                <p class="text-base text-pink-600 font-semibold">Calle Espiga #135, Colonia El Sol, Querétaro, Qro. C.P. 76113.</p>
                                 <div class="flex flex-wrap gap-2 mt-2">
                                     <a href="https://maps.app.goo.gl/9oYT8Xh7g8Y5AwXP9" target="_blank" rel="noopener noreferrer" class="text-xs font-bold text-pink-600 hover:underline flex items-center gap-1">
                                         <i class="fa-solid fa-map-location-dot"></i> Abrir en Google Maps
