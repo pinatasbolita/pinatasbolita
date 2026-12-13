@@ -371,7 +371,7 @@ if (!in_array($formato, ['carta', 'ticket'], true)) $formato = 'carta';
         <div class="flex flex-col sm:flex-row justify-between items-center sm:items-center border-b border-slate-200 pb-2 gap-2">
             
             <div class="flex flex-col items-center sm:items-start text-center sm:text-left w-full sm:w-auto leading-tight">
-                <img src="https://pinatasbolita.com/logo-pinatas-bolita-final.jpg" alt="Piñatas Bolita Logo" class="w-20 h-20 object-contain rounded-xl border border-slate-200 bg-white shadow-sm mb-1">
+                <img src="logo-pinatas-bolita.png" alt="Piñatas Bolita" class="h-14 w-auto object-contain mb-1">
                 <h1 class="text-[15px] font-bold text-[#D90D98] tracking-tight">Piñatas Artesanales Mexicanas</h1>
                 <p class="text-[11px] text-slate-500 font-semibold">www.pinatasbolita.com</p>
             </div>
