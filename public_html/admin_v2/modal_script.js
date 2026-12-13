@@ -176,7 +176,7 @@ function imprimirABC() {
     const excluirTemporada = document.getElementById('abcExcluirTemporada').checked ? 1 : 0;
     const excluirClienteId = document.getElementById('abcExcluirMaster').checked ? 17 : 0;
 
-    const url = `reporte_abc_print.php?periodo=${periodo}&dias_cobertura=${diasCobertura}&excluir_pedidos_grandes=${excluirGrandes}&umbral_fijo=20&excluir_temporada=${excluirTemporada}&excluir_cliente_id=${excluirClienteId}`;
+    const url = `reporte_abc_print.php?periodo=${periodo}&dias_cobertura=${diasCobertura}&excluir_pedidos_grandes=${excluirGrandes}&umbral_fijo=20&excluir_temporada=${excluirTemporada}&excluir_cliente_id=${excluirClienteId}&solo_faltante=${soloFaltante}`;
     window.open(url, '_blank');
 }
 

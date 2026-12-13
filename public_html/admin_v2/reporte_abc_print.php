@@ -18,6 +18,7 @@ $detectar_picos = isset($_GET['detectar_picos']) ? (int)$_GET['detectar_picos'] 
 $factor_iqr     = isset($_GET['factor_iqr'])     ? (float)$_GET['factor_iqr']   : 1.0;
 $excluir_cliente_id = isset($_GET['excluir_cliente_id']) ? (int)$_GET['excluir_cliente_id'] : 17;
 $excluir_temporada  = isset($_GET['excluir_temporada'])  ? (int)$_GET['excluir_temporada']  : 1;
+$solo_faltante      = isset($_GET['solo_faltante'])      ? (int)$_GET['solo_faltante']      : 0;
 
 // ─── 2. Hacer la misma consulta que el backend ──────────────────
 // (Llamamos al backend por HTTP y consumimos su JSON)
@@ -251,6 +252,7 @@ $segmentoColor = [
             <strong>Días de cobertura:</strong> <?= $dias_cobertura ?><br>
             <strong>Pedidos grandes:</strong> <?= $excluir_grandes ? 'Excluidos (>' . $umbral_fijo . ' piezas)' : 'Incluidos' ?><br>
             <strong>Temporada:</strong> <?= $excluir_temporada ? 'Excluida (Navidad, Halloween, Patrias)' : 'Incluida' ?><br>
+            <strong>Vista:</strong> <?= $solo_faltante ? 'Solo con faltante' : 'ABC completo (incluye stock suficiente)' ?><br>
             <strong>Exportación:</strong> <?= $excluir_cliente_id === 17 ? 'M&amp;B Master excluido' : ($excluir_cliente_id > 0 ? 'Cliente #' . $excluir_cliente_id . ' excluido' : 'Todos incluidos') ?>
         </div>
     </div>
@@ -288,7 +290,7 @@ $segmentoColor = [
         </thead>
         <tbody>
             <?php foreach ($productos as $p): ?>
-                <?php if ($p['faltante'] <= 0 && $p['segmento'] !== 'cero') continue; ?>
+                <?php if ($solo_faltante && $p['faltante'] <= 0 && $p['segmento'] !== 'cero') continue; ?>
                 <tr>
                     <td>
                         <strong><?= htmlspecialchars($p['nombre']) ?></strong>
