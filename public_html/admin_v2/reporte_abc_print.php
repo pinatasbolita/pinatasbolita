@@ -253,7 +253,7 @@ $segmentoColor = [
             <strong>Pedidos grandes:</strong> <?= $excluir_grandes ? 'Excluidos (>' . $umbral_fijo . ' piezas)' : 'Incluidos' ?><br>
             <strong>Temporada:</strong> <?= $excluir_temporada ? 'Excluida (Navidad, Halloween, Patrias)' : 'Incluida' ?><br>
             <strong>Vista:</strong> <?= $solo_faltante ? 'Solo con faltante' : 'ABC completo (incluye stock suficiente)' ?><br>
-            <strong>Exportación:</strong> <?= $excluir_cliente_id === 17 ? 'M&amp;B Master excluido' : ($excluir_cliente_id > 0 ? 'Cliente #' . $excluir_cliente_id . ' excluido' : 'Todos incluidos') ?>
+            <strong>Exportación:</strong> <?= $excluir_cliente_id === 17 ? 'M&amp;B Master excluido en ventas (sí suma en pendientes)' : ($excluir_cliente_id > 0 ? 'Cliente #' . $excluir_cliente_id . ' excluido' : 'Todos incluidos') ?>
         </div>
     </div>
 

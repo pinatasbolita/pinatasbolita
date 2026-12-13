@@ -227,9 +227,7 @@ $sql_pend = "
       AND pe.estado IN ('pendiente', 'parcial')
       AND pd.cantidad_pendiente > 0
 ";
-if ($excluir_cliente_id > 0) {
-    $sql_pend .= " AND (pe.cliente_id IS NULL OR pe.cliente_id != " . (int)$excluir_cliente_id . ")";
-}
+// Esquema híbrido: los pedidos pendientes incluyen todos los clientes (incluido Master Distributors)
 $sql_pend .= " GROUP BY pd.producto_id";
 $res_pend = $conexion->query($sql_pend);
 if ($res_pend) {
