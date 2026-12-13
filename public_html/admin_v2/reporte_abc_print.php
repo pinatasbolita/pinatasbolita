@@ -203,6 +203,19 @@ $segmentoColor = [
             text-align: center;
             margin: 20px 0;
         }
+        .no-print { display: flex; justify-content: center; gap: 10px; }
+        .btn-close {
+            display: inline-block;
+            padding: 12px 24px;
+            background: #1e293b;
+            color: white;
+            text-decoration: none;
+            border-radius: 6px;
+            font-weight: bold;
+            font-size: 13px;
+            cursor: pointer;
+            border: none;
+        }
         .btn-print {
             display: inline-block;
             padding: 12px 24px;
@@ -235,6 +248,9 @@ $segmentoColor = [
 <div class="no-print">
     <button class="btn-print" onclick="window.print()">
         🖨️ Imprimir o guardar como PDF
+    </button>
+    <button class="btn-close" onclick="window.close(); if(!window.closed) window.history.back();">
+        ✕ Cerrar
     </button>
 </div>
 
