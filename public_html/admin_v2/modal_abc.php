@@ -49,6 +49,18 @@
                     <span>Excluir pedidos grandes (&gt; 20 piezas)</span>
                 </label>
 
+                <!-- Checkbox: Excluir temporada -->
+                <label class="flex items-center gap-2 text-sm font-semibold text-slate-700 cursor-pointer">
+                    <input type="checkbox" id="abcExcluirTemporada" checked class="w-4 h-4 text-pink-600 rounded focus:ring-pink-500">
+                    <span>Excluir temporada</span>
+                </label>
+
+                <!-- Checkbox: Excluir M&B Master Distributors -->
+                <label class="flex items-center gap-2 text-sm font-semibold text-slate-700 cursor-pointer">
+                    <input type="checkbox" id="abcExcluirMaster" checked class="w-4 h-4 text-pink-600 rounded focus:ring-pink-500">
+                    <span>Excluir M&amp;B Master</span>
+                </label>
+
                 <!-- Botón de actualizar -->
                 <button onclick="cargarABC()" class="ml-auto px-5 py-2 bg-pink-600 hover:bg-pink-700 text-white font-bold text-sm rounded-xl transition shadow-sm flex items-center gap-2">
                     <i class="fa-solid fa-rotate"></i> Actualizar
@@ -73,7 +85,7 @@
                     <p class="text-2xl font-black text-amber-600 mt-1" id="abcSegmentoB">—</p>
                 </div>
                 <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-sm">
-                    <p class="text-xs font-bold text-slate-500 uppercase tracking-wide">Productos Sugeridos a Producir</p>
+                    <p class="text-xs font-bold text-slate-500 uppercase tracking-wide">Piezas Sugeridas a Producir</p>
                     <p class="text-2xl font-black text-pink-600 mt-1" id="abcTotalProducir">—</p>
                 </div>
             </div>
@@ -95,13 +107,16 @@
                             <tr>
                                 <th class="px-4 py-3 text-left">Producto</th>
                                 <th class="px-4 py-3 text-center">Ritmo de venta</th>
-                                <th class="px-4 py-3 text-center">Stock mínimo sugerido</th>
+                                <th class="px-3 py-3 text-center">Bodega</th>
+                                <th class="px-3 py-3 text-center">En prod.</th>
+                                <th class="px-3 py-3 text-center">Pend. pedidos</th>
+                                <th class="px-3 py-3 text-center">Stock mínimo</th>
                                 <th class="px-4 py-3 text-left">Acción sugerida</th>
                             </tr>
                         </thead>
                         <tbody id="abcTablaBody">
                             <tr>
-                                <td colspan="4" class="px-4 py-8 text-center text-slate-400">
+                                <td colspan="7" class="px-4 py-8 text-center text-slate-400">
                                     <i class="fa-solid fa-spinner fa-spin text-2xl mb-2"></i>
                                     <p>Cargando...</p>
                                 </td>
