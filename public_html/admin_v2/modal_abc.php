@@ -99,6 +99,13 @@
                             <i class="fa-solid fa-magnifying-glass text-slate-400 text-xs absolute left-3 top-1/2 -translate-y-1/2"></i>
                             <input type="text" id="abcBuscarProducto" oninput="filtrarTablaABC()" placeholder="Buscar producto..." class="border border-slate-300 rounded-lg pl-8 pr-3 py-1.5 text-sm focus:ring-2 focus:ring-pink-500 focus:border-pink-500 w-56">
                         </div>
+                        <select id="abcFiltroSegmento" onchange="filtrarTablaABC()" class="border border-slate-300 rounded-lg px-3 py-1.5 text-sm font-semibold text-slate-700 focus:ring-2 focus:ring-pink-500 focus:border-pink-500">
+                            <option value="">Todos los segmentos</option>
+                            <option value="A">Segmento A</option>
+                            <option value="B">Segmento B</option>
+                            <option value="C">Segmento C</option>
+                            <option value="cero">Sin ventas (Cero)</option>
+                        </select>
                         <label class="flex items-center gap-2 text-sm font-semibold text-slate-700 cursor-pointer">
                             <span>Solo con faltante:</span>
                             <input type="checkbox" id="abcSoloFaltante" onchange="filtrarTablaABC()" class="w-4 h-4 text-pink-600 rounded focus:ring-pink-500">

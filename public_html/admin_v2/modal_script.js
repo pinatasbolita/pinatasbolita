@@ -115,7 +115,7 @@ function llenarTabla(productos, periodo) {
         }
 
         html += `
-            <tr class="border-b border-slate-100 hover:bg-slate-50 transition">
+            <tr data-segmento="${p.segmento}" class="border-b border-slate-100 hover:bg-slate-50 transition">
                 <td class="px-4 py-3">
                     <div class="flex items-center gap-2">
                         <span class="font-bold text-slate-800">${p.nombre}</span>
@@ -155,9 +155,11 @@ function llenarPedidosExcluidos(pedidos) {
 function filtrarTablaABC() {
     const soloFaltante = document.getElementById('abcSoloFaltante').checked;
     const inputBuscar = document.getElementById('abcBuscarProducto');
+    const selectSeg = document.getElementById('abcFiltroSegmento');
     const termino = inputBuscar
         ? inputBuscar.value.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
         : '';
+    const segmentoSel = selectSeg ? selectSeg.value : '';
     const filas = document.querySelectorAll('#abcTablaBody tr');
 
     filas.forEach(fila => {
@@ -165,12 +167,14 @@ function filtrarTablaABC() {
         if (celdas.length === 7) {
             const nombreTexto = celdas[0].textContent.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
             const accionTexto = celdas[6].textContent.trim();
+            const segFila = fila.dataset.segmento || '';
             const esSuficiente = accionTexto.includes('Stock suficiente') || accionTexto.includes('Bajo pedido');
 
             const coincideNombre = !termino || nombreTexto.includes(termino);
+            const coincideSegmento = !segmentoSel || segFila === segmentoSel;
             const coincideFaltante = !soloFaltante || !esSuficiente;
 
-            fila.style.display = (coincideNombre && coincideFaltante) ? '' : 'none';
+            fila.style.display = (coincideNombre && coincideSegmento && coincideFaltante) ? '' : 'none';
         }
     });
 }
