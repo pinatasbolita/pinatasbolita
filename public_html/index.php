@@ -232,7 +232,7 @@ $conexion->close();
                     <span class="text-transparent bg-clip-text bg-gradient-to-r from-pink-600 via-purple-600 to-amber-500">Piñatas artesanales que dan vida a tus fiestas</span>
                 </h1>
                 <p class="text-lg text-[#6a0973] font-medium max-w-xl mx-auto lg:mx-0">
-                    En <strong class="text-[#D90D98]">Piñatas Bolita</strong> creamos diseños de alta calidad para toda ocasión y momentos inolvidables como tu cumpleaños o cualquier evento especial y temporadas del año. <strong class="text-[#D90D98]">Son orgullosamente hechas en México.</strong>
+                    En <strong class="text-[#D90D98]">Piñatas Bolita</strong>, desde hace más de 20 años, creamos diseños de alta calidad para toda ocasión y momentos inolvidables, como tu cumpleaños, cualquier evento especial y cada temporada del año. <strong class="text-[#D90D98]">Piñatas orgullosamente hechas en México.</strong>
                 </p>
                 <div class="flex flex-col sm:flex-row justify-center lg:justify-start gap-4 pt-2">
                     <a href="#catalogo" class="px-8 py-4 bg-pink-500 hover:bg-pink-600 text-white font-semibold rounded-2xl shadow-lg transition text-center transform hover:-translate-y-0.5">
