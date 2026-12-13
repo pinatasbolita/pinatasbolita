@@ -259,7 +259,7 @@ if (!in_array($formato, ['carta', 'ticket'], true)) $formato = 'carta';
 
         <!-- Header -->
         <div class="ticket-center">
-            <img src="https://pinatasbolita.com/Logo%20Icono%20PB.png" alt="Piñatas Bolita" style="width: 18mm; max-width: 18mm; height: auto; display: block; margin: 0 auto 1mm auto; filter: grayscale(100%) contrast(1.5);">
+            <img src="logo-pinatas-bolita.png" alt="Piñatas Bolita" style="width: 44mm; max-width: 95%; height: auto; display: block; margin: 0 auto 1.5mm auto;">
             <div class="ticket-title">PIÑATAS BOLITA</div>
             <div class="ticket-sub">Piñatas Artesanales Mexicanas</div>
             <div class="ticket-sub">www.pinatasbolita.com</div>
