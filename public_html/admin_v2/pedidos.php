@@ -154,6 +154,49 @@ if (!$es_vista_nuevo) {
         while ($rsp = $res_sem_ped->fetch_assoc()) {
             $resumen_semanal_pedidos[] = $rsp;
         }
+
+        // ─── Resumen compacto de pedidos según filtros activos ───
+        $resumen_estado_pedidos = [
+            'total_pedidos'   => 0,
+            'pzas_pedidas'    => 0,
+            'pzas_entregadas' => 0,
+            'pzas_pendientes' => 0,
+            'monto_total'     => 0,
+            'monto_entregado' => 0,
+            'monto_pendiente' => 0,
+        ];
+        $sql_res_est = "
+            SELECT COUNT(*) AS total_pedidos,
+                   COALESCE(SUM(pd_sum.pzas_pedidas), 0) AS pzas_pedidas,
+                   COALESCE(SUM(pd_sum.pzas_entregadas), 0) AS pzas_entregadas,
+                   COALESCE(SUM(pd_sum.pzas_pendientes), 0) AS pzas_pendientes,
+                   COALESCE(SUM(pd_sum.monto_total), 0) AS monto_total,
+                   COALESCE(SUM(pd_sum.monto_entregado), 0) AS monto_entregado,
+                   COALESCE(SUM(pd_sum.monto_pendiente), 0) AS monto_pendiente
+            FROM pedidos p
+            LEFT JOIN clientes c ON p.cliente_id = c.id
+            LEFT JOIN (
+                SELECT pedido_id,
+                       COALESCE(SUM(cantidad_pedida), 0) AS pzas_pedidas,
+                       COALESCE(SUM(cantidad_entregada), 0) AS pzas_entregadas,
+                       COALESCE(SUM(cantidad_pendiente), 0) AS pzas_pendientes,
+                       COALESCE(SUM(cantidad_pedida * precio_unitario), 0) AS monto_total,
+                       COALESCE(SUM(cantidad_entregada * precio_unitario), 0) AS monto_entregado,
+                       COALESCE(SUM(cantidad_pendiente * precio_unitario), 0) AS monto_pendiente
+                FROM pedido_detalle
+                GROUP BY pedido_id
+            ) pd_sum ON pd_sum.pedido_id = p.id
+            WHERE " . implode(" AND ", $where) . "
+        ";
+        $stmt_res_est = $conexion->prepare($sql_res_est);
+        if (!empty($params)) {
+            $stmt_res_est->bind_param($types, ...$params);
+        }
+        $stmt_res_est->execute();
+        if ($row_re = $stmt_res_est->get_result()->fetch_assoc()) {
+            $resumen_estado_pedidos = $row_re;
+        }
+        $stmt_res_est->close();
         $stmt_sem_ped->close();
     } else {
         $sql_dem = "
@@ -594,6 +637,76 @@ $tabs_estado = [
     <?php endforeach; ?>
 </div>
 
+<?php
+$_etiquetas_est = [
+    'pendiente'  => 'Pendientes',
+    'parcial'    => 'Parciales',
+    'completado' => 'Completados',
+    'cancelado'  => 'Cancelados',
+];
+$_titulo_res_est = $_etiquetas_est[$estado_f] ?? 'Todos los pedidos';
+$_re = $resumen_estado_pedidos;
+?>
+<div class="bg-slate-100 border border-slate-200 rounded-2xl px-4 py-3 mb-4">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2 font-black text-xs uppercase tracking-wider" style="color:#6a0973;">
+            <i class="fa-solid fa-chart-simple"></i>
+            <span>Resumen: <?= htmlspecialchars($_titulo_res_est) ?></span>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-700 font-semibold">
+                <i class="fa-solid fa-clipboard-list text-slate-400"></i>
+                <?= number_format((int)$_re['total_pedidos']) ?> <?= ((int)$_re['total_pedidos'] === 1 ? 'pedido' : 'pedidos') ?>
+            </span>
+
+            <?php if ($estado_f === 'pendiente'): ?>
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 font-semibold">
+                    <i class="fa-solid fa-cubes text-amber-500"></i>
+                    <?= number_format((int)$_re['pzas_pendientes']) ?> pzas
+                </span>
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-white font-bold" style="background-color:#6a0973;">
+                    Venta est. $<?= number_format((float)$_re['monto_pendiente'], 0) ?>
+                </span>
+
+            <?php elseif ($estado_f === 'parcial'): ?>
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 font-bold" title="Piezas y monto ya surtido/vendido">
+                    <i class="fa-solid fa-circle-check text-emerald-600"></i>
+                    Vendido: <?= number_format((int)$_re['pzas_entregadas']) ?> pzas ($<?= number_format((float)$_re['monto_entregado'], 0) ?>)
+                </span>
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 font-bold" title="Piezas y monto que falta por surtir">
+                    <i class="fa-solid fa-clock text-amber-500"></i>
+                    Pendiente: <?= number_format((int)$_re['pzas_pendientes']) ?> pzas ($<?= number_format((float)$_re['monto_pendiente'], 0) ?>)
+                </span>
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-white font-bold" style="background-color:#6a0973;" title="Total pedido">
+                    Total: <?= number_format((int)$_re['pzas_pedidas']) ?> pzas ($<?= number_format((float)$_re['monto_total'], 0) ?>)
+                </span>
+
+            <?php elseif ($estado_f === 'completado'): ?>
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-700 font-semibold">
+                    <i class="fa-solid fa-cubes text-slate-400"></i>
+                    <?= number_format((int)$_re['pzas_entregadas']) ?> pzas surtidas
+                </span>
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 font-bold">
+                    <i class="fa-solid fa-circle-check text-emerald-600"></i>
+                    Vendido $<?= number_format((float)$_re['monto_entregado'], 0) ?>
+                </span>
+
+            <?php else: ?>
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 font-bold">
+                    <i class="fa-solid fa-circle-check text-emerald-600"></i>
+                    Surtido: <?= number_format((int)$_re['pzas_entregadas']) ?> pzas ($<?= number_format((float)$_re['monto_entregado'], 0) ?>)
+                </span>
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 font-bold">
+                    <i class="fa-solid fa-clock text-amber-500"></i>
+                    Pendiente: <?= number_format((int)$_re['pzas_pendientes']) ?> pzas ($<?= number_format((float)$_re['monto_pendiente'], 0) ?>)
+                </span>
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-white font-bold" style="background-color:#6a0973;">
+                    Total: <?= number_format((int)$_re['pzas_pedidas']) ?> pzas ($<?= number_format((float)$_re['monto_total'], 0) ?>)
+                </span>
+            <?php endif; ?>
+        </div>
+    </div>
+</div>
 <?php if (!empty($resumen_semanal_pedidos)): ?>
 <?php $_meses_ped = [1=>'Ene',2=>'Feb',3=>'Mar',4=>'Abr',5=>'May',6=>'Jun',7=>'Jul',8=>'Ago',9=>'Sep',10=>'Oct',11=>'Nov',12=>'Dic']; ?>
 <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden mb-5">
