@@ -48,6 +48,51 @@ $productos = $data['productos'];
 $pedidos_excluidos = $data['pedidos_atipicos_excluidos'] ?? [];
 $fecha = date('d/m/Y H:i');
 
+// ─── Descarga directa en CSV si se solicita ?format=csv ─────────
+if (isset($_GET['format']) && $_GET['format'] === 'csv') {
+    $filename = 'analisis_abc_' . date('Y-m-d') . '.csv';
+    header('Content-Type: text/csv; charset=utf-8');
+    header('Content-Disposition: attachment; filename="' . $filename . '"');
+    header('Cache-Control: no-store, no-cache, must-revalidate');
+    echo "\xEF\xBB\xBF";
+
+    $out = fopen('php://output', 'w');
+    fputcsv($out, [
+        'Producto',
+        'Segmento',
+        'Piezas Vendidas',
+        'Periodo (dias)',
+        'Bodega',
+        'En Produccion',
+        'Pedidos Pendientes',
+        'Stock Minimo',
+        'Faltante',
+        'Piezas a Producir',
+        'Accion Sugerida'
+    ]);
+
+    foreach ($productos as $p) {
+        if ($solo_faltante && $p['faltante'] <= 0 && $p['segmento'] !== 'cero') {
+            continue;
+        }
+        fputcsv($out, [
+            $p['nombre'],
+            $p['segmento'],
+            (int)$p['piezas_vendidas'],
+            (int)$periodo,
+            (int)$p['stock_actual'],
+            (int)($p['en_produccion'] ?? 0),
+            (int)($p['pedidos_pendientes'] ?? 0),
+            (int)$p['stock_minimo_req'],
+            (float)$p['faltante'],
+            (int)($p['cantidad_a_producir'] ?? 0),
+            $p['accion']
+        ]);
+    }
+    fclose($out);
+    exit;
+}
+
 $segmentoLabel = [
     'A' => 'Vacas Sagradas',
     'B' => 'Atención',
@@ -216,6 +261,18 @@ $segmentoColor = [
             cursor: pointer;
             border: none;
         }
+        .btn-csv {
+            display: inline-block;
+            padding: 12px 24px;
+            background: #059669;
+            color: white;
+            text-decoration: none;
+            border-radius: 6px;
+            font-weight: bold;
+            font-size: 13px;
+            cursor: pointer;
+            border: none;
+        }
         .btn-print {
             display: inline-block;
             padding: 12px 24px;
@@ -248,6 +305,9 @@ $segmentoColor = [
 <div class="no-print">
     <button class="btn-print" onclick="window.print()">
         🖨️ Imprimir o guardar como PDF
+    </button>
+    <button class="btn-csv" onclick="window.location.href = window.location.pathname + window.location.search + (window.location.search ? '&' : '?') + 'format=csv';">
+        📥 Exportar CSV
     </button>
     <button class="btn-close" onclick="window.close(); if(!window.closed) window.history.back();">
         ✕ Cerrar

@@ -171,6 +171,9 @@
 
         <!-- Footer -->
         <div class="px-6 py-4 bg-white border-t border-slate-200 shrink-0 flex justify-end gap-3">
+    <button onclick="exportarCSVABC()" class="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm rounded-xl transition shadow-sm flex items-center gap-2">
+        <i class="fa-solid fa-file-csv"></i> Exportar CSV
+    </button>
     <button onclick="imprimirABC()" class="px-6 py-2.5 bg-pink-600 hover:bg-pink-700 text-white font-bold text-sm rounded-xl transition shadow-sm flex items-center gap-2">
         <i class="fa-solid fa-print"></i> Imprimir / PDF
     </button>

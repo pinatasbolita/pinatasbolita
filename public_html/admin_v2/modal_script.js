@@ -189,3 +189,16 @@ document.addEventListener('keydown', function(e) {
         }
     }
 });
+
+// ─── Exportar CSV ───────────────────────────────────────────────
+function exportarCSVABC() {
+    const soloFaltante = document.getElementById('abcSoloFaltante').checked ? 1 : 0;
+    const periodo = document.getElementById('abcPeriodo').value;
+    const diasCobertura = document.getElementById('abcDiasCobertura').value;
+    const excluirGrandes = document.getElementById('abcExcluirGrandes').checked ? 1 : 0;
+    const excluirTemporada = document.getElementById('abcExcluirTemporada').checked ? 1 : 0;
+    const excluirClienteId = document.getElementById('abcExcluirMaster').checked ? 17 : 0;
+
+    const url = `reporte_abc_print.php?periodo=${periodo}&dias_cobertura=${diasCobertura}&excluir_pedidos_grandes=${excluirGrandes}&umbral_fijo=20&excluir_temporada=${excluirTemporada}&excluir_cliente_id=${excluirClienteId}&solo_faltante=${soloFaltante}&format=csv`;
+    window.location.href = url;
+}
