@@ -176,15 +176,16 @@ if (!$es_vista_nuevo) {
             FROM pedidos p
             LEFT JOIN clientes c ON p.cliente_id = c.id
             LEFT JOIN (
-                SELECT pedido_id,
-                       COALESCE(SUM(cantidad_pedida), 0) AS pzas_pedidas,
-                       COALESCE(SUM(cantidad_entregada), 0) AS pzas_entregadas,
-                       COALESCE(SUM(cantidad_pendiente), 0) AS pzas_pendientes,
-                       COALESCE(SUM(cantidad_pedida * precio_unitario), 0) AS monto_total,
-                       COALESCE(SUM(cantidad_entregada * precio_unitario), 0) AS monto_entregado,
-                       COALESCE(SUM(cantidad_pendiente * precio_unitario), 0) AS monto_pendiente
-                FROM pedido_detalle
-                GROUP BY pedido_id
+                SELECT pd.pedido_id,
+                       COALESCE(SUM(pd.cantidad_pedida), 0) AS pzas_pedidas,
+                       COALESCE(SUM(pd.cantidad_entregada), 0) AS pzas_entregadas,
+                       COALESCE(SUM(pd.cantidad_pendiente), 0) AS pzas_pendientes,
+                       COALESCE(SUM(pd.cantidad_pedida * COALESCE(NULLIF(pd.precio_unitario, 0), pr.precio, 0)), 0) AS monto_total,
+                       COALESCE(SUM(pd.cantidad_entregada * COALESCE(NULLIF(pd.precio_unitario, 0), pr.precio, 0)), 0) AS monto_entregado,
+                       COALESCE(SUM(pd.cantidad_pendiente * COALESCE(NULLIF(pd.precio_unitario, 0), pr.precio, 0)), 0) AS monto_pendiente
+                FROM pedido_detalle pd
+                LEFT JOIN productos pr ON pr.id = pd.producto_id
+                GROUP BY pd.pedido_id
             ) pd_sum ON pd_sum.pedido_id = p.id
             WHERE " . implode(" AND ", $where) . "
         ";
