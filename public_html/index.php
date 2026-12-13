@@ -37,7 +37,7 @@ if ($resultado && $resultado->num_rows > 0) {
             'id' => intval($row['id']),
             'cat' => $row['cat'],
             'nombre' => $row['nombre'],
-            'desc' => $row['desc'],
+            'desc' => (!empty(trim($row['desc'] ?? '')) && stripos($row['desc'], 'para ti para tu') === false) ? trim($row['desc']) : 'Piñata artesanal hecha a mano, ideal para tu fiesta o evento.',
             'img' => $row['img']
         ];
     }

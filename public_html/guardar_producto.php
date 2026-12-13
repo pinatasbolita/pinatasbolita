@@ -60,7 +60,7 @@ if (isset($_POST['eliminar']) && intval($_POST['eliminar']) > 0) {
 // ============================================================
 $id                  = intval($_POST['id'] ?? 0);
 $nombre              = trim($_POST['nombre'] ?? '');
-$desc                = trim($_POST['desc'] ?? 'Piñata ideal para ti para tu fiesta o evento.');
+$desc                = trim($_POST['desc'] ?? '') ?: 'Piñata artesanal hecha a mano, ideal para tu fiesta o evento.';
 $codigo_interno      = trim($_POST['codigo_interno'] ?? '');
 $codigo_comercial    = trim($_POST['codigo_comercial'] ?? '');
 $codigo_barras       = trim($_POST['codigo_barras'] ?? '');

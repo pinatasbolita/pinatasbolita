@@ -937,7 +937,7 @@ function formatearFolio($folio) {
                         </div>
                         <div>
                             <label class="block font-bold text-slate-700 text-xs mb-1">Descripción</label>
-                            <textarea name="desc" id="form-desc" rows="2" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs">Piñata ideal para tu fiesta o evento.</textarea>
+                            <textarea name="desc" id="form-desc" rows="2" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs">Piñata artesanal hecha a mano, ideal para tu fiesta o evento.</textarea>
                         </div>
                         <div class="border border-slate-200 rounded-xl p-3 bg-slate-50">
                             <label class="block font-bold text-slate-700 text-xs mb-2">Categorías</label>
