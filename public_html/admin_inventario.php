@@ -937,7 +937,7 @@ function formatearFolio($folio) {
                         </div>
                         <div>
                             <label class="block font-bold text-slate-700 text-xs mb-1">Descripción</label>
-                            <textarea name="desc" id="form-desc" rows="2" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs">Piñata ideal para ti para tu fiesta o evento.</textarea>
+                            <textarea name="desc" id="form-desc" rows="2" class="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs">Piñata ideal para tu fiesta o evento.</textarea>
                         </div>
                         <div class="border border-slate-200 rounded-xl p-3 bg-slate-50">
                             <label class="block font-bold text-slate-700 text-xs mb-2">Categorías</label>
@@ -1802,7 +1802,7 @@ function formatearFolio($folio) {
             document.getElementById('form-codigo-interno').value = prod.codigo_interno || '';
             document.getElementById('form-codigo-comercial').value = prod.codigo_comercial || '';
             document.getElementById('form-img').value = prod.img || '';
-            document.getElementById('form-desc').value = prod.desc || 'Piñata ideal para ti para tu fiesta o evento.';
+            document.getElementById('form-desc').value = prod.desc || 'Piñata ideal para tu fiesta o evento.';
             document.getElementById('form-precio').value = prod.precio;
             document.getElementById('form-cantidad').value = prod.cantidad_disponible;
             document.getElementById('form-visible').checked = (parseInt(prod.visible) === 1);
@@ -1813,7 +1813,7 @@ function formatearFolio($folio) {
             document.getElementById('titulo-form').innerHTML = '<i class="fa-solid fa-plus-circle text-pink-600"></i> Agregar o Actualizar Producto';
             document.getElementById('form-id').value = '';
             document.getElementById('form-img').value = '';
-            document.getElementById('form-desc').value = 'Piñata ideal para ti para tu fiesta o evento.';
+            document.getElementById('form-desc').value = 'Piñata ideal para tu fiesta o evento.';
             document.getElementById('form-visible').checked = true;
             document.querySelector('form[action="guardar_producto.php"]').reset();
             document.querySelectorAll('.category-checkbox').forEach(cb => cb.checked = false);

@@ -445,7 +445,7 @@ if (!in_array($formato, ['carta', 'ticket'], true)) $formato = 'carta';
 
         <!-- FIRMAS -->
         <div class="pt-4 mt-2 grid grid-cols-2 gap-12 text-center text-[11px] text-slate-500 font-medium">
-            <div class="border-t-2 border-slate-300 pt-1">Entregado Nombre/Firma(Piñatas Bolita)</div>
+            <div class="border-t-2 border-slate-300 pt-1">Entregado Nombre/Firma (Piñatas Bolita)</div>
             <div class="border-t-2 border-slate-300 pt-1">Recibió de Conformidad Nombre/Firma (Cliente/Distribuidor)</div>
         </div>
 
