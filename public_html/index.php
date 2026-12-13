@@ -766,7 +766,12 @@ $conexion->close();
                             </div>
                             <div>
                                 <p class="text-sm text-[#6a0973] font-bold">Ubicación de la Planta en el Edo. de México</p>
-                                <p class="text-base text-pink-600 font-semibold">Cuautitlán Izcalli, Estado de México, México</p>
+                                <p class="text-base text-pink-600 font-semibold">Avenida Prolongación San Antonio Z3 LOTE 6, Col. Santa Rosa de Lima, C.P. 54740, Cuautitlán Izcalli, Estado de México.</p>
+                                <div class="flex flex-wrap gap-2 mt-2">
+                                    <a href="https://maps.google.com/?q=19.662459,-99.226686" target="_blank" rel="noopener noreferrer" class="text-xs font-bold text-pink-600 hover:underline flex items-center gap-1">
+                                        <i class="fa-solid fa-map-location-dot"></i> Abrir en Google Maps
+                                    </a>
+                                </div>
                             </div>
                         </div>
 
