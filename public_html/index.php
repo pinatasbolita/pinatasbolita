@@ -652,7 +652,7 @@ $conexion->close();
                 ?>
                 <div class="bg-white/70 backdrop-blur-md p-6 rounded-3xl border border-white/60 shadow-lg flex flex-col justify-between hover:shadow-2xl transition">
                     <div class="space-y-4">
-                        <div class="h-20 bg-white rounded-2xl p-2 flex items-center justify-center border border-slate-100 shadow-sm">
+                        <div class="bg-white rounded-2xl p-2 flex items-center justify-center border border-slate-100 shadow-sm" style="height: 102px;">
                             <?php if (!empty($d['logo'])): ?>
                             <img src="https://www.pinatasbolita.com/<?= htmlspecialchars($d['logo']) ?>" alt="<?= htmlspecialchars($d['nombre']) ?>" loading="lazy" class="max-h-full max-w-full object-contain">
                             <?php else: ?>
