@@ -154,16 +154,23 @@ function llenarPedidosExcluidos(pedidos) {
 // ─── Filtrar tabla (solo con faltante) ──────────────────────────
 function filtrarTablaABC() {
     const soloFaltante = document.getElementById('abcSoloFaltante').checked;
+    const inputBuscar = document.getElementById('abcBuscarProducto');
+    const termino = inputBuscar
+        ? inputBuscar.value.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        : '';
     const filas = document.querySelectorAll('#abcTablaBody tr');
 
     filas.forEach(fila => {
-        if (fila.querySelector('td')) {
-            const celdas = fila.querySelectorAll('td');
-            if (celdas.length === 7) {
-                const accionTexto = celdas[6].textContent.trim();
-                const esSuficiente = accionTexto.includes('Stock suficiente') || accionTexto.includes('Bajo pedido');
-                fila.style.display = (soloFaltante && esSuficiente) ? 'none' : '';
-            }
+        const celdas = fila.querySelectorAll('td');
+        if (celdas.length === 7) {
+            const nombreTexto = celdas[0].textContent.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+            const accionTexto = celdas[6].textContent.trim();
+            const esSuficiente = accionTexto.includes('Stock suficiente') || accionTexto.includes('Bajo pedido');
+
+            const coincideNombre = !termino || nombreTexto.includes(termino);
+            const coincideFaltante = !soloFaltante || !esSuficiente;
+
+            fila.style.display = (coincideNombre && coincideFaltante) ? '' : 'none';
         }
     });
 }
