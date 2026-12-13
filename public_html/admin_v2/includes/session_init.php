@@ -15,6 +15,7 @@ if (session_status() === PHP_SESSION_NONE) {
         'httponly' => true,
         'samesite' => 'Lax',
     ]);
+    session_name('PB_ADMIN_SESSID');
     session_start();
 }
 

@@ -19,6 +19,8 @@ session_set_cookie_params([
     'samesite' => 'Lax',
 ]);
 
+session_name('PB_ADMIN_SESSID');
+
 session_start();
 
 require_once 'conexion.php';
