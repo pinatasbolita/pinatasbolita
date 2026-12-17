@@ -249,6 +249,104 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && $accion === 'detalle') {
     exit();
 }
 
+// ─── GET: Pedidos elegibles para fusión (Opción A: 0 surtido) ──
+if ($_SERVER['REQUEST_METHOD'] === 'GET' && $accion === 'elegibles_fusion') {
+    header('Content-Type: application/json; charset=utf-8');
+
+    $sql = "
+        SELECT p.id, p.folio_pedido, p.cliente_id, p.fecha_pedido, p.origen,
+               p.total_piezas, p.total_pendientes, p.notas,
+               COALESCE(NULLIF(TRIM(c.nombre_negocio), ''), NULLIF(TRIM(c.contacto), ''), CONCAT('Cliente #', p.cliente_id)) AS cliente_nombre,
+               COALESCE(c.contacto, '') AS contacto
+        FROM pedidos p
+        LEFT JOIN clientes c ON p.cliente_id = c.id
+        WHERE p.deleted_at IS NULL
+          AND p.estado = 'pendiente'
+          AND p.cliente_id IS NOT NULL
+          AND p.cliente_id > 0
+          AND p.total_entregadas = 0
+          AND p.total_pendientes > 0
+          AND NOT EXISTS (SELECT 1 FROM ventas v WHERE v.pedido_id = p.id)
+          AND NOT EXISTS (SELECT 1 FROM pedido_detalle pd WHERE pd.pedido_id = p.id AND pd.cantidad_entregada > 0)
+        ORDER BY cliente_nombre ASC, p.fecha_pedido ASC, p.id ASC
+    ";
+    $res = $conexion->query($sql);
+    $por_cliente = [];
+    $pedido_ids = [];
+    if ($res) {
+        while ($row = $res->fetch_assoc()) {
+            $cid = intval($row['cliente_id']);
+            $pid = intval($row['id']);
+            $pedido_ids[] = $pid;
+            if (!isset($por_cliente[$cid])) {
+                $por_cliente[$cid] = [
+                    'cliente_id' => $cid,
+                    'cliente_nombre' => $row['cliente_nombre'],
+                    'contacto' => $row['contacto'],
+                    'pedidos' => []
+                ];
+            }
+            $por_cliente[$cid]['pedidos'][$pid] = [
+                'id' => $pid,
+                'folio_pedido' => $row['folio_pedido'],
+                'fecha_pedido' => $row['fecha_pedido'],
+                'fecha_fmt' => date('d/m/Y H:i', strtotime($row['fecha_pedido'])),
+                'origen' => $row['origen'],
+                'total_piezas' => intval($row['total_pendientes']),
+                'notas' => (string)($row['notas'] ?? ''),
+                'monto' => 0.0,
+                'items' => []
+            ];
+        }
+    }
+
+    if (!empty($pedido_ids)) {
+        $in_ids = implode(',', array_map('intval', $pedido_ids));
+        $sql_det = "
+            SELECT pd.pedido_id, pd.producto_id, pd.cantidad_pendiente, pd.precio_unitario,
+                   pr.nombre AS producto_nombre, COALESCE(pr.codigo_interno, '') AS codigo_interno
+            FROM pedido_detalle pd
+            JOIN productos pr ON pd.producto_id = pr.id
+            WHERE pd.pedido_id IN ({$in_ids})
+              AND pd.cantidad_pendiente > 0
+            ORDER BY pr.nombre ASC
+        ";
+        $res_det = $conexion->query($sql_det);
+        if ($res_det) {
+            while ($d = $res_det->fetch_assoc()) {
+                $pid = intval($d['pedido_id']);
+                $cant = intval($d['cantidad_pendiente']);
+                $prec = floatval($d['precio_unitario']);
+                foreach ($por_cliente as &$cl) {
+                    if (isset($cl['pedidos'][$pid])) {
+                        $cl['pedidos'][$pid]['items'][] = [
+                            'producto_id' => intval($d['producto_id']),
+                            'producto_nombre' => $d['producto_nombre'],
+                            'codigo_interno' => $d['codigo_interno'],
+                            'cantidad' => $cant,
+                            'precio_unitario' => $prec
+                        ];
+                        $cl['pedidos'][$pid]['monto'] += ($cant * $prec);
+                        break;
+                    }
+                }
+                unset($cl);
+            }
+        }
+    }
+
+    $clientes_elegibles = [];
+    foreach ($por_cliente as $cl) {
+        if (count($cl['pedidos']) >= 2) {
+            $cl['pedidos'] = array_values($cl['pedidos']);
+            $clientes_elegibles[] = $cl;
+        }
+    }
+
+    echo json_encode(['ok' => true, 'clientes' => $clientes_elegibles], JSON_UNESCAPED_UNICODE);
+    exit();
+}
+
 // ─── Validar POST y CSRF para cualquier escritura ───────────
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     header('Location: index.php?modulo=pedidos');
@@ -875,6 +973,259 @@ if ($accion === 'agregar_partida') {
     } catch (Exception $e) {
         $conexion->rollback();
         echo json_encode(['ok' => false, 'error' => $e->getMessage()]);
+        exit();
+    }
+}
+
+// ─── POST: Fusionar pedidos en un folio nuevo (Opción A: 0 surtido) ──
+if ($accion === 'fusionar_pedidos') {
+    header('Content-Type: application/json; charset=utf-8');
+
+    $raw_ids = $_POST['pedido_ids'] ?? [];
+    if (is_string($raw_ids)) {
+        $raw_ids = explode(',', $raw_ids);
+    }
+    $ids = [];
+    if (is_array($raw_ids)) {
+        foreach ($raw_ids as $v) {
+            $n = intval($v);
+            if ($n > 0) $ids[$n] = $n;
+        }
+    }
+    $ids = array_values($ids);
+    sort($ids, SORT_NUMERIC);
+
+    if (count($ids) < 2) {
+        echo json_encode(['ok' => false, 'error' => 'Selecciona al menos 2 pedidos para fusionar.']);
+        exit();
+    }
+
+    $nota_extra = trim((string)($_POST['notas'] ?? ''));
+    $in_ids = implode(',', $ids);
+
+    $conexion->begin_transaction();
+    try {
+        // 1. Bloquear y validar pedidos seleccionados
+        $res_p = $conexion->query("
+            SELECT p.id, p.folio_pedido, p.cliente_id, p.fecha_pedido, p.origen, p.estado,
+                   p.total_piezas, p.total_entregadas, p.total_pendientes, p.notas,
+                   COALESCE(NULLIF(TRIM(c.nombre_negocio), ''), NULLIF(TRIM(c.contacto), ''), CONCAT('Cliente #', p.cliente_id)) AS cliente_nombre
+            FROM pedidos p
+            LEFT JOIN clientes c ON p.cliente_id = c.id
+            WHERE p.id IN ({$in_ids}) AND p.deleted_at IS NULL
+            ORDER BY p.id ASC
+            FOR UPDATE
+        ");
+        $pedidos_sel = [];
+        if ($res_p) {
+            while ($row = $res_p->fetch_assoc()) {
+                $pedidos_sel[] = $row;
+            }
+        }
+
+        if (count($pedidos_sel) !== count($ids)) {
+            throw new Exception('Uno o más pedidos seleccionados no existen o fueron eliminados.');
+        }
+
+        $cliente_id = intval($pedidos_sel[0]['cliente_id'] ?? 0);
+        $cliente_nombre = (string)($pedidos_sel[0]['cliente_nombre'] ?? '');
+        if ($cliente_id <= 0) {
+            throw new Exception('Los pedidos a fusionar deben pertenecer a un cliente válido.');
+        }
+
+        $folios_origen = [];
+        $origenes_set = [];
+        $notas_previas = [];
+
+        foreach ($pedidos_sel as $p) {
+            if (intval($p['cliente_id']) !== $cliente_id) {
+                throw new Exception('Todos los pedidos a fusionar deben pertenecer al mismo cliente.');
+            }
+            if ($p['estado'] !== 'pendiente') {
+                throw new Exception("El pedido {$p['folio_pedido']} tiene estado '{$p['estado']}'. Solo se pueden fusionar pedidos pendientes sin surtido.");
+            }
+            if (intval($p['total_entregadas']) > 0) {
+                throw new Exception("El pedido {$p['folio_pedido']} ya tiene entregas registradas. Reversa la venta primero.");
+            }
+            if (intval($p['total_pendientes']) <= 0) {
+                throw new Exception("El pedido {$p['folio_pedido']} no tiene piezas pendientes por fusionar.");
+            }
+            $folios_origen[] = $p['folio_pedido'];
+            $origenes_set[$p['origen']] = true;
+            $n_clean = trim((string)($p['notas'] ?? ''));
+            if ($n_clean !== '') {
+                $notas_previas[] = "[{$p['folio_pedido']}] {$n_clean}";
+            }
+        }
+
+        // 2. Verificar cero ventas ligadas en tabla ventas
+        $res_v = $conexion->query("SELECT DISTINCT pedido_id FROM ventas WHERE pedido_id IN ({$in_ids}) LIMIT 1");
+        if ($res_v && $res_v->num_rows > 0) {
+            throw new Exception('Uno de los pedidos tiene una venta registrada. Reversa la venta antes de fusionar.');
+        }
+
+        // 3. Verificar cero piezas entregadas en detalle y consolidar partidas
+        $res_d = $conexion->query("
+            SELECT pd.pedido_id, pd.producto_id, pd.cantidad_entregada, pd.cantidad_pendiente,
+                   pd.precio_unitario, pr.nombre AS producto_nombre
+            FROM pedido_detalle pd
+            JOIN productos pr ON pd.producto_id = pr.id
+            WHERE pd.pedido_id IN ({$in_ids})
+            ORDER BY pr.nombre ASC, pd.id ASC
+            FOR UPDATE
+        ");
+
+        $consolidado = [];
+        if ($res_d) {
+            while ($d = $res_d->fetch_assoc()) {
+                if (intval($d['cantidad_entregada']) > 0) {
+                    throw new Exception('Se detectaron piezas entregadas en el detalle. Reversa las entregas antes de fusionar.');
+                }
+                $cant = intval($d['cantidad_pendiente']);
+                if ($cant <= 0) continue;
+
+                $prod_id = intval($d['producto_id']);
+                $precio  = round(floatval($d['precio_unitario']), 2);
+                $nombre  = (string)$d['producto_nombre'];
+
+                if (isset($consolidado[$prod_id])) {
+                    if (abs($consolidado[$prod_id]['precio'] - $precio) > 0.009) {
+                        throw new Exception(
+                            "Conflicto de precio en '{$nombre}' ($" .
+                            number_format($consolidado[$prod_id]['precio'], 2) . " vs $" .
+                            number_format($precio, 2) .
+                            "). Iguala el precio o mantenlos en pedidos separados."
+                        );
+                    }
+                    $consolidado[$prod_id]['cantidad'] += $cant;
+                } else {
+                    $consolidado[$prod_id] = [
+                        'producto_id' => $prod_id,
+                        'nombre' => $nombre,
+                        'cantidad' => $cant,
+                        'precio' => $precio
+                    ];
+                }
+            }
+        }
+
+        if (empty($consolidado)) {
+            throw new Exception('No se encontraron partidas pendientes válidas para fusionar.');
+        }
+
+        uasort($consolidado, function($a, $b) {
+            return strcasecmp($a['nombre'], $b['nombre']);
+        });
+
+        $total_piezas = 0;
+        foreach ($consolidado as $it) {
+            $total_piezas += $it['cantidad'];
+        }
+
+        // 4. Generar folio nuevo único con fecha actual
+        $folio_base = 'PED-' . date('YmdHis');
+        $folio_nuevo = $folio_base;
+        $suf = 1;
+        while (true) {
+            $stmt_chk = $conexion->prepare("SELECT id FROM pedidos WHERE folio_pedido = ? LIMIT 1");
+            $stmt_chk->bind_param("s", $folio_nuevo);
+            $stmt_chk->execute();
+            $ex_f = $stmt_chk->get_result()->fetch_assoc();
+            $stmt_chk->close();
+            if (!$ex_f) break;
+            $folio_nuevo = $folio_base . '-' . $suf++;
+        }
+
+        $orig_keys = array_keys($origenes_set);
+        $origen_nuevo = (count($orig_keys) === 1) ? $orig_keys[0] : 'manual';
+        $fecha_txt = date('d/m/Y H:i');
+        $usuario_txt = trim((string)($_SESSION['admin_nombre'] ?? $_SESSION['admin_usuario'] ?? 'Admin'));
+
+        $lineas_nota = ['[FUSIÓN ← ' . implode(' + ', $folios_origen) . " | {$fecha_txt}]"];
+        if ($nota_extra !== '') {
+            $lineas_nota[] = $nota_extra;
+        }
+        foreach ($notas_previas as $np) {
+            $lineas_nota[] = $np;
+        }
+        $notas_nuevo = implode(PHP_EOL, $lineas_nota);
+
+        // 5. Insertar nuevo pedido consolidado
+        $stmt_new = $conexion->prepare("
+            INSERT INTO pedidos (folio_pedido, cliente_id, fecha_pedido, origen, estado, total_piezas, total_entregadas, total_pendientes, notas)
+            VALUES (?, ?, NOW(), ?, 'pendiente', ?, 0, ?, ?)
+        ");
+        $stmt_new->bind_param("sisiis", $folio_nuevo, $cliente_id, $origen_nuevo, $total_piezas, $total_piezas, $notas_nuevo);
+        if (!$stmt_new->execute()) {
+            throw new Exception($stmt_new->error);
+        }
+        $nuevo_pedido_id = $conexion->insert_id;
+        $stmt_new->close();
+
+        // 6. Insertar partidas consolidadas
+        $stmt_ins = $conexion->prepare("
+            INSERT INTO pedido_detalle (pedido_id, producto_id, cantidad_pedida, cantidad_entregada, cantidad_pendiente, cantidad_cancelada, estado_produccion, estatus, precio_unitario)
+            VALUES (?, ?, ?, 0, ?, 0, 'sin_programar', 'produccion', ?)
+        ");
+        foreach ($consolidado as $it) {
+            $pr_id = $it['producto_id'];
+            $c     = $it['cantidad'];
+            $pr    = $it['precio'];
+            $stmt_ins->bind_param("iiiid", $nuevo_pedido_id, $pr_id, $c, $c, $pr);
+            if (!$stmt_ins->execute()) {
+                throw new Exception($stmt_ins->error);
+            }
+        }
+        $stmt_ins->close();
+
+        // 7. Cerrar pedidos originales sin borrado físico ni inflar cantidad_cancelada
+        $nota_cierre = "[FUSIONADO → {$folio_nuevo} | {$fecha_txt} | {$usuario_txt}]";
+        $stmt_det_close = $conexion->prepare("
+            UPDATE pedido_detalle
+            SET cantidad_pendiente = 0,
+                estatus = 'cancelado'
+            WHERE pedido_id = ? AND cantidad_pendiente > 0
+        ");
+        $stmt_ped_close = $conexion->prepare("
+            UPDATE pedidos
+            SET estado = 'cancelado',
+                total_pendientes = 0,
+                notas = TRIM(CONCAT(COALESCE(notas, ''), CASE WHEN COALESCE(TRIM(notas), '') = '' THEN '' ELSE CHAR(10) END, ?))
+            WHERE id = ? AND deleted_at IS NULL
+        ");
+        foreach ($ids as $oid) {
+            $stmt_det_close->bind_param("i", $oid);
+            if (!$stmt_det_close->execute()) {
+                throw new Exception($stmt_det_close->error);
+            }
+            $stmt_ped_close->bind_param("si", $nota_cierre, $oid);
+            if (!$stmt_ped_close->execute()) {
+                throw new Exception($stmt_ped_close->error);
+            }
+        }
+        $stmt_det_close->close();
+        $stmt_ped_close->close();
+
+        // 8. Registrar en bitácora de auditoría
+        registrarAuditoriaPedido(
+            $conexion,
+            'fusionar_pedidos',
+            "Fusionó pedidos (" . implode(', ', $folios_origen) . ") del cliente '{$cliente_nombre}' en el nuevo folio {$folio_nuevo} ({$total_piezas} piezas, " . count($consolidado) . " modelos)."
+        );
+
+        $conexion->commit();
+        echo json_encode([
+            'ok' => true,
+            'nuevo_pedido_id' => $nuevo_pedido_id,
+            'folio_nuevo' => $folio_nuevo,
+            'folios_origen' => $folios_origen,
+            'total_piezas' => $total_piezas,
+            'total_modelos' => count($consolidado)
+        ], JSON_UNESCAPED_UNICODE);
+        exit();
+    } catch (Exception $e) {
+        $conexion->rollback();
+        echo json_encode(['ok' => false, 'error' => $e->getMessage()], JSON_UNESCAPED_UNICODE);
         exit();
     }
 }

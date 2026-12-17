@@ -301,6 +301,8 @@ if (!$es_vista_nuevo) {
                 Pedido <strong><?= htmlspecialchars($_GET['folio'] ?? '') ?></strong> registrado correctamente.
             <?php elseif ($_GET['ok'] === 'cancelado'): ?>
                 Pedido cancelado correctamente (el historial se conserva).
+            <?php elseif ($_GET['ok'] === 'fusionado'): ?>
+                Pedidos fusionados correctamente en el nuevo folio <strong><?= htmlspecialchars($_GET['folio'] ?? '') ?></strong>.
             <?php else: ?>
                 Operación realizada correctamente.
             <?php endif; ?>
@@ -636,6 +638,12 @@ $tabs_estado = [
             <span class="px-2 py-0.5 rounded-full text-[11px] <?= $activo_tab ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600' ?>"><?= number_format($info['cnt']) ?></span>
         </a>
     <?php endforeach; ?>
+    <button type="button" onclick="abrirModalFusionPedidos()"
+            class="ml-auto inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-white border border-slate-300 hover:bg-slate-50 transition cursor-pointer"
+            style="color:#6a0973;" title="Fusionar 2 o más pedidos pendientes del mismo cliente en un folio nuevo">
+        <i class="fa-solid fa-code-merge"></i>
+        <span>Fusionar pedidos</span>
+    </button>
 </div>
 
 <?php
@@ -1027,6 +1035,82 @@ $tabs_demanda = [
 </div>
 <?php endif; ?>
 <?php endif; ?>
+
+<!-- Modal: Fusionar Pedidos -->
+<div id="modal-fusionar-pedidos" class="hidden fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+            <div class="flex items-center gap-2">
+                <i class="fa-solid fa-code-merge" style="color:#6a0973;"></i>
+                <h3 class="font-bold text-base pb-title">Fusionar Pedidos en Folio Nuevo</h3>
+            </div>
+            <button type="button" onclick="cerrarModalFusionPedidos()" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-red-100 text-slate-600 hover:text-red-600 transition">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+        <div id="fusion-cuerpo" class="flex-1 overflow-y-auto p-5 text-sm space-y-4">
+            <div class="px-3.5 py-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs leading-relaxed">
+                <i class="fa-solid fa-shield-halved mr-1"></i>
+                <strong>Regla de integridad:</strong> solo se muestran clientes con 2 o más pedidos <strong>100% pendientes</strong> (0 piezas surtidas y sin ventas asociadas). Si un pedido ya tiene surtido parcial, reversa primero su venta antes de fusionar.
+            </div>
+            <div id="fusion-estado-carga" class="text-center py-6 text-slate-400 text-xs font-semibold">
+                Cargando pedidos elegibles...
+            </div>
+            <div id="fusion-contenido" class="hidden space-y-4">
+                <div>
+                    <label for="fusion-cliente-sel" class="block text-xs font-bold text-slate-700 mb-1">1. Selecciona el cliente</label>
+                    <select id="fusion-cliente-sel" onchange="renderPedidosClienteFusion()"
+                            class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-white focus:outline-none focus:border-slate-500">
+                    </select>
+                </div>
+                <div>
+                    <div class="flex items-center justify-between mb-1.5">
+                        <span class="text-xs font-bold text-slate-700">2. Marca los pedidos a fusionar (mínimo 2)</span>
+                        <span id="fusion-sel-count" class="text-xs font-bold" style="color:#6a0973;">0 seleccionados</span>
+                    </div>
+                    <div id="fusion-lista-pedidos" class="space-y-2"></div>
+                </div>
+                <div id="fusion-alerta-conflicto" class="hidden px-3.5 py-2.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold"></div>
+                <div id="fusion-preview-wrap" class="hidden">
+                    <div class="flex items-center justify-between mb-1.5">
+                        <span class="text-xs font-bold text-slate-700">3. Vista previa del nuevo folio consolidado</span>
+                        <span id="fusion-preview-totales" class="text-xs font-bold text-slate-700"></span>
+                    </div>
+                    <div class="border border-slate-200 rounded-xl overflow-hidden">
+                        <div class="max-h-52 overflow-y-auto">
+                            <table class="w-full text-xs text-left">
+                                <thead class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase">
+                                    <tr>
+                                        <th class="px-3 py-2">Modelo</th>
+                                        <th class="px-3 py-2 text-center">Piezas</th>
+                                        <th class="px-3 py-2 text-right">Precio Unit.</th>
+                                        <th class="px-3 py-2 text-right">Subtotal</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="fusion-preview-tbody" class="divide-y divide-slate-100"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+                <div>
+                    <label for="fusion-notas" class="block text-xs font-bold text-slate-700 mb-1">Notas adicionales (opcional)</label>
+                    <textarea id="fusion-notas" rows="2" placeholder="Observaciones para el nuevo pedido consolidado..."
+                              class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-slate-500"></textarea>
+                </div>
+            </div>
+        </div>
+        <div class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
+            <span class="text-[11px] text-slate-500">Se generará un folio nuevo con fecha actual y los originales quedarán archivados.</span>
+            <div class="flex items-center gap-2">
+                <button type="button" onclick="cerrarModalFusionPedidos()" class="px-4 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-bold transition">Cancelar</button>
+                <button type="button" id="btn-confirmar-fusion" onclick="ejecutarFusionPedidos()" disabled
+                        class="pb-btn-primary px-4 py-2 rounded-xl text-xs font-bold transition opacity-50 cursor-not-allowed">
+                    <i class="fa-solid fa-code-merge mr-1"></i> Fusionar en folio nuevo
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
 
 <!-- Modal: Detalle de Pedido -->
 <div id="modal-detalle-pedido" class="hidden fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
@@ -2255,6 +2339,212 @@ function irASurtirPedido(pedidoId, prodCsv) {
             }
         })
         .catch(() => alert('Error de conexión al generar la venta.'));
+}
+
+let FUSION_CLIENTES = [];
+let FUSION_CONFLICTO = false;
+
+function abrirModalFusionPedidos() {
+    const modal = document.getElementById('modal-fusionar-pedidos');
+    const carga = document.getElementById('fusion-estado-carga');
+    const cont  = document.getElementById('fusion-contenido');
+    const btn   = document.getElementById('btn-confirmar-fusion');
+    const notas = document.getElementById('fusion-notas');
+    if (!modal) return;
+
+    FUSION_CLIENTES = [];
+    FUSION_CONFLICTO = false;
+    if (notas) notas.value = '';
+    carga.textContent = 'Cargando pedidos elegibles...';
+    carga.classList.remove('hidden');
+    cont.classList.add('hidden');
+    btn.disabled = true;
+    btn.classList.add('opacity-50', 'cursor-not-allowed');
+    modal.classList.remove('hidden');
+
+    fetch('pedidos_acciones.php?accion=elegibles_fusion', {
+        headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
+    })
+        .then(r => r.json())
+        .then(res => {
+            if (!res.ok) {
+                carga.textContent = res.error || 'No se pudieron consultar los pedidos elegibles.';
+                return;
+            }
+            FUSION_CLIENTES = res.clientes || [];
+            if (FUSION_CLIENTES.length === 0) {
+                carga.innerHTML = '<div class="py-4 text-slate-500">Actualmente no hay clientes con 2 o más pedidos 100% pendientes (sin surtido) para fusionar.</div>';
+                return;
+            }
+            const sel = document.getElementById('fusion-cliente-sel');
+            sel.innerHTML = FUSION_CLIENTES.map((c, idx) =>
+                `<option value="${idx}">${escapeHtml(c.cliente_nombre)} (${c.pedidos.length} pedidos pendientes)</option>`
+            ).join('');
+            carga.classList.add('hidden');
+            cont.classList.remove('hidden');
+            renderPedidosClienteFusion();
+        })
+        .catch(() => {
+            carga.textContent = 'Error de conexión al cargar pedidos elegibles.';
+        });
+}
+
+function cerrarModalFusionPedidos() {
+    document.getElementById('modal-fusionar-pedidos')?.classList.add('hidden');
+}
+
+function renderPedidosClienteFusion() {
+    const sel = document.getElementById('fusion-cliente-sel');
+    const lista = document.getElementById('fusion-lista-pedidos');
+    const idx = parseInt(sel?.value ?? '0', 10);
+    const cliente = FUSION_CLIENTES[idx];
+    if (!cliente || !lista) return;
+
+    lista.innerHTML = cliente.pedidos.map(p => {
+        const montoFmt = Number(p.monto || 0).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        const notaHtml = p.notas ? `<div class="text-[11px] text-slate-400 truncate mt-0.5">${escapeHtml(p.notas)}</div>` : '';
+        return `
+            <label class="flex items-start gap-3 p-3 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer transition">
+                <input type="checkbox" class="chk-fusion-pedido mt-0.5 w-4 h-4 rounded accent-[#6a0973]" value="${p.id}" checked onchange="actualizarPreviewFusion()">
+                <div class="flex-1 min-w-0">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <span class="font-bold text-slate-800">${escapeHtml(p.folio_pedido)}</span>
+                        <span class="text-xs font-bold text-slate-700">${p.total_piezas} pzas · $${montoFmt}</span>
+                    </div>
+                    <div class="text-[11px] text-slate-500 mt-0.5">Fecha: ${escapeHtml(p.fecha_fmt)} · Modelos: ${(p.items || []).length}</div>
+                    ${notaHtml}
+                </div>
+            </label>
+        `;
+    }).join('');
+
+    actualizarPreviewFusion();
+}
+
+function actualizarPreviewFusion() {
+    const sel = document.getElementById('fusion-cliente-sel');
+    const idx = parseInt(sel?.value ?? '0', 10);
+    const cliente = FUSION_CLIENTES[idx];
+    const chks = Array.from(document.querySelectorAll('.chk-fusion-pedido:checked'));
+    const selIds = chks.map(c => parseInt(c.value, 10));
+
+    const lblCount = document.getElementById('fusion-sel-count');
+    const alerta   = document.getElementById('fusion-alerta-conflicto');
+    const wrap     = document.getElementById('fusion-preview-wrap');
+    const tbody    = document.getElementById('fusion-preview-tbody');
+    const lblTot   = document.getElementById('fusion-preview-totales');
+    const btn      = document.getElementById('btn-confirmar-fusion');
+
+    lblCount.textContent = `${selIds.length} ${selIds.length === 1 ? 'seleccionado' : 'seleccionados'}`;
+    alerta.classList.add('hidden');
+    alerta.textContent = '';
+    FUSION_CONFLICTO = false;
+
+    if (!cliente || selIds.length < 2) {
+        wrap.classList.add('hidden');
+        btn.disabled = true;
+        btn.classList.add('opacity-50', 'cursor-not-allowed');
+        return;
+    }
+
+    const mapa = {};
+    const conflictos = [];
+    cliente.pedidos.forEach(p => {
+        if (!selIds.includes(p.id)) return;
+        (p.items || []).forEach(it => {
+            const pid = it.producto_id;
+            const prec = Math.round(Number(it.precio_unitario || 0) * 100) / 100;
+            if (mapa[pid]) {
+                if (Math.abs(mapa[pid].precio - prec) > 0.009) {
+                    conflictos.push(`${it.producto_nombre} ($${mapa[pid].precio.toFixed(2)} vs $${prec.toFixed(2)})`);
+                }
+                mapa[pid].cantidad += Number(it.cantidad || 0);
+            } else {
+                mapa[pid] = {
+                    nombre: it.producto_nombre,
+                    cantidad: Number(it.cantidad || 0),
+                    precio: prec
+                };
+            }
+        });
+    });
+
+    const itemsOrdenados = Object.values(mapa).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es', { sensitivity: 'base' }));
+    let totalPzas = 0;
+    let totalMonto = 0;
+
+    tbody.innerHTML = itemsOrdenados.map(it => {
+        const sub = it.cantidad * it.precio;
+        totalPzas += it.cantidad;
+        totalMonto += sub;
+        return `
+            <tr>
+                <td class="px-3 py-2 font-semibold text-slate-800">${escapeHtml(it.nombre)}</td>
+                <td class="px-3 py-2 text-center font-bold text-slate-700">${it.cantidad}</td>
+                <td class="px-3 py-2 text-right text-slate-600">$${it.precio.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                <td class="px-3 py-2 text-right font-bold text-slate-800">$${sub.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+            </tr>
+        `;
+    }).join('');
+
+    lblTot.textContent = `${itemsOrdenados.length} modelos · ${totalPzas} pzas · $${totalMonto.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    wrap.classList.remove('hidden');
+
+    if (conflictos.length > 0) {
+        FUSION_CONFLICTO = true;
+        alerta.innerHTML = `<i class="fa-solid fa-triangle-exclamation mr-1"></i> Conflicto de precio unitario en el mismo modelo: <strong>${escapeHtml(conflictos.join(', '))}</strong>. Iguala el precio antes de fusionar o mantenlos separados.`;
+        alerta.classList.remove('hidden');
+        btn.disabled = true;
+        btn.classList.add('opacity-50', 'cursor-not-allowed');
+        return;
+    }
+
+    btn.disabled = false;
+    btn.classList.remove('opacity-50', 'cursor-not-allowed');
+}
+
+function ejecutarFusionPedidos() {
+    if (FUSION_CONFLICTO) return;
+    const chks = Array.from(document.querySelectorAll('.chk-fusion-pedido:checked'));
+    const selIds = chks.map(c => parseInt(c.value, 10));
+    if (selIds.length < 2) {
+        alert('Selecciona al menos 2 pedidos para fusionar.');
+        return;
+    }
+
+    const okConf = confirm(`¿Confirmas fusionar estos ${selIds.length} pedidos en un FOLIO NUEVO con fecha de hoy?\n\nLos pedidos originales quedarán cerrados con referencia al nuevo folio.`);
+    if (!okConf) return;
+
+    const btn = document.getElementById('btn-confirmar-fusion');
+    btn.disabled = true;
+    btn.classList.add('opacity-50', 'cursor-not-allowed');
+
+    const fd = new FormData();
+    fd.append('csrf_token', PB_CSRF);
+    fd.append('accion', 'fusionar_pedidos');
+    selIds.forEach(id => fd.append('pedido_ids[]', String(id)));
+    fd.append('notas', document.getElementById('fusion-notas')?.value || '');
+
+    fetch('pedidos_acciones.php', {
+        method: 'POST',
+        headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+        body: fd
+    })
+        .then(r => r.json())
+        .then(res => {
+            if (!res.ok) {
+                alert(res.error || 'No se pudo completar la fusión.');
+                btn.disabled = false;
+                btn.classList.remove('opacity-50', 'cursor-not-allowed');
+                return;
+            }
+            window.location.assign('index.php?modulo=pedidos&ok=fusionado&folio=' + encodeURIComponent(res.folio_nuevo || ''));
+        })
+        .catch(() => {
+            alert('Error de conexión al fusionar los pedidos.');
+            btn.disabled = false;
+            btn.classList.remove('opacity-50', 'cursor-not-allowed');
+        });
 }
 
 function escapeHtml(str) {
