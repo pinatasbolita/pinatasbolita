@@ -9,7 +9,7 @@ $ped_clientes = [];
 $stmt = $conexion->prepare("
     SELECT
         SUM(CASE WHEN estado <> 'cancelado' THEN 1 ELSE 0 END) AS activos,
-        SUM(CASE WHEN estado = 'cancelado' THEN 1 ELSE 0 END) AS cancelados,
+        SUM(CASE WHEN estado = 'cancelado' AND COALESCE(notas, '') NOT LIKE '%[FUSIONADO →%' THEN 1 ELSE 0 END) AS cancelados,
         COALESCE(SUM(CASE WHEN estado <> 'cancelado' THEN total_piezas ELSE 0 END), 0) AS pedidas,
         COALESCE(SUM(CASE WHEN estado <> 'cancelado' THEN total_entregadas ELSE 0 END), 0) AS entregadas,
         COALESCE(SUM(CASE WHEN estado <> 'cancelado' THEN total_pendientes ELSE 0 END), 0) AS pendientes
@@ -46,7 +46,7 @@ $stmt->close();
 $stmt = $conexion->prepare("
     SELECT estado, COUNT(*) AS num, COALESCE(SUM(total_piezas), 0) AS piezas, COALESCE(SUM(total_pendientes), 0) AS pendientes
     FROM pedidos
-    WHERE deleted_at IS NULL AND DATE(fecha_pedido) BETWEEN ? AND ?
+    WHERE deleted_at IS NULL AND DATE(fecha_pedido) BETWEEN ? AND ? AND NOT (estado = 'cancelado' AND COALESCE(notas, '') LIKE '%[FUSIONADO →%')
     GROUP BY estado ORDER BY num DESC
 ");
 $stmt->bind_param('ss', $fecha_inicio, $fecha_fin);

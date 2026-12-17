@@ -140,7 +140,7 @@ if (!$es_vista_nuevo) {
                    COUNT(DISTINCT p.cliente_id) AS total_clientes
             FROM pedidos p
             LEFT JOIN clientes c ON p.cliente_id = c.id
-            WHERE " . implode(" AND ", $where) . "
+            WHERE " . implode(" AND ", $where) . " AND NOT (p.estado = 'cancelado' AND COALESCE(p.notas, '') LIKE '%[FUSIONADO →%')
             GROUP BY semana_inicio
             ORDER BY semana_inicio DESC
             LIMIT 8
@@ -187,7 +187,7 @@ if (!$es_vista_nuevo) {
                 LEFT JOIN productos pr ON pr.id = pd.producto_id
                 GROUP BY pd.pedido_id
             ) pd_sum ON pd_sum.pedido_id = p.id
-            WHERE " . implode(" AND ", $where) . "
+            WHERE " . implode(" AND ", $where) . " AND NOT (p.estado = 'cancelado' AND COALESCE(p.notas, '') LIKE '%[FUSIONADO →%')
         ";
         $stmt_res_est = $conexion->prepare($sql_res_est);
         if (!empty($params)) {
@@ -800,7 +800,9 @@ $_re = $resumen_estado_pedidos;
                         $ent = intval($p['total_entregadas']);
                         $pen = intval($p['total_pendientes']);
                         $pct = min(100, round(($ent / $tot) * 100));
-                        $badge = $estado_badges[$p['estado']] ?? 'bg-slate-100 text-slate-600';
+                        $es_fus = ($p['estado'] === 'cancelado' && strpos((string)($p['notas'] ?? ''), '[FUSIONADO →') !== false);
+                        $badge = $es_fus ? 'bg-purple-100 text-purple-700' : ($estado_badges[$p['estado']] ?? 'bg-slate-100 text-slate-600');
+                        $estado_lbl = $es_fus ? 'fusionado' : $p['estado'];
                     ?>
                         <tr class="hover:bg-slate-50/70 transition">
                             <td class="px-5 py-3.5">
@@ -824,7 +826,7 @@ $_re = $resumen_estado_pedidos;
                             </td>
                             <td class="px-5 py-3.5 whitespace-nowrap">
                                 <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase <?= $badge ?>">
-                                    <?= htmlspecialchars($p['estado']) ?>
+                                    <?= htmlspecialchars($estado_lbl) ?>
                                 </span>
                             </td>
                             <td class="px-5 py-3.5 min-w-[140px]">
