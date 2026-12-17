@@ -126,6 +126,90 @@ $stmt->close();
 
 $exito = $_GET['exito'] ?? '';
 $error = $_GET['error'] ?? '';
+// ─── Reporte anual de aguinaldo (recurrente por año) ────────
+$aguinaldo_anio = preg_match('/^\d{4}$/', $_GET['aguinaldo_anio'] ?? '')
+    ? intval($_GET['aguinaldo_anio'])
+    : intval($hoy->format('Y'));
+$aguinaldo_base = (($_GET['aguinaldo_base'] ?? '365') === '360') ? 360 : 365;
+$aguinaldo_incluir_bajas = !empty($_GET['aguinaldo_bajas']);
+
+$fecha_corte_default = sprintf('%04d-12-31', $aguinaldo_anio);
+$aguinaldo_corte = preg_match('/^\d{4}-\d{2}-\d{2}$/', $_GET['aguinaldo_corte'] ?? '')
+    ? $_GET['aguinaldo_corte']
+    : $fecha_corte_default;
+if (substr($aguinaldo_corte, 0, 4) !== sprintf('%04d', $aguinaldo_anio)) {
+    $aguinaldo_corte = $fecha_corte_default;
+}
+
+$inicio_anio_dt = new DateTime(sprintf('%04d-01-01', $aguinaldo_anio));
+$corte_dt = new DateTime($aguinaldo_corte);
+if ($corte_dt < $inicio_anio_dt) {
+    $corte_dt = clone $inicio_anio_dt;
+}
+
+$sql_ag = "SELECT id, nombre, apellido_paterno, apellido_materno, posicion_actual, salario, fecha_ingreso, fecha_salida
+           FROM empleados
+           WHERE deleted_at IS NULL
+             AND fecha_ingreso IS NOT NULL AND fecha_ingreso <> ''";
+if (!$aguinaldo_incluir_bajas) {
+    $sql_ag .= " AND (fecha_salida IS NULL OR fecha_salida = '')";
+}
+$sql_ag .= " ORDER BY fecha_salida IS NOT NULL ASC, nombre ASC, apellido_paterno ASC";
+
+$reporte_aguinaldo = [];
+$total_aguinaldo_monto = 0.0;
+$total_aguinaldo_dias_prop = 0.0;
+
+$res_ag = $conexion->query($sql_ag);
+if ($res_ag) {
+    while ($emp = $res_ag->fetch_assoc()) {
+        $f_ing = new DateTime($emp['fecha_ingreso']);
+        $eff_ini = ($f_ing > $inicio_anio_dt) ? clone $f_ing : clone $inicio_anio_dt;
+
+        $eff_fin = clone $corte_dt;
+        $es_baja = false;
+        if (!empty($emp['fecha_salida']) && $emp['fecha_salida'] !== '0000-00-00') {
+            $f_sal = new DateTime($emp['fecha_salida']);
+            $es_baja = true;
+            if ($f_sal < $eff_fin) {
+                $eff_fin = clone $f_sal;
+            }
+        }
+
+        if ($eff_fin < $eff_ini) {
+            $dias_trab = 0;
+        } else {
+            $dias_trab = intval($eff_ini->diff($eff_fin)->days) + 1;
+        }
+        $dias_computo = min($dias_trab, $aguinaldo_base);
+        $proporcion = ($aguinaldo_base > 0) ? ($dias_computo / $aguinaldo_base) : 0;
+        $dias_aguinaldo = $proporcion * 15.0;
+
+        $salario_sem = floatval($emp['salario']);
+        $salario_dia = $salario_sem / 7.0;
+        $monto_aguinaldo = round($dias_aguinaldo * $salario_dia, 2);
+
+        $nombre_completo = trim($emp['nombre'] . ' ' . $emp['apellido_paterno'] . ' ' . $emp['apellido_materno']);
+        $reporte_aguinaldo[] = [
+            'id' => intval($emp['id']),
+            'nombre' => $nombre_completo,
+            'puesto' => $emp['posicion_actual'] ?: '-',
+            'fecha_ingreso' => $emp['fecha_ingreso'],
+            'fecha_salida' => $emp['fecha_salida'] ?: '',
+            'es_baja' => $es_baja,
+            'dias_trab' => $dias_trab,
+            'dias_computo' => $dias_computo,
+            'salario_sem' => $salario_sem,
+            'salario_dia' => $salario_dia,
+            'dias_aguinaldo' => $dias_aguinaldo,
+            'monto' => $monto_aguinaldo,
+        ];
+
+        $total_aguinaldo_monto += $monto_aguinaldo;
+        $total_aguinaldo_dias_prop += $dias_aguinaldo;
+    }
+}
+
 
 // Helper: nombres de días de la semana en español
 $dias_es = [
@@ -554,6 +638,107 @@ $dias_es = [
         </table>
     </div>
 </div>
+<!-- Reporte Anual de Aguinaldo -->
+<style>
+@media print {
+    body * { visibility: hidden; }
+    #seccion-aguinaldo, #seccion-aguinaldo * { visibility: visible; }
+    #seccion-aguinaldo { position: absolute; left: 0; top: 0; width: 100%; box-shadow: none !important; border: none !important; }
+    .no-print { display: none !important; }
+}
+</style>
+<div id="seccion-aguinaldo" class="mt-8 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+    <div class="p-5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-4">
+        <div>
+            <h3 class="text-base font-black text-slate-900">
+                Reporte de Aguinaldo <?= htmlspecialchars((string)$aguinaldo_anio) ?>
+            </h3>
+            <p class="text-xs text-slate-500">
+                15 días por año proporcionales · Base <?= $aguinaldo_base ?> días · Salario diario = Salario semanal ÷ 7 · Corte al <?= htmlspecialchars($corte_dt->format('Y-m-d')) ?>
+            </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 no-print">
+            <form method="GET" class="flex flex-wrap items-center gap-2">
+                <?php foreach ($_GET as $k => $v): ?>
+                    <?php if (!in_array($k, ['aguinaldo_anio', 'aguinaldo_base', 'aguinaldo_corte', 'aguinaldo_bajas'], true) && is_scalar($v)): ?>
+                        <input type="hidden" name="<?= htmlspecialchars($k) ?>" value="<?= htmlspecialchars((string)$v) ?>">
+                    <?php endif; ?>
+                <?php endforeach; ?>
+                <label class="text-xs font-semibold text-slate-600">Año:
+                    <input type="number" name="aguinaldo_anio" min="2020" max="2099" value="<?= $aguinaldo_anio ?>" class="ml-1 w-20 px-2 py-1.5 text-xs border border-slate-300 rounded-lg">
+                </label>
+                <label class="text-xs font-semibold text-slate-600">Corte:
+                    <input type="date" name="aguinaldo_corte" value="<?= htmlspecialchars($corte_dt->format('Y-m-d')) ?>" class="ml-1 px-2 py-1.5 text-xs border border-slate-300 rounded-lg">
+                </label>
+                <select name="aguinaldo_base" class="px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">
+                    <option value="365" <?= $aguinaldo_base === 365 ? 'selected' : '' ?>>Base 365</option>
+                    <option value="360" <?= $aguinaldo_base === 360 ? 'selected' : '' ?>>Base 360</option>
+                </select>
+                <label class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 px-2">
+                    <input type="checkbox" name="aguinaldo_bajas" value="1" <?= $aguinaldo_incluir_bajas ? 'checked' : '' ?>>
+                    Incluir bajas
+                </label>
+                <button type="submit" class="px-3 py-1.5 text-xs font-bold rounded-lg bg-slate-900 text-white hover:bg-slate-800 transition">
+                    Calcular
+                </button>
+            </form>
+            <button type="button" onclick="exportarAguinaldoCSV()" class="px-3 py-1.5 text-xs font-bold rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50 transition">
+                Exportar CSV
+            </button>
+            <button type="button" onclick="window.print()" class="px-3 py-1.5 text-xs font-bold rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50 transition">
+                Imprimir
+            </button>
+        </div>
+    </div>
+
+    <div class="overflow-x-auto">
+        <table id="tabla-aguinaldo" class="w-full text-sm">
+            <thead class="bg-slate-50 text-slate-600 text-xs uppercase border-b border-slate-200">
+                <tr>
+                    <th class="px-4 py-3 text-left">Empleado</th>
+                    <th class="px-4 py-3 text-center">Ingreso</th>
+                    <th class="px-4 py-3 text-right">Días <?= $aguinaldo_anio ?></th>
+                    <th class="px-4 py-3 text-right">Sal. semanal</th>
+                    <th class="px-4 py-3 text-right">Sal. diario (÷7)</th>
+                    <th class="px-4 py-3 text-right">Días aguinaldo</th>
+                    <th class="px-4 py-3 text-right">Aguinaldo</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+                <?php if (!empty($reporte_aguinaldo)): ?>
+                    <?php foreach ($reporte_aguinaldo as $row): ?>
+                        <tr class="<?= $row['es_baja'] ? 'bg-amber-50/40 text-slate-500' : 'hover:bg-slate-50/70' ?>">
+                            <td class="px-4 py-2.5 font-medium text-slate-800">
+                                <?= htmlspecialchars($row['nombre']) ?>
+                                <?php if ($row['es_baja']): ?>
+                                    <span class="ml-1.5 px-1.5 py-0.5 text-[10px] font-bold rounded bg-amber-100 text-amber-800">Baja <?= htmlspecialchars($row['fecha_salida']) ?></span>
+                                <?php endif; ?>
+                            </td>
+                            <td class="px-4 py-2.5 text-center text-xs text-slate-600"><?= htmlspecialchars($row['fecha_ingreso']) ?></td>
+                            <td class="px-4 py-2.5 text-right tabular-nums"><?= $row['dias_computo'] ?><?= $row['dias_trab'] > $row['dias_computo'] ? ' (' . $row['dias_trab'] . ')' : '' ?></td>
+                            <td class="px-4 py-2.5 text-right tabular-nums">$<?= number_format($row['salario_sem'], 2) ?></td>
+                            <td class="px-4 py-2.5 text-right tabular-nums">$<?= number_format($row['salario_dia'], 2) ?></td>
+                            <td class="px-4 py-2.5 text-right tabular-nums"><?= number_format($row['dias_aguinaldo'], 2) ?></td>
+                            <td class="px-4 py-2.5 text-right font-bold tabular-nums text-slate-900">$<?= number_format($row['monto'], 2) ?></td>
+                        </tr>
+                    <?php endforeach; ?>
+                <?php else: ?>
+                    <tr>
+                        <td colspan="7" class="px-4 py-6 text-center text-slate-400 text-xs">No hay empleados elegibles para el año y filtros seleccionados.</td>
+                    </tr>
+                <?php endif; ?>
+            </tbody>
+            <tfoot class="bg-slate-50 border-t-2 border-slate-200 font-bold text-slate-900">
+                <tr>
+                    <td colspan="5" class="px-4 py-3 text-right text-xs uppercase">Total (<?= count($reporte_aguinaldo) ?> empleados)</td>
+                    <td class="px-4 py-3 text-right tabular-nums"><?= number_format($total_aguinaldo_dias_prop, 2) ?> d</td>
+                    <td class="px-4 py-3 text-right tabular-nums text-emerald-700">$<?= number_format($total_aguinaldo_monto, 2) ?></td>
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+</div>
+
 
 <!-- Modal: Nuevo/Editar empleado -->
 <div id="modal-empleado" class="hidden fixed inset-0 z-50">
@@ -1747,4 +1932,27 @@ $dias_es = [
             cerrarHistorialAusencias();
         }
     });
+
+    function exportarAguinaldoCSV() {
+        const tabla = document.getElementById('tabla-aguinaldo');
+        if (!tabla) return;
+        const filas = Array.from(tabla.querySelectorAll('tr'));
+        const csv = filas.map(tr => {
+            const celdas = Array.from(tr.querySelectorAll('th, td'));
+            return celdas.map(td => {
+                const texto = (td.innerText || '').replace(/\s+/g, ' ').trim().replace(/"/g, '""');
+                return `"${texto}"`;
+            }).join(',');
+        }).join('\n');
+
+        const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'aguinaldo_<?= $aguinaldo_anio ?>_base<?= $aguinaldo_base ?>.csv';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+    }
 </script>
