@@ -638,9 +638,7 @@ $tabs_estado = [
             <span class="px-2 py-0.5 rounded-full text-[11px] <?= $activo_tab ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600' ?>"><?= number_format($info['cnt']) ?></span>
         </a>
     <?php endforeach; ?>
-    <button type="button" onclick="abrirModalFusionPedidos()"
-            class="ml-auto inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-white border border-slate-300 hover:bg-slate-50 transition cursor-pointer"
-            style="color:#6a0973;" title="Fusionar 2 o más pedidos pendientes del mismo cliente en un folio nuevo">
+    <button type="button" onclick="abrirModalFusionPedidos()" class="ml-auto inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold text-white shadow-sm hover:opacity-90 transition cursor-pointer" style="background-color:#ea580c !important; border-color:#ea580c !important; color:#ffffff !important;" title="Fusionar 2 o mas pedidos pendientes del mismo cliente en un folio nuevo">
         <i class="fa-solid fa-code-merge"></i>
         <span>Fusionar pedidos</span>
     </button>
