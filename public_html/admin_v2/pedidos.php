@@ -589,7 +589,7 @@ if (!$es_vista_nuevo) {
     </div>
 
     <div class="flex items-center justify-between gap-4 mt-4">
-        <span class="text-xs text-slate-500"><?= number_format($total_pedidos_mostrados) ?> pedidos registrados</span>
+        <span class="text-xs text-slate-500"><?= number_format($resumen_estado_pedidos['total_pedidos']) ?> pedidos registrados</span>
         <div class="flex items-center gap-4">
             <a href="index.php?modulo=pedidos&vista=pedidos" class="text-xs font-bold text-slate-600 hover:text-slate-900 transition">
                 Limpiar
@@ -603,7 +603,7 @@ if (!$es_vista_nuevo) {
 
 <?php
 $tab_counts = ['todos' => 0, 'pendiente' => 0, 'parcial' => 0, 'completado' => 0, 'cancelado' => 0];
-$r_tc = $conexion->query("SELECT estado, COUNT(*) AS cnt FROM pedidos GROUP BY estado");
+$r_tc = $conexion->query("SELECT estado, COUNT(*) AS cnt FROM pedidos WHERE NOT (estado = 'cancelado' AND COALESCE(notas, '') LIKE '%[FUSIONADO →%') GROUP BY estado");
 if ($r_tc) {
     while ($tc = $r_tc->fetch_assoc()) {
         $st = $tc['estado'];
@@ -1662,7 +1662,7 @@ function verDetallePedido(id) {
 
             html += `
                 <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
-                    <span class="text-xs font-black uppercase tracking-wider pb-title"><i class="fa-solid fa-hourglass-half mr-1.5"></i>Pendientes de entrega (${pendientesItems.length})</span>
+                    <span class="inline-flex items-center gap-2 text-xs font-black uppercase tracking-wider pb-title" style="display:inline-flex; align-items:center; gap:6px;"><i class="fa-solid fa-hourglass-half"></i><span>Pendientes de entrega (${pendientesItems.length})</span></span>
                     <div class="flex items-center gap-3">
                         <span class="text-[11px] text-slate-400">Orden alfabético</span>
                         ${p.estado !== 'cancelado' ? `
