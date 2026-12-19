@@ -932,30 +932,35 @@ $tabs_demanda = [
     <?php $res_dem=0;$res_stk=0;$res_prod=0;$res_falt=0;$res_loc=0;$res_exp=0; foreach($demanda_filas as $_r){ $d_p=intval($_r["demanda_pedidos"]??0); $s_a=intval($_r["stock_actual"]??0); $e_p=intval($_r["en_produccion"]??0); $res_dem+=$d_p; $res_stk+=$s_a; $res_prod+=$e_p; $res_falt+=max(0,$d_p-$s_a-$e_p); $res_loc+=intval($_r["demanda_local"]??0); $res_exp+=intval($_r["demanda_foraneo"]??0); } ?><div class="mt-3 flex flex-wrap items-center text-xs text-slate-500" style="gap: 6px 16px;"><span class="font-bold text-slate-700"><?= number_format(count($demanda_filas)) ?> personajes</span><span>Demanda: <strong class="pb-subtitle"><?= number_format($res_dem) ?> pzas</strong><?php if ($dem_mercado === '' && $res_exp > 0): ?> <span class="text-slate-400">(Local: <strong class="text-slate-600"><?= number_format($res_loc) ?></strong> · Exportación: <strong class="text-sky-700"><?= number_format($res_exp) ?></strong>)</span><?php endif; ?></span><span>Stock: <strong class="text-emerald-600"><?= number_format($res_stk) ?> pzas</strong></span><span>En producción: <strong class="text-indigo-700"><?= number_format($res_prod) ?> pzas</strong></span><span>Faltante neto: <strong class="text-amber-700"><?= number_format($res_falt) ?> pzas</strong></span></div>
 </form>
 
-<div class="flex flex-wrap items-center gap-2 mb-2.5">
-    <span class="text-xs font-bold text-slate-500 uppercase tracking-wider mr-1">Mercado:</span>
-    <?php
-    $mercados_tabs = [
-        ''        => ['label' => 'Todos',       'icon' => 'fa-layer-group',  'active' => 'bg-slate-900 text-white border-slate-900'],
-        'local'   => ['label' => 'Local',       'icon' => 'fa-location-dot', 'active' => 'bg-slate-800 text-white border-slate-800'],
-        'foraneo' => ['label' => 'Exportación', 'icon' => 'fa-globe',        'active' => 'bg-sky-600 text-white border-sky-600'],
-    ];
-    foreach ($mercados_tabs as $mk => $minfo):
-        $activo_m = ($dem_mercado === $mk);
-        $q_m = array_filter([
-            'modulo'      => 'pedidos',
-            'vista'       => 'demanda',
-            'dem_mercado' => $mk,
-            'dem_estado'  => $dem_estado,
-            'dem_buscar'  => $dem_buscar,
-        ], function ($v) { return $v !== ''; });
-    ?>
-        <a href="index.php?<?= htmlspecialchars(http_build_query($q_m)) ?>"
-           class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold border transition <?= $activo_m ? $minfo['active'] : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50' ?>">
-            <i class="fa-solid <?= $minfo['icon'] ?> text-[11px]"></i>
-            <?= $minfo['label'] ?>
-        </a>
-    <?php endforeach; ?>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 14px;">
+    <div style="display: inline-flex; align-items: center; gap: 4px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 4px; box-shadow: 0 1px 2px rgba(15,23,42,0.04);">
+        <span style="font-size: 11px; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.06em; padding: 0 10px;">Mercado</span>
+        <?php
+        $mercados_tabs = [
+            ''        => ['label' => 'Todos',       'icon' => 'fa-layer-group',  'bg' => '#0f172a'],
+            'local'   => ['label' => 'Local',       'icon' => 'fa-location-dot', 'bg' => '#0f172a'],
+            'foraneo' => ['label' => 'Exportación', 'icon' => 'fa-globe',        'bg' => '#0284c7'],
+        ];
+        foreach ($mercados_tabs as $mk => $minfo):
+            $activo_m = ($dem_mercado === $mk);
+            $q_m = array_filter([
+                'modulo'      => 'pedidos',
+                'vista'       => 'demanda',
+                'dem_mercado' => $mk,
+                'dem_estado'  => $dem_estado,
+                'dem_buscar'  => $dem_buscar,
+            ], function ($v) { return $v !== ''; });
+            $estilo_btn = $activo_m
+                ? 'background:' . $minfo['bg'] . '; color:#ffffff; box-shadow:0 1px 2px rgba(15,23,42,0.12);'
+                : 'background:transparent; color:#475569;';
+        ?>
+            <a href="index.php?<?= htmlspecialchars(http_build_query($q_m)) ?>"
+               style="display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: 8px; font-size: 12px; font-weight: 700; text-decoration: none; transition: all 0.15s ease; <?= $estilo_btn ?>">
+                <i class="fa-solid <?= $minfo['icon'] ?>" style="font-size: 11px;"></i>
+                <span><?= $minfo['label'] ?></span>
+            </a>
+        <?php endforeach; ?>
+    </div>
 </div>
 
 <div class="flex flex-wrap items-center gap-2 mb-4">
