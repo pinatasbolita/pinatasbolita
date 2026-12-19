@@ -911,11 +911,7 @@ $tabs_demanda = [
             </button>
         </div>
     </div>
-    <div class="mt-3">
-        <span class="text-xs text-slate-500">
-            <?= number_format(count($demanda_filas)) ?> personajes mostrados · Acumulado con desglose por cliente
-        </span>
-    </div>
+    <?php $res_dem=0;$res_stk=0;$res_prod=0;$res_falt=0; foreach($demanda_filas as $_r){ $d_p=intval($_r["demanda_pedidos"]??0); $s_a=intval($_r["stock_actual"]??0); $e_p=intval($_r["en_produccion"]??0); $res_dem+=$d_p; $res_stk+=$s_a; $res_prod+=$e_p; $res_falt+=max(0,$d_p-$s_a-$e_p); } ?><div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500"><span class="font-bold text-slate-700"><?= number_format(count($demanda_filas)) ?> personajes</span><span>Demanda: <strong class="pb-subtitle"><?= number_format($res_dem) ?> pzas</strong></span><span>Stock: <strong class="text-emerald-600"><?= number_format($res_stk) ?> pzas</strong></span><span>En producción: <strong class="text-indigo-700"><?= number_format($res_prod) ?> pzas</strong></span><span>Faltante neto: <strong class="text-amber-700"><?= number_format($res_falt) ?> pzas</strong></span></div>
 </form>
 
 <div class="flex flex-wrap items-center gap-2 mb-4">
