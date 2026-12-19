@@ -17,6 +17,8 @@ $cliente_f  = intval($_GET['cliente_id'] ?? 0);
 // ─── Filtros (vista Demanda por personaje) ─────────────────
 $dem_buscar        = trim($_GET['dem_buscar'] ?? '');
 $dem_estado        = trim($_GET['dem_estado'] ?? '');
+$dem_mercado       = trim($_GET['dem_mercado'] ?? '');
+if (!in_array($dem_mercado, ['', 'local', 'foraneo'], true)) { $dem_mercado = ''; }
 
 // ─── KPIs globales de Pedidos ──────────────────────────────
 $kpi_ped = [
@@ -208,7 +210,7 @@ if (!$es_vista_nuevo) {
                 GREATEST(0, COALESCE(pr.cantidad_disponible, 0)) AS stock_actual,
                 COALESCE(SUM(pd.cantidad_pendiente), 0) AS demanda_pedidos,
                 COUNT(DISTINCT pd.pedido_id) AS num_pedidos,
-                GROUP_CONCAT(CONCAT(COALESCE(NULLIF(TRIM(c.nombre_negocio), ''), NULLIF(TRIM(c.contacto), ''), CONCAT('Cliente #', p.cliente_id)), '::', pd.cantidad_pendiente) ORDER BY c.nombre_negocio ASC SEPARATOR '||') AS clientes_raw,
+                GROUP_CONCAT(CONCAT(COALESCE(NULLIF(TRIM(c.nombre_negocio), ''), NULLIF(TRIM(c.contacto), ''), CONCAT('Cliente #', p.cliente_id)), '::', pd.cantidad_pendiente, '::', COALESCE(c.tipo_demanda, 'local')) ORDER BY c.nombre_negocio ASC SEPARATOR '||') AS clientes_raw,
                 COALESCE((
                     SELECT SUM(pa.cantidad)
                     FROM produccion_asignaciones pa
@@ -223,6 +225,7 @@ if (!$es_vista_nuevo) {
             WHERE p.estado IN ('pendiente', 'parcial')
               AND p.deleted_at IS NULL
               AND pd.cantidad_pendiente > 0
+              " . ($dem_mercado !== '' ? "AND COALESCE(c.tipo_demanda, 'local') = '" . $conexion->real_escape_string($dem_mercado) . "'" : "") . "
             GROUP BY pr.id, pr.nombre, pr.codigo_interno, pr.cantidad_disponible
             HAVING demanda_pedidos > 0
             ORDER BY pr.nombre ASC
@@ -249,18 +252,27 @@ if (!$es_vista_nuevo) {
                 $d['faltante_neto']   = $falt_n;
                 $d['num_pedidos']     = intval($d['num_pedidos']);
                 $clientes_map = [];
+                $clientes_tipo = [];
+                $dem_loc = 0;
+                $dem_exp = 0;
                 if (!empty($d['clientes_raw'])) {
                     foreach (explode('||', $d['clientes_raw']) as $par_c) {
-                        $partes_c = explode('::', $par_c, 2);
+                        $partes_c = explode('::', $par_c, 3);
                         $nom_c = trim($partes_c[0] ?? '');
                         $pzas_c = intval($partes_c[1] ?? 0);
+                        $tipo_c = trim($partes_c[2] ?? 'local');
                         if ($nom_c !== '' && $pzas_c > 0) {
                             $clientes_map[$nom_c] = ($clientes_map[$nom_c] ?? 0) + $pzas_c;
+                            $clientes_tipo[$nom_c] = $tipo_c;
+                            if ($tipo_c === 'foraneo') { $dem_exp += $pzas_c; } else { $dem_loc += $pzas_c; }
                         }
                     }
                     uksort($clientes_map, 'strcasecmp');
                 }
                 $d['clientes_lista']  = $clientes_map;
+                $d['clientes_tipo']   = $clientes_tipo;
+                $d['demanda_local']   = $dem_loc;
+                $d['demanda_foraneo'] = $dem_exp;
                 $todas_dem[] = $d;
             }
         }
@@ -590,6 +602,14 @@ if (!$es_vista_nuevo) {
 
     <div class="flex items-center justify-between gap-4 mt-4">
         <span class="text-xs text-slate-500"><?= number_format($resumen_estado_pedidos['total_pedidos']) ?> pedidos registrados</span>
+        <div class="w-full md:w-48">
+            <label class="block text-xs font-bold text-slate-700 mb-1">Mercado</label>
+            <select name="dem_mercado" onchange="this.form.submit()" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm font-semibold text-slate-700 focus:outline-none focus:border-slate-400">
+                <option value="" <?= $dem_mercado === '' ? 'selected' : '' ?>>Todos</option>
+                <option value="local" <?= $dem_mercado === 'local' ? 'selected' : '' ?>>Local</option>
+                <option value="foraneo" <?= $dem_mercado === 'foraneo' ? 'selected' : '' ?>>Exportación</option>
+            </select>
+        </div>
         <div class="flex items-center gap-4">
             <a href="index.php?modulo=pedidos&vista=pedidos" class="text-xs font-bold text-slate-600 hover:text-slate-900 transition">
                 Limpiar
@@ -902,6 +922,14 @@ $tabs_demanda = [
             <input type="text" name="dem_buscar" value="<?= htmlspecialchars($dem_buscar) ?>" placeholder="Ej. Harry Potter, Abejita, 1PB..."
                    class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-slate-400">
         </div>
+        <div class="w-full md:w-48">
+            <label class="block text-xs font-bold text-slate-700 mb-1">Mercado</label>
+            <select name="dem_mercado" onchange="this.form.submit()" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm font-semibold text-slate-700 focus:outline-none focus:border-slate-400">
+                <option value="" <?= $dem_mercado === '' ? 'selected' : '' ?>>Todos</option>
+                <option value="local" <?= $dem_mercado === 'local' ? 'selected' : '' ?>>Local</option>
+                <option value="foraneo" <?= $dem_mercado === 'foraneo' ? 'selected' : '' ?>>Exportación</option>
+            </select>
+        </div>
         <div class="flex items-center gap-4">
             <a href="index.php?modulo=pedidos&vista=demanda" class="text-xs font-bold text-slate-600 hover:text-slate-900 transition">
                 Limpiar
@@ -911,7 +939,7 @@ $tabs_demanda = [
             </button>
         </div>
     </div>
-    <?php $res_dem=0;$res_stk=0;$res_prod=0;$res_falt=0; foreach($demanda_filas as $_r){ $d_p=intval($_r["demanda_pedidos"]??0); $s_a=intval($_r["stock_actual"]??0); $e_p=intval($_r["en_produccion"]??0); $res_dem+=$d_p; $res_stk+=$s_a; $res_prod+=$e_p; $res_falt+=max(0,$d_p-$s_a-$e_p); } ?><div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500"><span class="font-bold text-slate-700"><?= number_format(count($demanda_filas)) ?> personajes</span><span>Demanda: <strong class="pb-subtitle"><?= number_format($res_dem) ?> pzas</strong></span><span>Stock: <strong class="text-emerald-600"><?= number_format($res_stk) ?> pzas</strong></span><span>En producción: <strong class="text-indigo-700"><?= number_format($res_prod) ?> pzas</strong></span><span>Faltante neto: <strong class="text-amber-700"><?= number_format($res_falt) ?> pzas</strong></span></div>
+    <?php $res_dem=0;$res_stk=0;$res_prod=0;$res_falt=0;$res_loc=0;$res_exp=0; foreach($demanda_filas as $_r){ $d_p=intval($_r["demanda_pedidos"]??0); $s_a=intval($_r["stock_actual"]??0); $e_p=intval($_r["en_produccion"]??0); $res_dem+=$d_p; $res_stk+=$s_a; $res_prod+=$e_p; $res_falt+=max(0,$d_p-$s_a-$e_p); $res_loc+=intval($_r["demanda_local"]??0); $res_exp+=intval($_r["demanda_foraneo"]??0); } ?><div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500"><span class="font-bold text-slate-700"><?= number_format(count($demanda_filas)) ?> personajes</span><span>Demanda: <strong class="pb-subtitle"><?= number_format($res_dem) ?> pzas</strong><?php if ($dem_mercado === '' && $res_exp > 0): ?> <span class="text-slate-400">(Local: <strong class="text-slate-600"><?= number_format($res_loc) ?></strong> · Exportación: <strong class="text-sky-700"><?= number_format($res_exp) ?></strong>)</span><?php endif; ?></span><span>Stock: <strong class="text-emerald-600"><?= number_format($res_stk) ?> pzas</strong></span><span>En producción: <strong class="text-indigo-700"><?= number_format($res_prod) ?> pzas</strong></span><span>Faltante neto: <strong class="text-amber-700"><?= number_format($res_falt) ?> pzas</strong></span></div>
 </form>
 
 <div class="flex flex-wrap items-center gap-2 mb-4">
@@ -922,6 +950,7 @@ $tabs_demanda = [
             'vista'      => 'demanda',
             'dem_estado' => $k,
             'dem_buscar' => $dem_buscar,
+            'dem_mercado' => $dem_mercado,
         ], function($v){ return $v !== '' && $v !== null; });
     ?>
         <a href="index.php?<?= htmlspecialchars(http_build_query($q_dem)) ?>"
@@ -974,10 +1003,12 @@ $tabs_demanda = [
                             <td class="px-5 py-3.5">
                                 <?php if (!empty($df['clientes_lista'])): ?>
                                     <div class="flex flex-wrap gap-1.5 max-w-md">
-                                        <?php foreach ($df['clientes_lista'] as $c_nom => $c_pzas): ?>
-                                            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-800 text-sm font-semibold">
+                                        <?php foreach ($df['clientes_lista'] as $c_nom => $c_pzas):
+                                            $es_exp = (($df['clientes_tipo'][$c_nom] ?? 'local') === 'foraneo'); ?>
+                                            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-sm font-semibold <?= $es_exp ? 'bg-sky-50 text-sky-900 border border-sky-200' : 'bg-slate-100 text-slate-800' ?>">
+                                                <?php if ($es_exp): ?><i class="fa-solid fa-globe text-sky-600 text-xs" title="Exportación"></i><?php endif; ?>
                                                 <?= htmlspecialchars($c_nom) ?>
-                                                <span class="font-bold pb-subtitle">(<?= number_format($c_pzas) ?>)</span>
+                                                <span class="font-bold <?= $es_exp ? 'text-sky-700' : 'pb-subtitle' ?>">(<?= number_format($c_pzas) ?>)</span>
                                             </span>
                                         <?php endforeach; ?>
                                     </div>
