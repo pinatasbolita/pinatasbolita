@@ -977,9 +977,9 @@ $tabs_demanda = [
                             </td>
                             <td class="px-5 py-3.5">
                                 <?php if (!empty($df['clientes_lista'])): ?>
-                                    <div class="flex flex-wrap gap-1 max-w-xs">
+                                    <div class="flex flex-wrap gap-1.5 max-w-md">
                                         <?php foreach ($df['clientes_lista'] as $c_nom => $c_pzas): ?>
-                                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[11px] font-semibold">
+                                            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-800 text-sm font-semibold">
                                                 <?= htmlspecialchars($c_nom) ?>
                                                 <span class="font-bold pb-subtitle">(<?= number_format($c_pzas) ?>)</span>
                                             </span>
