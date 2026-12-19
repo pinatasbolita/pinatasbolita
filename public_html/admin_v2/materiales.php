@@ -1,4 +1,30 @@
 <?php
+if (!function_exists('pb_color_swatch')) {
+    function pb_color_swatch($nombre) {
+        $n = mb_strtolower(trim((string)$nombre), 'UTF-8');
+        $n = strtr($n, ['á'=>'a','é'=>'e','í'=>'i','ó'=>'o','ú'=>'u','ñ'=>'n']);
+        $mapa = [
+            'amarillo canario' => '#fde047', 'amarillo mango' => '#f59e0b', 'amarillo' => '#facc15',
+            'azul cielo' => '#38bdf8', 'azul rey' => '#1d4ed8', 'azul marino' => '#1e3a8a',
+            'azul turquesa' => '#06b6d4', 'azul' => '#2563eb', 'blanco' => '#ffffff',
+            'cafe' => '#78350f', 'camello' => '#c19a6b', 'carne' => '#f5cba7', 'piel' => '#f5cba7',
+            'fiusha' => '#d90d98', 'fucsia' => '#d90d98', 'magenta' => '#d90d98',
+            'gris' => '#94a3b8', 'lila' => '#c084fc', 'menta' => '#6ee7b7',
+            'morado' => '#7e22ce', 'violeta' => '#7c3aed', 'naranja' => '#f97316',
+            'negro' => '#111827', 'rojo' => '#dc2626', 'vino' => '#881337',
+            'rosa' => '#f472b6', 'verde bandera' => '#15803d', 'verde limon' => '#84cc16',
+            'verde' => '#16a34a', 'dorado' => '#d4af37', 'oro' => '#d4af37',
+            'plateado' => '#cbd5e1', 'plata' => '#cbd5e1', 'beige' => '#e5d3b3',
+            'crema' => '#fef3c7', 'turquesa' => '#14b8a6', 'coral' => '#fb7185',
+        ];
+        foreach ($mapa as $clave => $hex) {
+            if (strpos($n, $clave) !== false) return $hex;
+        }
+        return null;
+    }
+}
+?>
+<?php
 require_once __DIR__ . '/includes/guard.php';
 // Módulo Materiales — admin_v2 (v2 con acordeón por categoría)
 // Espera: $conexion, $rol_usuario, $nombre_usuario, $modulo definidos por index.php
@@ -449,97 +475,139 @@ function imprimirReporteMat() {
                 </button>
 
                 <!-- Contenido del grupo -->
-                <div class="acordeon-body hidden border-t border-slate-100 bg-slate-50/50 p-4">
-                    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2">
+                <div class="acordeon-body hidden border-t border-slate-100 bg-white">
 
-                        <?php foreach ($g['materiales'] as $m):
-                            $niv = $NIVELES[$m['nivel_stock']] ?? $NIVELES['optimo'];
-                        ?>
-                            <div class="material-tarjeta bg-white rounded-xl border border-slate-200 hover:border-pink-300 hover:shadow-sm transition cursor-pointer group relative"
-                                 data-material='<?= htmlspecialchars(json_encode($m, JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE), ENT_QUOTES) ?>'
-                                 onclick="abrirEditarMaterial(this)">
-
-                                <!-- Badges en la esquina -->
-                                <div class="absolute top-1.5 right-1.5 flex gap-0.5 z-10">
-                                    <?php if ((int)$m['comprar'] === 1): ?>
-                                        <button type="button"
-                                                onclick="event.stopPropagation(); toggleMaterial(<?= intval($m['id']) ?>, 'comprar', 0)"
-                                                class="w-5 h-5 inline-flex items-center justify-center rounded-full bg-indigo-500 text-white text-[8px] hover:bg-indigo-600"
-                                                title="Quitar de compras">
-                                            <i class="fa-solid fa-cart-shopping"></i>
-                                        </button>
-                                    <?php endif; ?>
-                                    <?php if ((int)$m['urgente'] === 1): ?>
-                                        <button type="button"
-                                                onclick="event.stopPropagation(); toggleMaterial(<?= intval($m['id']) ?>, 'urgente', 0)"
-                                                class="w-5 h-5 inline-flex items-center justify-center rounded-full bg-red-500 text-white text-[8px] hover:bg-red-600"
-                                                title="Quitar urgente">
-                                            <i class="fa-solid fa-fire"></i>
-                                        </button>
-                                    <?php endif; ?>
-                                </div>
-
-                                <div class="p-3">
-                                    <!-- Nombre -->
-                                    <div class="font-bold text-slate-800 text-xs leading-tight mb-2 pr-8">
-                                        <?= htmlspecialchars($m['nombre_material']) ?>
-                                    </div>
-
-                                    <!-- Nivel + cantidad -->
-                                    <div class="flex items-center gap-1 flex-wrap">
-                                        <div class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] font-bold <?= $niv['bg'] ?> <?= $niv['text'] ?> border <?= $niv['border'] ?>">
-                                            <span class="w-1.5 h-1.5 rounded-full <?= $niv['dot'] ?>"></span>
-                                            <?= $niv['label'] ?>
-                                        </div>
-                                        <?php if ($m['cantidad_estimada'] !== null): ?>
-                                            <span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[9px] font-bold bg-slate-100 text-slate-700 border border-slate-200">
-                                                <i class="fa-solid fa-scale-balanced text-[7px]"></i>
-                                                <?= number_format((float)$m['cantidad_estimada'], 0, '.', ',') ?> <?= htmlspecialchars($m['unidad'] ?? 'pieza') ?>
-                                            </span>
-                                        <?php endif; ?>
-                                    </div>
-
-                                    <?php if (!empty($m['precio_ultimo'])): ?>
-                                    <div class="mt-1.5 text-[9px] text-slate-500 font-semibold">
-                                        Último: $<?= number_format((float)$m['precio_ultimo'], 2) ?>/<?= htmlspecialchars($m['unidad'] ?? 'pieza') ?>
-                                    </div>
-                                    <?php endif; ?>
-
-                                    <!-- Botones toggle (aparecen al hover / siempre visibles para urgentes) -->
-                                    <div class="mt-2 pt-2 border-t border-slate-100 flex items-center justify-between gap-1">
-                                        <button type="button"
-                                                onclick="event.stopPropagation(); toggleMaterial(<?= intval($m['id']) ?>, 'urgente', <?= (int)$m['urgente'] ?>)"
-                                                class="toggle-urgente flex-1 py-1 rounded-md text-[9px] font-bold transition <?= (int)$m['urgente'] === 1 ? 'bg-red-100 text-red-700' : 'bg-slate-50 hover:bg-red-50 text-slate-400 hover:text-red-600' ?>"
-                                                title="<?= (int)$m['urgente'] === 1 ? 'Quitar urgente' : 'Marcar urgente' ?>">
-                                            <i class="fa-solid fa-fire"></i>
-                                        </button>
-                                        <button type="button"
-                                                onclick="event.stopPropagation(); toggleMaterial(<?= intval($m['id']) ?>, 'comprar', <?= (int)$m['comprar'] ?>)"
-                                                class="toggle-comprar flex-1 py-1 rounded-md text-[9px] font-bold transition <?= (int)$m['comprar'] === 1 ? 'bg-indigo-100 text-indigo-700' : 'bg-slate-50 hover:bg-indigo-50 text-slate-400 hover:text-indigo-600' ?>"
-                                                title="<?= (int)$m['comprar'] === 1 ? 'Quitar de compras' : 'Marcar por comprar' ?>">
-                                            <i class="fa-solid fa-cart-shopping"></i>
-                                        </button>
-                                        <button type="button"
-                                                onclick="event.stopPropagation(); abrirModalCompra(<?= intval($m['id']) ?>, '<?= htmlspecialchars(addslashes($m['nombre_material'])) ?>', '<?= htmlspecialchars($m['unidad'] ?? 'pieza') ?>', <?= $m['precio_ultimo'] ?? 'null' ?>, <?= intval($m['categoria_id']) ?>)"
-                                                class="w-6 h-6 inline-flex items-center justify-center rounded-md bg-emerald-50 hover:bg-emerald-100 text-emerald-500 hover:text-emerald-700 text-[9px] transition"
-                                                title="Registrar compra">
-                                            <i class="fa-solid fa-money-bill-wave"></i>
-                                        </button>
-                                        <span class="w-6 h-6 inline-flex items-center justify-center rounded-md bg-slate-50 hover:bg-blue-100 text-slate-400 hover:text-blue-600 text-[9px] transition">
-                                            <i class="fa-solid fa-pen"></i>
-                                        </span>
-                                        <button type="button"
-                                                onclick="event.stopPropagation(); confirmarEliminarMaterial(<?= intval($m['id']) ?>, '<?= htmlspecialchars(addslashes($m['nombre_material'])) ?>')"
-                                                class="w-6 h-6 inline-flex items-center justify-center rounded-md bg-slate-50 hover:bg-red-100 text-slate-400 hover:text-red-600 text-[9px] transition"
-                                                title="Eliminar material">
-                                            <i class="fa-solid fa-trash"></i>
-                                        </button>
-                                    </div>
-                                </div>
-                            </div>
-                        <?php endforeach; ?>
-
+                    <!-- VISTA TABLA COMPACTA -->
+                    <div class="vista-mat-tabla overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                                    <th class="py-2.5 px-4">Material</th>
+                                    <th class="py-2.5 px-2 text-center w-24">Óptimo</th>
+                                    <th class="py-2.5 px-2 text-center w-24">Medio</th>
+                                    <th class="py-2.5 px-2 text-center w-24">Agotado</th>
+                                    <th class="py-2.5 px-2 text-center w-32">Compra Urgente</th>
+                                    <th class="py-2.5 px-4 text-right w-32">Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100 text-sm">
+                                <?php foreach ($g['materiales'] as $m):
+                                    $niv_key = $m['nivel_stock'] ?? 'optimo';
+                                    $sw      = pb_color_swatch($m['nombre_material']);
+                                    $es_urg  = ((int)$m['urgente'] === 1);
+                                    $es_alerta = ($es_urg || $niv_key === 'agotado' || $niv_key === 'critico');
+                                ?>
+                                    <tr class="material-tarjeta hover:bg-slate-50/80 transition <?= $es_alerta ? 'bg-red-50/25' : '' ?>"
+                                        style="<?= $es_alerta ? 'box-shadow: inset 3px 0 0 #ef4444;' : '' ?>"
+                                        data-id="<?= intval($m['id']) ?>"
+                                        data-nivel="<?= htmlspecialchars($niv_key) ?>"
+                                        data-urgente="<?= $es_urg ? '1' : '0' ?>"
+                                        data-material='<?= htmlspecialchars(json_encode($m, JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE), ENT_QUOTES) ?>'>
+                                        <td class="py-2.5 px-4">
+                                            <div class="flex items-center gap-2.5">
+                                                <?php if ($sw): ?>
+                                                    <span style="width:14px;height:14px;border-radius:9999px;background:<?= $sw ?>;border:1px solid rgba(15,23,42,0.2);flex-shrink:0;display:inline-block;"></span>
+                                                <?php endif; ?>
+                                                <span class="font-bold text-slate-800"><?= htmlspecialchars($m['nombre_material']) ?></span>
+                                            </div>
+                                        </td>
+                                        <?php
+                                        $cols_estado = [
+                                            'optimo'  => ['titulo' => 'Óptimo',  'activo' => 'bg-emerald-500 text-white border-emerald-500 shadow-sm', 'inactivo' => 'bg-white text-transparent border-slate-200 hover:border-emerald-400 hover:bg-emerald-50'],
+                                            'medio'   => ['titulo' => 'Medio',   'activo' => 'bg-amber-500 text-white border-amber-500 shadow-sm',     'inactivo' => 'bg-white text-transparent border-slate-200 hover:border-amber-400 hover:bg-amber-50'],
+                                            'agotado' => ['titulo' => 'Agotado', 'activo' => 'bg-red-500 text-white border-red-500 shadow-sm',         'inactivo' => 'bg-white text-transparent border-slate-200 hover:border-red-400 hover:bg-red-50'],
+                                        ];
+                                        foreach ($cols_estado as $ek => $ec):
+                                            $seleccionado = ($niv_key === $ek) || ($ek === 'agotado' && $niv_key === 'critico');
+                                        ?>
+                                        <td class="py-2.5 px-2 text-center">
+                                            <button type="button"
+                                                    data-estado-btn="<?= $ek ?>"
+                                                    onclick="cambiarNivelInline(this, <?= intval($m['id']) ?>, '<?= $ek ?>', '<?= htmlspecialchars(addslashes($m['nombre_material'])) ?>')"
+                                                    class="inline-flex items-center justify-center w-7 h-7 rounded-full border-2 text-xs font-bold transition cursor-pointer <?= $seleccionado ? $ec['activo'] : $ec['inactivo'] ?>"
+                                                    title="Marcar como <?= $ec['titulo'] ?>">
+                                                <i class="fa-solid fa-check"></i>
+                                            </button>
+                                        </td>
+                                        <?php endforeach; ?>
+                                        <td class="py-2.5 px-2 text-center">
+                                            <button type="button"
+                                                    data-urgente-btn="1"
+                                                    onclick="toggleUrgenteInline(this, <?= intval($m['id']) ?>, '<?= htmlspecialchars(addslashes($m['nombre_material'])) ?>')"
+                                                    class="inline-flex items-center justify-center gap-1 min-w-[58px] px-2.5 py-1 rounded-full text-xs font-bold border transition cursor-pointer <?= $es_urg ? 'bg-red-500 text-white border-red-500 shadow-sm hover:bg-red-600' : 'bg-white text-slate-500 border-slate-200 hover:border-red-300 hover:text-red-600' ?>"
+                                                    title="Alternar compra urgente">
+                                                <?= $es_urg ? '<i class="fa-solid fa-check text-[10px]"></i> Sí' : 'No' ?>
+                                            </button>
+                                        </td>
+                                        <td class="py-2.5 px-4 text-right whitespace-nowrap">
+                                            <div class="inline-flex items-center gap-1.5">
+                                                <button type="button"
+                                                        onclick="abrirModalCompra(<?= intval($m['id']) ?>, '<?= htmlspecialchars(addslashes($m['nombre_material'])) ?>', '<?= htmlspecialchars($m['unidad'] ?? 'pieza') ?>', <?= $m['precio_ultimo'] ?? 'null' ?>, <?= intval($m['categoria_id']) ?>)"
+                                                        class="w-7 h-7 inline-flex items-center justify-center rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-600 hover:text-emerald-700 text-xs transition cursor-pointer"
+                                                        title="Registrar compra">
+                                                    <i class="fa-solid fa-money-bill-wave"></i>
+                                                </button>
+                                                <button type="button"
+                                                        onclick="abrirEditarMaterial(this.closest('tr'))"
+                                                        class="w-7 h-7 inline-flex items-center justify-center rounded-lg bg-slate-100 hover:bg-blue-100 text-slate-500 hover:text-blue-600 text-xs transition cursor-pointer"
+                                                        title="Editar material">
+                                                    <i class="fa-solid fa-pen"></i>
+                                                </button>
+                                                <button type="button"
+                                                        onclick="confirmarEliminarMaterial(<?= intval($m['id']) ?>, '<?= htmlspecialchars(addslashes($m['nombre_material'])) ?>')"
+                                                        class="w-7 h-7 inline-flex items-center justify-center rounded-lg bg-slate-100 hover:bg-red-100 text-slate-400 hover:text-red-600 text-xs transition cursor-pointer"
+                                                        title="Eliminar material">
+                                                    <i class="fa-solid fa-trash"></i>
+                                                </button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
                     </div>
+
+                    <!-- VISTA TARJETAS MEJORADA -->
+                    <div class="vista-mat-tarjetas hidden bg-slate-50/50 p-4">
+                        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2.5">
+                            <?php foreach ($g['materiales'] as $m):
+                                $niv = $NIVELES[$m['nivel_stock']] ?? $NIVELES['optimo'];
+                                $sw  = pb_color_swatch($m['nombre_material']);
+                            ?>
+                                <div class="material-tarjeta bg-white rounded-xl border <?= (int)$m['urgente'] === 1 ? 'border-red-300' : 'border-slate-200' ?> hover:border-pink-300 hover:shadow-sm transition cursor-pointer flex flex-col justify-between relative"
+                                     data-material='<?= htmlspecialchars(json_encode($m, JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE), ENT_QUOTES) ?>'
+                                     onclick="abrirEditarMaterial(this)">
+                                    <div class="p-3">
+                                        <div class="flex items-center gap-2 mb-2">
+                                            <?php if ($sw): ?>
+                                                <span style="width:12px;height:12px;border-radius:9999px;background:<?= $sw ?>;border:1px solid rgba(15,23,42,0.2);flex-shrink:0;"></span>
+                                            <?php endif; ?>
+                                            <div class="font-bold text-slate-800 text-xs leading-tight truncate"><?= htmlspecialchars($m['nombre_material']) ?></div>
+                                        </div>
+                                        <div class="flex items-center justify-between gap-1 mb-1.5">
+                                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold <?= $niv['bg'] ?> <?= $niv['text'] ?> border <?= $niv['border'] ?>">
+                                                <span class="w-1.5 h-1.5 rounded-full <?= $niv['dot'] ?>"></span>
+                                                <?= $niv['label'] ?>
+                                            </span>
+                                            <span class="text-xs font-extrabold text-slate-800">
+                                                <?= $m['cantidad_estimada'] !== null ? number_format((float)$m['cantidad_estimada'], 0, '.', ',') . ' ' . htmlspecialchars($m['unidad'] ?? 'pza') : '—' ?>
+                                            </span>
+                                        </div>
+                                        <div class="text-[11px] text-slate-500 font-medium">
+                                            <?= !empty($m['precio_ultimo']) ? 'Último: $' . number_format((float)$m['precio_ultimo'], 2) . '/' . htmlspecialchars($m['unidad'] ?? 'pieza') : 'Sin compra registrada' ?>
+                                        </div>
+                                    </div>
+                                    <div class="px-3 py-2 border-t border-slate-100 flex items-center justify-between gap-1">
+                                        <button type="button" onclick="event.stopPropagation(); toggleMaterial(<?= intval($m['id']) ?>, 'urgente', <?= (int)$m['urgente'] ?>)" class="flex-1 py-1 rounded-md text-[10px] font-bold transition <?= (int)$m['urgente'] === 1 ? 'bg-red-100 text-red-700' : 'bg-slate-50 hover:bg-red-50 text-slate-400 hover:text-red-600' ?>" title="Urgente"><i class="fa-solid fa-fire"></i></button>
+                                        <button type="button" onclick="event.stopPropagation(); toggleMaterial(<?= intval($m['id']) ?>, 'comprar', <?= (int)$m['comprar'] ?>)" class="flex-1 py-1 rounded-md text-[10px] font-bold transition <?= (int)$m['comprar'] === 1 ? 'bg-indigo-100 text-indigo-700' : 'bg-slate-50 hover:bg-indigo-50 text-slate-400 hover:text-indigo-600' ?>" title="Por comprar"><i class="fa-solid fa-cart-shopping"></i></button>
+                                        <button type="button" onclick="event.stopPropagation(); abrirModalCompra(<?= intval($m['id']) ?>, '<?= htmlspecialchars(addslashes($m['nombre_material'])) ?>', '<?= htmlspecialchars($m['unidad'] ?? 'pieza') ?>', <?= $m['precio_ultimo'] ?? 'null' ?>, <?= intval($m['categoria_id']) ?>)" class="w-7 h-6 inline-flex items-center justify-center rounded-md bg-emerald-50 hover:bg-emerald-100 text-emerald-600 text-[10px] transition" title="Registrar compra"><i class="fa-solid fa-money-bill-wave"></i></button>
+                                        <button type="button" onclick="event.stopPropagation(); confirmarEliminarMaterial(<?= intval($m['id']) ?>, '<?= htmlspecialchars(addslashes($m['nombre_material'])) ?>')" class="w-7 h-6 inline-flex items-center justify-center rounded-md bg-slate-50 hover:bg-red-100 text-slate-400 hover:text-red-600 text-[10px] transition" title="Eliminar"><i class="fa-solid fa-trash"></i></button>
+                                    </div>
+                                </div>
+                            <?php endforeach; ?>
+                        </div>
+                    </div>
+
                 </div>
             </div>
         <?php endforeach; ?>
@@ -1136,4 +1204,150 @@ function imprimirReporteMat() {
     document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') cerrarModalMaterial();
     });
+</script>
+
+<script>
+(function() {
+    var key = 'pb_mat_vista';
+    function aplicarVistaMat(modo) {
+        document.querySelectorAll('.vista-mat-tabla').forEach(function(el){ el.classList.toggle('hidden', modo !== 'tabla'); });
+        document.querySelectorAll('.vista-mat-tarjetas').forEach(function(el){ el.classList.toggle('hidden', modo !== 'tarjetas'); });
+        var bT = document.getElementById('btnVistaMatTabla');
+        var bC = document.getElementById('btnVistaMatTarjetas');
+        if (bT && bC) {
+            bT.style.background = modo === 'tabla' ? '#0f172a' : 'transparent';
+            bT.style.color      = modo === 'tabla' ? '#ffffff' : '#475569';
+            bC.style.background = modo === 'tarjetas' ? '#0f172a' : 'transparent';
+            bC.style.color      = modo === 'tarjetas' ? '#ffffff' : '#475569';
+        }
+        try { localStorage.setItem(key, modo); } catch(e) {}
+    }
+    window.setVistaMat = aplicarVistaMat;
+    var primerAcordeon = document.querySelector('.acordeon-body');
+    if (primerAcordeon) {
+        var contenedor = primerAcordeon.closest('.space-y-3, .space-y-4') || primerAcordeon.parentElement.parentElement;
+        var bar = document.createElement('div');
+        bar.style.cssText = 'display:flex;justify-content:flex-end;margin-bottom:10px;';
+        bar.innerHTML = '<div style="display:inline-flex;align-items:center;gap:4px;background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:3px;">' +
+            '<span style="font-size:11px;font-weight:700;color:#94a3b8;text-transform:uppercase;padding:0 8px;">Vista</span>' +
+            '<button type="button" id="btnVistaMatTabla" onclick="setVistaMat(\'tabla\')" style="display:inline-flex;align-items:center;gap:5px;padding:5px 12px;border-radius:7px;font-size:12px;font-weight:700;border:0;cursor:pointer;"><i class="fa-solid fa-list"></i> Tabla</button>' +
+            '<button type="button" id="btnVistaMatTarjetas" onclick="setVistaMat(\'tarjetas\')" style="display:inline-flex;align-items:center;gap:5px;padding:5px 12px;border-radius:7px;font-size:12px;font-weight:700;border:0;cursor:pointer;"><i class="fa-solid fa-grip"></i> Tarjetas</button>' +
+            '</div>';
+        contenedor.parentElement.insertBefore(bar, contenedor);
+    }
+    var guardado = 'tabla';
+    try { guardado = localStorage.getItem(key) || 'tabla'; } catch(e) {}
+    aplicarVistaMat(guardado);
+})();
+</script>
+<script>
+(function() {
+    var CSRF_MAT = '<?= $csrf_token ?>';
+    var ESTILOS_ESTADO = {
+        optimo:  { on: 'bg-emerald-500 text-white border-emerald-500 shadow-sm', off: 'bg-white text-transparent border-slate-200 hover:border-emerald-400 hover:bg-emerald-50', label: 'Óptimo' },
+        medio:   { on: 'bg-amber-500 text-white border-amber-500 shadow-sm',     off: 'bg-white text-transparent border-slate-200 hover:border-amber-400 hover:bg-amber-50',     label: 'Medio' },
+        agotado: { on: 'bg-red-500 text-white border-red-500 shadow-sm',         off: 'bg-white text-transparent border-slate-200 hover:border-red-400 hover:bg-red-50',         label: 'Agotado' }
+    };
+
+    function mostrarToastMat(msg, esError) {
+        var t = document.getElementById('pbMatToast');
+        if (!t) {
+            t = document.createElement('div');
+            t.id = 'pbMatToast';
+            t.style.cssText = 'position:fixed;bottom:20px;right:20px;z-index:9999;padding:10px 16px;border-radius:10px;font-size:12px;font-weight:700;color:#fff;box-shadow:0 8px 20px rgba(15,23,42,0.18);transition:opacity 0.2s ease;pointer-events:none;';
+            document.body.appendChild(t);
+        }
+        t.style.background = esError ? '#dc2626' : '#0f172a';
+        t.textContent = msg;
+        t.style.opacity = '1';
+        clearTimeout(t._timer);
+        t._timer = setTimeout(function(){ t.style.opacity = '0'; }, 1800);
+    }
+
+    function pintarFilaMat(tr, nivel, urgente) {
+        tr.dataset.nivel = nivel;
+        tr.dataset.urgente = urgente ? '1' : '0';
+        var esAlerta = urgente || nivel === 'agotado' || nivel === 'critico';
+        tr.style.boxShadow = esAlerta ? 'inset 3px 0 0 #ef4444' : '';
+        tr.classList.toggle('bg-red-50/25', esAlerta);
+
+        tr.querySelectorAll('[data-estado-btn]').forEach(function(b) {
+            var k = b.getAttribute('data-estado-btn');
+            var activo = (nivel === k) || (k === 'agotado' && nivel === 'critico');
+            b.className = 'inline-flex items-center justify-center w-7 h-7 rounded-full border-2 text-xs font-bold transition cursor-pointer ' + (activo ? ESTILOS_ESTADO[k].on : ESTILOS_ESTADO[k].off);
+        });
+
+        var bu = tr.querySelector('[data-urgente-btn]');
+        if (bu) {
+            bu.className = 'inline-flex items-center justify-center gap-1 min-w-[58px] px-2.5 py-1 rounded-full text-xs font-bold border transition cursor-pointer ' +
+                (urgente ? 'bg-red-500 text-white border-red-500 shadow-sm hover:bg-red-600' : 'bg-white text-slate-500 border-slate-200 hover:border-red-300 hover:text-red-600');
+            bu.innerHTML = urgente ? '<i class="fa-solid fa-check text-[10px]"></i> Sí' : 'No';
+        }
+
+        try {
+            var obj = JSON.parse(tr.getAttribute('data-material') || '{}');
+            obj.nivel_stock = nivel;
+            obj.urgente = urgente ? 1 : 0;
+            tr.setAttribute('data-material', JSON.stringify(obj));
+        } catch(e) {}
+    }
+
+    window.cambiarNivelInline = function(btn, id, nuevoNivel, nombre) {
+        var tr = btn.closest('tr');
+        var prevNivel = tr.dataset.nivel || 'optimo';
+        var urg = tr.dataset.urgente === '1';
+        if (prevNivel === nuevoNivel) return;
+
+        pintarFilaMat(tr, nuevoNivel, urg);
+        var fd = new FormData();
+        fd.append('csrf_token', CSRF_MAT);
+        fd.append('id', id);
+        fd.append('campo', 'nivel_stock');
+        fd.append('valor', nuevoNivel);
+
+        fetch('toggle_material.php', { method: 'POST', body: fd })
+            .then(function(r){ return r.json(); })
+            .then(function(data){
+                if (data.ok) {
+                    mostrarToastMat(nombre + ' → ' + ESTILOS_ESTADO[nuevoNivel].label, false);
+                } else {
+                    pintarFilaMat(tr, prevNivel, urg);
+                    mostrarToastMat('Error: ' + (data.error || 'No se pudo guardar'), true);
+                }
+            })
+            .catch(function(){
+                pintarFilaMat(tr, prevNivel, urg);
+                mostrarToastMat('Error de conexión', true);
+            });
+    };
+
+    window.toggleUrgenteInline = function(btn, id, nombre) {
+        var tr = btn.closest('tr');
+        var nivel = tr.dataset.nivel || 'optimo';
+        var prevUrg = tr.dataset.urgente === '1';
+        var nuevoUrg = !prevUrg;
+
+        pintarFilaMat(tr, nivel, nuevoUrg);
+        var fd = new FormData();
+        fd.append('csrf_token', CSRF_MAT);
+        fd.append('id', id);
+        fd.append('campo', 'urgente');
+        fd.append('valor', nuevoUrg ? 1 : 0);
+
+        fetch('toggle_material.php', { method: 'POST', body: fd })
+            .then(function(r){ return r.json(); })
+            .then(function(data){
+                if (data.ok) {
+                    mostrarToastMat(nombre + ' → Urgente: ' + (nuevoUrg ? 'Sí' : 'No'), false);
+                } else {
+                    pintarFilaMat(tr, nivel, prevUrg);
+                    mostrarToastMat('Error: ' + (data.error || 'No se pudo guardar'), true);
+                }
+            })
+            .catch(function(){
+                pintarFilaMat(tr, nivel, prevUrg);
+                mostrarToastMat('Error de conexión', true);
+            });
+    };
+})();
 </script>
