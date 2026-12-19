@@ -62,6 +62,8 @@ $email              = trim($_POST['email'] ?? '');
 $direccion          = trim($_POST['direccion'] ?? '');
 $contacto           = trim($_POST['contacto'] ?? '');
 $tipo_cliente       = $_POST['tipo_cliente'] ?? 'distribuidor';
+$tipo_demanda       = $_POST['tipo_demanda'] ?? 'local';
+if (!in_array($tipo_demanda, ['local', 'foraneo'], true)) { $tipo_demanda = 'local'; }
 $precio_fijo_raw    = trim($_POST['precio_fijo'] ?? '');
 $precio_fijo        = ($precio_fijo_raw !== '' && floatval($precio_fijo_raw) > 0) ? round(floatval($precio_fijo_raw), 2) : null;
 
@@ -72,14 +74,14 @@ if (!in_array($tipo_cliente, ['distribuidor', 'menudeo'], true)) {
 if (!empty($nombre_negocio)) {
     if ($id_cliente > 0) {
         // Capturar datos antes
-        $stmt_antes = $conexion->prepare("SELECT nombre_negocio, nombre_responsable, telefono, email, direccion, contacto, tipo_cliente, precio_fijo FROM clientes WHERE id = ?");
+        $stmt_antes = $conexion->prepare("SELECT nombre_negocio, nombre_responsable, telefono, email, direccion, contacto, tipo_cliente, tipo_demanda, precio_fijo FROM clientes WHERE id = ?");
         $stmt_antes->bind_param("i", $id_cliente);
         $stmt_antes->execute();
         $datos_antes = $stmt_antes->get_result()->fetch_assoc();
         $stmt_antes->close();
 
-        $stmt = $conexion->prepare("UPDATE clientes SET nombre_negocio = ?, nombre_responsable = ?, telefono = ?, email = ?, direccion = ?, contacto = ?, tipo_cliente = ?, precio_fijo = ? WHERE id = ?");
-        $stmt->bind_param("sssssssdi", $nombre_negocio, $nombre_responsable, $telefono, $email, $direccion, $contacto, $tipo_cliente, $precio_fijo, $id_cliente);
+        $stmt = $conexion->prepare("UPDATE clientes SET nombre_negocio = ?, nombre_responsable = ?, telefono = ?, email = ?, direccion = ?, contacto = ?, tipo_cliente = ?, tipo_demanda = ?, precio_fijo = ? WHERE id = ?");
+        $stmt->bind_param("ssssssssdi", $nombre_negocio, $nombre_responsable, $telefono, $email, $direccion, $contacto, $tipo_cliente, $tipo_demanda, $precio_fijo, $id_cliente);
         $stmt->execute();
         $stmt->close();
 
@@ -91,13 +93,14 @@ if (!empty($nombre_negocio)) {
             'direccion'          => $direccion,
             'contacto'           => $contacto,
             'tipo_cliente'       => $tipo_cliente,
+            'tipo_demanda'       => $tipo_demanda,
             'precio_fijo'        => $precio_fijo,
         ];
         registrar_auditoria($conexion, 'clientes', $id_cliente, 'UPDATE', $datos_antes, $datos_despues);
 
     } else {
-        $stmt = $conexion->prepare("INSERT INTO clientes (nombre_negocio, nombre_responsable, telefono, email, direccion, contacto, tipo_cliente, precio_fijo) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
-        $stmt->bind_param("sssssssd", $nombre_negocio, $nombre_responsable, $telefono, $email, $direccion, $contacto, $tipo_cliente, $precio_fijo);
+        $stmt = $conexion->prepare("INSERT INTO clientes (nombre_negocio, nombre_responsable, telefono, email, direccion, contacto, tipo_cliente, tipo_demanda, precio_fijo) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
+        $stmt->bind_param("ssssssssd", $nombre_negocio, $nombre_responsable, $telefono, $email, $direccion, $contacto, $tipo_cliente, $tipo_demanda, $precio_fijo);
         $stmt->execute();
         $nuevo_id = $stmt->insert_id;
         $stmt->close();
@@ -111,6 +114,7 @@ if (!empty($nombre_negocio)) {
             'direccion'          => $direccion,
             'contacto'           => $contacto,
             'tipo_cliente'       => $tipo_cliente,
+            'tipo_demanda'       => $tipo_demanda,
             'precio_fijo'        => $precio_fijo,
         ];
         registrar_auditoria($conexion, 'clientes', $nuevo_id, 'INSERT', null, $datos_despues);

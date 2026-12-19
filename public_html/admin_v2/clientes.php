@@ -359,6 +359,7 @@ $nombre_param = $_GET['nombre'] ?? '';
                                                 "direccion" => $c["direccion"],
                                                 "contacto" => $c["contacto"],
                                                 "tipo_cliente" => $c["tipo_cliente"],
+                                                "tipo_demanda" => $c["tipo_demanda"] ?? "local",
                                                 "precio_fijo" => $c["precio_fijo"] !== null ? floatval($c["precio_fijo"]) : "",
                                             ], JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE), ENT_QUOTES) ?>)'
                                             class="inline-flex w-8 h-8 items-center justify-center rounded-lg bg-slate-100 hover:bg-blue-100 text-slate-500 hover:text-blue-600 transition"
@@ -508,6 +509,25 @@ $nombre_param = $_GET['nombre'] ?? '';
                         </label>
                     </div>
                 </div>
+                <div>
+                    <label class="block font-bold text-slate-700 text-xs mb-1">Mercado / Demanda *</label>
+                    <div class="grid grid-cols-2 gap-2">
+                        <label class="cursor-pointer">
+                            <input type="radio" name="tipo_demanda" value="local" class="peer sr-only" checked>
+                            <div class="px-3 py-2.5 rounded-xl border-2 border-slate-200 peer-checked:border-slate-700 peer-checked:bg-slate-50 transition text-center">
+                                <i class="fa-solid fa-location-dot text-slate-600 text-sm mb-0.5"></i>
+                                <div class="text-[11px] font-bold text-slate-700">Local</div>
+                            </div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="tipo_demanda" value="foraneo" class="peer sr-only">
+                            <div class="px-3 py-2.5 rounded-xl border-2 border-slate-200 peer-checked:border-sky-500 peer-checked:bg-sky-50 transition text-center">
+                                <i class="fa-solid fa-globe text-sky-600 text-sm mb-0.5"></i>
+                                <div class="text-[11px] font-bold text-sky-700">Exportación</div>
+                            </div>
+                        </label>
+                    </div>
+                </div>
 
                 <div>
                     <label class="block font-bold text-slate-700 text-xs mb-1">Tarifa fija por piñata (opcional)</label>
@@ -545,6 +565,7 @@ $nombre_param = $_GET['nombre'] ?? '';
         document.getElementById('cli-email').value = '';
         document.getElementById('cli-direccion').value = '';
         document.querySelector('input[name="tipo_cliente"][value="distribuidor"]').checked = true;
+        document.querySelector('input[name="tipo_demanda"][value="local"]').checked = true;
         document.getElementById('cli-precio-fijo').value = '';
         document.getElementById('modal-cliente').classList.remove('hidden');
         document.body.style.overflow = 'hidden';
@@ -564,6 +585,8 @@ $nombre_param = $_GET['nombre'] ?? '';
 
         const radio = document.querySelector('input[name="tipo_cliente"][value="' + (c.tipo_cliente || 'distribuidor') + '"]');
         if (radio) radio.checked = true;
+        const radioDem = document.querySelector('input[name="tipo_demanda"][value="' + (c.tipo_demanda || 'local') + '"]');
+        if (radioDem) radioDem.checked = true;
         document.getElementById('cli-precio-fijo').value = (c.precio_fijo !== null && c.precio_fijo !== undefined && c.precio_fijo !== '') ? c.precio_fijo : '';
 
         document.getElementById('modal-cliente').classList.remove('hidden');
