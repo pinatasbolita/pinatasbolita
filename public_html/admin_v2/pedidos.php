@@ -1018,9 +1018,11 @@ $tabs_demanda = [
                             </td>
                             <td class="px-5 py-3.5 text-center font-bold pb-subtitle">
                                 <div><?= number_format($df['demanda_pedidos']) ?> pzas</div>
-                                <div class="text-[13px] font-semibold text-slate-600 mt-1 whitespace-nowrap">
-                                    Local: <span class="font-bold text-slate-900"><?= number_format($df['demanda_local'] ?? 0) ?></span> · Exp: <span class="font-bold text-sky-700"><?= number_format($df['demanda_foraneo'] ?? 0) ?></span>
-                                </div>
+                                <?php if (intval($df['demanda_foraneo'] ?? 0) > 0): ?>
+                                    <div class="text-[13px] font-semibold text-slate-600 mt-1 whitespace-nowrap">
+                                        Local: <span class="font-bold text-slate-900"><?= number_format($df['demanda_local'] ?? 0) ?></span> · Exp: <span class="font-bold text-sky-700"><?= number_format($df['demanda_foraneo'] ?? 0) ?></span>
+                                    </div>
+                                <?php endif; ?>
                             </td>
                             <td class="px-5 py-3.5 text-center font-bold <?= $df['stock_actual'] > 0 ? 'text-emerald-600' : 'text-red-600' ?>">
                                 <?= number_format($df['stock_actual']) ?>
@@ -1046,9 +1048,11 @@ $tabs_demanda = [
                                     <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800">
                                         Faltan <?= number_format($falt) ?> pzas
                                     </span>
-                                    <div class="text-[13px] font-semibold text-slate-600 mt-1.5 whitespace-nowrap">
-                                        Local: <span class="font-bold text-slate-900"><?= number_format($falt_loc) ?></span> · Exp: <span class="font-bold text-sky-700"><?= number_format($falt_exp) ?></span>
-                                    </div>
+                                    <?php if ($falt_exp > 0): ?>
+                                        <div class="text-[13px] font-semibold text-slate-600 mt-1.5 whitespace-nowrap">
+                                            Local: <span class="font-bold text-slate-900"><?= number_format($falt_loc) ?></span> · Exp: <span class="font-bold text-sky-700"><?= number_format($falt_exp) ?></span>
+                                        </div>
+                                    <?php endif; ?>
                                 <?php elseif ($df['stock_actual'] >= $df['demanda_pedidos']): ?>
                                     <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700">
                                         Cubierto
