@@ -602,14 +602,6 @@ if (!$es_vista_nuevo) {
 
     <div class="flex items-center justify-between gap-4 mt-4">
         <span class="text-xs text-slate-500"><?= number_format($resumen_estado_pedidos['total_pedidos']) ?> pedidos registrados</span>
-        <div class="w-full md:w-48">
-            <label class="block text-xs font-bold text-slate-700 mb-1">Mercado</label>
-            <select name="dem_mercado" onchange="this.form.submit()" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm font-semibold text-slate-700 focus:outline-none focus:border-slate-400">
-                <option value="" <?= $dem_mercado === '' ? 'selected' : '' ?>>Todos</option>
-                <option value="local" <?= $dem_mercado === 'local' ? 'selected' : '' ?>>Local</option>
-                <option value="foraneo" <?= $dem_mercado === 'foraneo' ? 'selected' : '' ?>>Exportación</option>
-            </select>
-        </div>
         <div class="flex items-center gap-4">
             <a href="index.php?modulo=pedidos&vista=pedidos" class="text-xs font-bold text-slate-600 hover:text-slate-900 transition">
                 Limpiar
@@ -916,19 +908,14 @@ $tabs_demanda = [
     <?php if ($dem_estado !== ''): ?>
         <input type="hidden" name="dem_estado" value="<?= htmlspecialchars($dem_estado) ?>">
     <?php endif; ?>
+    <?php if ($dem_mercado !== ''): ?>
+        <input type="hidden" name="dem_mercado" value="<?= htmlspecialchars($dem_mercado) ?>">
+    <?php endif; ?>
     <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div class="flex-1">
             <label class="block text-xs font-bold text-slate-700 mb-1">Buscar personaje o código</label>
             <input type="text" name="dem_buscar" value="<?= htmlspecialchars($dem_buscar) ?>" placeholder="Ej. Harry Potter, Abejita, 1PB..."
                    class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-slate-400">
-        </div>
-        <div class="w-full md:w-48">
-            <label class="block text-xs font-bold text-slate-700 mb-1">Mercado</label>
-            <select name="dem_mercado" onchange="this.form.submit()" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm font-semibold text-slate-700 focus:outline-none focus:border-slate-400">
-                <option value="" <?= $dem_mercado === '' ? 'selected' : '' ?>>Todos</option>
-                <option value="local" <?= $dem_mercado === 'local' ? 'selected' : '' ?>>Local</option>
-                <option value="foraneo" <?= $dem_mercado === 'foraneo' ? 'selected' : '' ?>>Exportación</option>
-            </select>
         </div>
         <div class="flex items-center gap-4">
             <a href="index.php?modulo=pedidos&vista=demanda" class="text-xs font-bold text-slate-600 hover:text-slate-900 transition">
@@ -942,8 +929,34 @@ $tabs_demanda = [
             </a>
         </div>
     </div>
-    <?php $res_dem=0;$res_stk=0;$res_prod=0;$res_falt=0;$res_loc=0;$res_exp=0; foreach($demanda_filas as $_r){ $d_p=intval($_r["demanda_pedidos"]??0); $s_a=intval($_r["stock_actual"]??0); $e_p=intval($_r["en_produccion"]??0); $res_dem+=$d_p; $res_stk+=$s_a; $res_prod+=$e_p; $res_falt+=max(0,$d_p-$s_a-$e_p); $res_loc+=intval($_r["demanda_local"]??0); $res_exp+=intval($_r["demanda_foraneo"]??0); } ?><div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500"><span class="font-bold text-slate-700"><?= number_format(count($demanda_filas)) ?> personajes</span><span>Demanda: <strong class="pb-subtitle"><?= number_format($res_dem) ?> pzas</strong><?php if ($dem_mercado === '' && $res_exp > 0): ?> <span class="text-slate-400">(Local: <strong class="text-slate-600"><?= number_format($res_loc) ?></strong> · Exportación: <strong class="text-sky-700"><?= number_format($res_exp) ?></strong>)</span><?php endif; ?></span><span>Stock: <strong class="text-emerald-600"><?= number_format($res_stk) ?> pzas</strong></span><span>En producción: <strong class="text-indigo-700"><?= number_format($res_prod) ?> pzas</strong></span><span>Faltante neto: <strong class="text-amber-700"><?= number_format($res_falt) ?> pzas</strong></span></div>
+    <?php $res_dem=0;$res_stk=0;$res_prod=0;$res_falt=0;$res_loc=0;$res_exp=0; foreach($demanda_filas as $_r){ $d_p=intval($_r["demanda_pedidos"]??0); $s_a=intval($_r["stock_actual"]??0); $e_p=intval($_r["en_produccion"]??0); $res_dem+=$d_p; $res_stk+=$s_a; $res_prod+=$e_p; $res_falt+=max(0,$d_p-$s_a-$e_p); $res_loc+=intval($_r["demanda_local"]??0); $res_exp+=intval($_r["demanda_foraneo"]??0); } ?><div class="mt-3 flex flex-wrap items-center text-xs text-slate-500" style="gap: 6px 16px;"><span class="font-bold text-slate-700"><?= number_format(count($demanda_filas)) ?> personajes</span><span>Demanda: <strong class="pb-subtitle"><?= number_format($res_dem) ?> pzas</strong><?php if ($dem_mercado === '' && $res_exp > 0): ?> <span class="text-slate-400">(Local: <strong class="text-slate-600"><?= number_format($res_loc) ?></strong> · Exportación: <strong class="text-sky-700"><?= number_format($res_exp) ?></strong>)</span><?php endif; ?></span><span>Stock: <strong class="text-emerald-600"><?= number_format($res_stk) ?> pzas</strong></span><span>En producción: <strong class="text-indigo-700"><?= number_format($res_prod) ?> pzas</strong></span><span>Faltante neto: <strong class="text-amber-700"><?= number_format($res_falt) ?> pzas</strong></span></div>
 </form>
+
+<div class="flex flex-wrap items-center gap-2 mb-2.5">
+    <span class="text-xs font-bold text-slate-500 uppercase tracking-wider mr-1">Mercado:</span>
+    <?php
+    $mercados_tabs = [
+        ''        => ['label' => 'Todos',       'icon' => 'fa-layer-group',  'active' => 'bg-slate-900 text-white border-slate-900'],
+        'local'   => ['label' => 'Local',       'icon' => 'fa-location-dot', 'active' => 'bg-slate-800 text-white border-slate-800'],
+        'foraneo' => ['label' => 'Exportación', 'icon' => 'fa-globe',        'active' => 'bg-sky-600 text-white border-sky-600'],
+    ];
+    foreach ($mercados_tabs as $mk => $minfo):
+        $activo_m = ($dem_mercado === $mk);
+        $q_m = array_filter([
+            'modulo'      => 'pedidos',
+            'vista'       => 'demanda',
+            'dem_mercado' => $mk,
+            'dem_estado'  => $dem_estado,
+            'dem_buscar'  => $dem_buscar,
+        ], function ($v) { return $v !== ''; });
+    ?>
+        <a href="index.php?<?= htmlspecialchars(http_build_query($q_m)) ?>"
+           class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold border transition <?= $activo_m ? $minfo['active'] : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50' ?>">
+            <i class="fa-solid <?= $minfo['icon'] ?> text-[11px]"></i>
+            <?= $minfo['label'] ?>
+        </a>
+    <?php endforeach; ?>
+</div>
 
 <div class="flex flex-wrap items-center gap-2 mb-4">
     <?php foreach ($tabs_demanda as $k => $info):
