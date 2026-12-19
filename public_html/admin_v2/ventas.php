@@ -201,7 +201,7 @@ if ($pedido_id_url > 0) {
     $productos_modal = $stmt_prod_ped->get_result();
     $stmt_prod_ped->close();
 } else {
-    $productos_modal  = $conexion->query("SELECT id, nombre, codigo_interno, codigo_barras, cantidad_disponible, img FROM productos WHERE deleted_at IS NULL ORDER BY nombre ASC");
+    $productos_modal  = $conexion->query("SELECT id, nombre, codigo_interno, codigo_barras, cantidad_disponible, img, precio FROM productos WHERE deleted_at IS NULL ORDER BY nombre ASC");
 }
 
 // ─── URL helper para paginación (conserva filtros) ──────────
@@ -653,7 +653,7 @@ $error = $_GET['error'] ?? '';
         <div class="h-16 px-5 border-b border-slate-200 flex items-center justify-between shrink-0">
             <div>
                 <h3 class="font-black text-slate-900 text-base">Nueva venta</h3>
-                <p class="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Precio estándar: $300 c/u</p>
+                <p class="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Precio automático según cliente / catálogo</p>
             </div>
             <button onclick="cerrarModalNuevaVenta()"
                     class="w-9 h-9 rounded-lg bg-slate-100 hover:bg-red-100 text-slate-600 hover:text-red-600 transition">
@@ -672,7 +672,7 @@ $error = $_GET['error'] ?? '';
                 <!-- Cliente -->
                 <div>
                     <label class="block font-bold text-slate-700 text-xs mb-1">Cliente *</label>
-<select name="cliente_id" required
+<select name="cliente_id" id="select-cliente-modal" onchange="actualizarTotalModal()" required
         class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-white focus:ring-2 focus:ring-pink-500 focus:outline-none">
     <option value="">-- Selecciona un cliente --</option>
     <?php if ($pedido_data && $pedido_data['cliente_id']): ?>
@@ -681,11 +681,11 @@ $error = $_GET['error'] ?? '';
         </option>
     <?php endif; ?>                        <?php
                         // Recargar clientes (el query anterior ya se consumió)
-                        $clientes_modal = $conexion->query("SELECT id, nombre_negocio, contacto FROM clientes WHERE deleted_at IS NULL ORDER BY nombre_negocio ASC");
+                        $clientes_modal = $conexion->query("SELECT id, nombre_negocio, contacto, precio_fijo FROM clientes WHERE deleted_at IS NULL ORDER BY nombre_negocio ASC");
                         if ($clientes_modal):
                             while ($c = $clientes_modal->fetch_assoc()):
                         ?>
-                            <option value="<?= $c['id'] ?>">
+                            <option value="<?= $c['id'] ?>" data-precio-fijo="<?= ($c['precio_fijo'] !== null && floatval($c['precio_fijo']) > 0) ? floatval($c['precio_fijo']) : '' ?>">
                                 <?= htmlspecialchars($c['nombre_negocio']) ?><?= !empty($c['contacto']) ? ' (' . htmlspecialchars($c['contacto']) . ')' : '' ?>
                             </option>
                         <?php endwhile; endif; ?>
@@ -773,7 +773,7 @@ $error = $_GET['error'] ?? '';
                                 </div>
                                 <div class="w-16 shrink-0">
                                     <input type="number"
-                                           name="cantidad_pedido[<?= $p['id'] ?>]"
+                                           name="cantidad_pedido[<?= $p['id'] ?>]" data-precio="<?= floatval($p['precio'] ?? 300) ?>"
                                            min="0"
                                            max="<?= intval($p['cantidad_disponible']) ?>"
                                            value="0"
@@ -841,10 +841,17 @@ $error = $_GET['error'] ?? '';
         let piezas = 0;
         let personajes = 0;
 
+        const selCli = document.getElementById('select-cliente-modal');
+        const optCli = selCli ? selCli.options[selCli.selectedIndex] : null;
+        const pfRaw  = optCli ? optCli.getAttribute('data-precio-fijo') : '';
+        const precioFijoCliente = (pfRaw && parseFloat(pfRaw) > 0) ? parseFloat(pfRaw) : null;
+
         document.querySelectorAll('#lista-productos-modal input[type="number"]').forEach(inp => {
             const cant = parseInt(inp.value) || 0;
             if (cant > 0) {
-                total += cant * 300;
+                const precioProd = parseFloat(inp.getAttribute('data-precio')) || 300;
+                const pu = (precioFijoCliente !== null) ? precioFijoCliente : precioProd;
+                total += cant * pu;
                 piezas += cant;
                 personajes++;
             }
@@ -1228,8 +1235,12 @@ $error = $_GET['error'] ?? '';
 
                         // Precio (solo lectura, se cambia desde el footer)
                         html += '<div class="flex items-center gap-1">';
-                        html += '<span class="text-[10px] font-bold text-slate-500">P.U.:</span>';
-                        html += '<span class="text-xs font-bold text-slate-700">$' + Number(p.precio_unitario).toLocaleString('es-MX') + '</span>';
+                        html += '<label class="text-[10px] font-bold text-slate-500">P.U.:</label>';
+                        html += '<input type="number" min="0" step="0.01" value="' + Number(p.precio_unitario) + '" id="pu-' + p.producto_id + '" ' +
+                                'class="w-20 text-center border rounded-md py-1 font-bold text-slate-800 text-xs focus:ring-1 focus:ring-pink-500 focus:outline-none">';
+                        html += '<button type="button" onclick="guardarPrecioProducto(' + p.producto_id + ')" ' +
+                                'class="w-7 h-7 inline-flex items-center justify-center rounded-md bg-emerald-100 hover:bg-emerald-200 text-emerald-700 transition" title="Guardar precio unitario">' +
+                                '<i class="fa-solid fa-check text-xs"></i></button>';
                         html += '</div>';
 
                         // Subtotal
@@ -1272,6 +1283,30 @@ $error = $_GET['error'] ?? '';
     }
 
     // ═══ Cambiar precio a TODO el folio (con prompt) ═══
+    function guardarPrecioProducto(producto_id) {
+        const inputEl = document.getElementById('pu-' + producto_id);
+        const nuevoPrecio = parseFloat(inputEl ? inputEl.value : '');
+        if (isNaN(nuevoPrecio) || nuevoPrecio < 0) {
+            alert('Precio inválido');
+            return;
+        }
+        if (nuevoPrecio > 100000) {
+            alert('Precio fuera de rango (máx. 0,000)');
+            return;
+        }
+
+        const fd = new FormData();
+        fd.append('csrf_token', '<?= htmlspecialchars($csrf_token) ?>');
+        fd.append('volver', 'admin_v2');
+        fd.append('folio', _folioActual);
+        fd.append('producto_id', producto_id);
+        fd.append('nuevo_precio', nuevoPrecio);
+
+        fetch('../actualizar_precio_venta.php', { method: 'POST', body: fd })
+            .then(() => recargarManteniendoEstado('exito=precio_actualizado'))
+            .catch(() => alert('Error de red'));
+    }
+
     function cambiarPrecio() {
         const input = prompt(
             'Nuevo precio unitario para TODOS los productos del folio:',

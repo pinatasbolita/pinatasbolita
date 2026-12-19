@@ -44,13 +44,13 @@ if ($r_kpi) {
 
 // ─── Catálogos para filtros y captura ──────────────────────
 $clientes_arr = [];
-$r_cli = $conexion->query("SELECT id, nombre_negocio, contacto FROM clientes WHERE deleted_at IS NULL ORDER BY nombre_negocio ASC");
+$r_cli = $conexion->query("SELECT id, nombre_negocio, contacto, precio_fijo FROM clientes WHERE deleted_at IS NULL ORDER BY nombre_negocio ASC");
 if ($r_cli) {
     while ($c = $r_cli->fetch_assoc()) $clientes_arr[] = $c;
 }
 
 $productos_arr = [];
-$r_prod = $conexion->query("SELECT id, nombre, codigo_interno, cantidad_disponible FROM productos WHERE deleted_at IS NULL ORDER BY nombre ASC");
+$r_prod = $conexion->query("SELECT id, nombre, codigo_interno, cantidad_disponible, precio FROM productos WHERE deleted_at IS NULL ORDER BY nombre ASC");
 if ($r_prod) {
     while ($pr = $r_prod->fetch_assoc()) $productos_arr[] = $pr;
 }
@@ -342,7 +342,7 @@ if (!$es_vista_nuevo) {
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-3.5">
                     <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1">Cliente *</label>
-                        <select name="cliente_id" required class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-white focus:outline-none focus:border-slate-400">
+                        <select name="cliente_id" id="nuevo-pedido-cliente" onchange="actualizarPreciosPedidoNuevo()" required class="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm bg-white focus:outline-none focus:border-slate-400">
                             <option value="">-- Selecciona un cliente --</option>
                             <?php foreach ($clientes_arr as $c): ?>
                                 <option value="<?= intval($c['id']) ?>">
@@ -1137,6 +1137,48 @@ if (window.pdfjsLib && window.pdfjsLib.GlobalWorkerOptions) {
 }
 
 const PB_PRODUCTOS = <?= json_encode($productos_arr, JSON_UNESCAPED_UNICODE) ?>;
+const PB_CLIENTES_TARIFAS = <?php
+    $__tar = [];
+    foreach ($clientes_arr as $__cl) {
+        if (isset($__cl['precio_fijo']) && $__cl['precio_fijo'] !== null && floatval($__cl['precio_fijo']) > 0) {
+            $__tar[intval($__cl['id'])] = floatval($__cl['precio_fijo']);
+        }
+    }
+    echo json_encode($__tar);
+?>;
+
+function obtenerPrecioAutomaticoPedido(clienteId, productoId) {
+    const cid = parseInt(clienteId || 0, 10);
+    if (cid > 0 && PB_CLIENTES_TARIFAS[cid] !== undefined) {
+        return parseFloat(PB_CLIENTES_TARIFAS[cid]);
+    }
+    const pid = parseInt(productoId || 0, 10);
+    if (pid > 0) {
+        const prod = PB_PRODUCTOS.find(p => parseInt(p.id, 10) === pid);
+        if (prod && parseFloat(prod.precio || 0) > 0) {
+            return parseFloat(prod.precio);
+        }
+    }
+    return 300.00;
+}
+
+function actualizarPrecioFila(selectEl) {
+    if (!selectEl) return;
+    const row = selectEl.closest('.pb-partida-row');
+    if (!row) return;
+    const selCli = document.getElementById('nuevo-pedido-cliente');
+    const cid = selCli ? selCli.value : 0;
+    const pu = obtenerPrecioAutomaticoPedido(cid, selectEl.value);
+    const inpPrecio = row.querySelector('input[name="precio_unitario[]"]');
+    if (inpPrecio) inpPrecio.value = pu.toFixed(2);
+}
+
+function actualizarPreciosPedidoNuevo() {
+    document.querySelectorAll('#contenedor-partidas .pb-partida-row select[name="producto_id[]"]').forEach(sel => {
+        actualizarPrecioFila(sel);
+    });
+    if (typeof recalcularResumen === 'function') recalcularResumen();
+}
 const PB_CSRF      = <?= json_encode($csrf_pedidos) ?>;
 const ES_VISTA_NUEVO = <?= $es_vista_nuevo ? 'true' : 'false' ?>;
 let DETALLE_ACTUAL = null;
@@ -1316,7 +1358,7 @@ function analizarTextoPedido() {
         agregarFilaProducto({
             productoId: p.productoId,
             cantidad: p.cantidad,
-            precio: 300.00,
+            precio: obtenerPrecioAutomaticoPedido(document.getElementById('nuevo-pedido-cliente')?.value, p.productoId),
             textoDetectado: p.nombreTexto,
             nivel: p.nivel
         });
@@ -1426,12 +1468,14 @@ function agregarFilaProducto(cfg = {}) {
     });
 
     const cantVal   = parseInt(cfg.cantidad || 1, 10);
-    const precioVal = (parseFloat(cfg.precio ?? 300)).toFixed(2);
+    const _cidActual = document.getElementById('nuevo-pedido-cliente')?.value || 0;
+    const _puAuto = (cfg.precio !== undefined && cfg.precio !== null) ? parseFloat(cfg.precio) : obtenerPrecioAutomaticoPedido(_cidActual, cfg.productoId);
+    const precioVal = _puAuto.toFixed(2);
 
     row.innerHTML = `
         <div class="flex items-center gap-2">
             <div class="flex-1 min-w-0">
-                <select name="producto_id[]" required onchange="limpiarAlertaFila(this); recalcularResumen();"
+                <select name="producto_id[]" required onchange="limpiarAlertaFila(this); actualizarPrecioFila(this); recalcularResumen();"
                         class="w-full border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs bg-white font-medium text-slate-800">${opts}</select>
             </div>
             <div class="w-24 shrink-0">
@@ -1559,18 +1603,17 @@ function renderFilaItem(it, estadoPedido, activo, esPendiente) {
         : '<span class="text-slate-300">—</span>';
 
     return `
-        <tr class="${esPendiente ? 'hover:bg-slate-50/60' : 'bg-slate-50/40 text-slate-500'}">
-            <td class="px-3 py-2 text-center">${chkCell}</td>
-            <td class="px-3 py-2 font-semibold ${esPendiente ? 'text-slate-800' : 'text-slate-600'}">${escapeHtml(it.producto_nombre)}</td>
-            <td class="px-3 py-2 text-center font-bold ${stockClass}">${stock}</td>
-            <td class="px-3 py-2 text-center">${ped}</td>
-            <td class="px-3 py-2 text-center">${ent}</td>
-            <td class="px-3 py-2 text-center font-bold ${pend > 0 ? 'pb-subtitle' : 'text-slate-400'}">${pend}</td>
-            <td class="px-3 py-2 text-center">${puedeSurtir ? `<input type="number" class="inp-surtir-cant w-16 text-center text-xs font-bold border border-slate-300 rounded-lg py-1 focus:ring-2 focus:ring-pink-500 focus:outline-none" min="1" max="${surtible}" value="${surtible}" data-pid="${it.producto_id}" data-max="${surtible}" oninput="onCambiarCantSurtir(this)">` : '<span class="text-slate-300">—</span>'}</td>
-            <td class="px-3 py-2 text-center font-bold text-slate-700">${esPendiente ? globalD : '—'}</td>
-            <td class="px-3 py-2 text-center">${esPendiente ? enProdCell : '<span class="text-slate-300">—</span>'}</td>
-            <td class="px-3 py-2 whitespace-nowrap">${estatusBadge}</td>
-            <td class="px-3 py-2 text-right whitespace-nowrap">${accionesItem}</td>
+                <tr class="${esPendiente ? 'hover:bg-slate-50/80 transition-colors' : 'bg-slate-50/40 text-slate-500'}">
+            <td class="px-3 py-2.5 text-center">${chkCell}</td>
+            <td class="px-3 py-2.5 font-semibold ${esPendiente ? 'text-slate-800' : 'text-slate-600'}">${escapeHtml(it.producto_nombre)}</td>
+            <td class="px-3 py-2.5 text-center font-semibold text-slate-700">${ped}</td>
+            <td class="px-3 py-2.5 text-center font-bold ${stockClass}">${stock}</td>
+            <td class="px-3 py-2.5 text-center text-slate-500">${ent}</td>
+            <td class="px-3 py-2.5 text-center font-bold ${pend > 0 ? 'pb-subtitle' : 'text-slate-400'}">${pend}</td>
+            <td class="px-3 py-2.5 text-center">${puedeSurtir ? `<input type="number" class="inp-surtir-cant w-16 text-center text-xs font-bold border border-slate-300 rounded-lg py-1 bg-white focus:ring-2 focus:ring-pink-500 focus:outline-none" min="1" max="${surtible}" value="${surtible}" data-pid="${it.producto_id}" data-max="${surtible}" oninput="onCambiarCantSurtir(this)">` : '<span class="text-slate-300">—</span>'}</td>
+            <td class="px-3 py-2.5 text-center whitespace-nowrap">${esPendiente ? enProdCell : '<span class="text-slate-300">—</span>'}</td>
+            <td class="px-3 py-2.5 whitespace-nowrap">${estatusBadge}</td>
+            <td class="px-3 py-2.5 text-right whitespace-nowrap">${accionesItem}</td>
         </tr>
     `;
 }
@@ -1634,22 +1677,21 @@ function verDetallePedido(id) {
                 html += `<div class="mb-4 p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900"><strong>Notas:</strong> ${escapeHtml(p.notas)}</div>`;
             }
 
-            const theadHtml = `
-                <thead class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-400 uppercase">
+                        const theadHtml = `
+                <thead class="bg-slate-100/80 border-b border-slate-200 text-[11px] font-bold text-slate-600 uppercase tracking-wide">
                     <tr>
-                        <th class="px-3 py-2 text-center w-9">
+                        <th class="px-3 py-2.5 text-center w-9">
                             ${activo ? '<input type="checkbox" id="chk-surtir-todos" checked onchange="toggleTodosSurtir(this.checked)" class="rounded border-slate-300 cursor-pointer" title="Seleccionar todos los disponibles">' : ''}
                         </th>
-                        <th class="px-3 py-2">Modelo</th>
-                        <th class="px-3 py-2 text-center">Stock</th>
-                        <th class="px-3 py-2 text-center">Ped.</th>
-                        <th class="px-3 py-2 text-center">Ent.</th>
-                        <th class="px-3 py-2 text-center">Pend.</th>
-                        <th class="px-3 py-2 text-center">A SURTIR</th>
-                        <th class="px-3 py-2 text-center" title="Pendientes sumando todos los pedidos activos">Dem. Global</th>
-                        <th class="px-3 py-2 text-center" title="Piezas actualmente asignadas en Producción">En Prod.</th>
-                        <th class="px-3 py-2">Estatus</th>
-                        <th class="px-3 py-2 text-right">Ajustes</th>
+                        <th class="px-3 py-2.5 whitespace-nowrap">Modelo</th>
+                        <th class="px-3 py-2.5 text-center whitespace-nowrap">Pedido</th>
+                        <th class="px-3 py-2.5 text-center whitespace-nowrap">Stock</th>
+                        <th class="px-3 py-2.5 text-center whitespace-nowrap">Entregado</th>
+                        <th class="px-3 py-2.5 text-center whitespace-nowrap">Pendiente</th>
+                        <th class="px-3 py-2.5 text-center whitespace-nowrap">A Entregar</th>
+                        <th class="px-3 py-2.5 text-center whitespace-nowrap" title="Piezas actualmente asignadas en Producción">En Producción</th>
+                        <th class="px-3 py-2.5 whitespace-nowrap">Estatus</th>
+                        <th class="px-3 py-2.5 text-right whitespace-nowrap">Ajustes</th>
                     </tr>
                 </thead>
             `;
@@ -1858,62 +1900,81 @@ function imprimirPedidoTicket(id) {
                 return;
             }
 
-            const totalEntregar = itemsDisponibles.reduce((acc, it) => acc + it.entregar, 0);
+                        const totalEntregar = itemsDisponibles.reduce((acc, it) => acc + it.entregar, 0);
+            const ahora = new Date();
+            const pad2 = n => String(n).padStart(2, '0');
+            const fechaImp = `${pad2(ahora.getDate())}/${pad2(ahora.getMonth()+1)}/${ahora.getFullYear()} ${pad2(ahora.getHours())}:${pad2(ahora.getMinutes())}`;
+            const logoUrl = `${window.location.origin}/img/logo.png`;
+
             const filas = itemsDisponibles.map(it => `<tr>
+                <td class="col-cant">${it.entregar}</td>
                 <td class="col-mod">${escapeHtml(it.nombre)}</td>
-                <td class="col-num bold">${it.entregar}</td>
             </tr>`).join('');
 
-            const w = window.open('', '_blank', 'width=340,height=650');
+            const w = window.open('', '_blank');
             if (!w) {
                 alert('Permite las ventanas emergentes para imprimir el ticket.');
                 return;
             }
-            w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Surtido ${escapeHtml(p.folio_pedido)}</title>
+            w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Ticket Surtido - ${escapeHtml(p.folio_pedido)}</title>
                 <style>
                     @page { size: 58mm auto; margin: 0; }
                     * { box-sizing: border-box; }
-                    body { font-family: Arial, Helvetica, sans-serif; width: 54mm; margin: 0 auto; padding: 2mm 1mm; color: #000; font-size: 12px; font-weight: 600; line-height: 1.3; -webkit-print-color-adjust: exact; }
+                    body { font-family: Arial, Helvetica, sans-serif; margin: 0; padding: 16px 0 32px; background: #fff; color: #000; -webkit-print-color-adjust: exact; }
+                    .noprint-bar { width: 220px; margin: 0 auto 18px; padding: 10px; background: #f1f5f9; border-radius: 14px; display: flex; flex-direction: column; gap: 8px; }
+                    .btn-imp { width: 100%; padding: 10px 14px; background: #D90D98; color: #fff; border: 0; border-radius: 10px; font-weight: 700; font-size: 13px; cursor: pointer; }
+                    .btn-imp:hover { background: #b80a80; }
+                    .btn-cerrar { width: 100%; padding: 9px 14px; background: #e2e8f0; color: #1e293b; border: 0; border-radius: 10px; font-weight: 700; font-size: 13px; cursor: pointer; }
+                    .btn-cerrar:hover { background: #cbd5e1; }
+                    .ticket { width: 54mm; margin: 0 auto; padding: 2mm 1mm; font-size: 11px; line-height: 1.35; }
                     .center { text-align: center; }
-                    .bold { font-weight: 700; }
-                    .titulo { font-size: 15px; font-weight: 800; letter-spacing: 0.3px; }
-                    .subtitulo { font-size: 11px; font-weight: 700; margin-top: 2px; }
-                    .folio { font-size: 13px; font-weight: 800; margin: 3px 0; }
-                    .sep { border-top: 1.5px dashed #000; margin: 6px 0; }
+                    .logo { max-width: 34mm; height: auto; margin: 0 auto 4px; display: block; }
+                    .titulo { font-size: 13px; font-weight: 800; letter-spacing: 0.3px; }
+                    .sub { font-size: 10px; font-weight: 700; }
+                    .sep { border-top: 1px dashed #000; margin: 6px 0; }
                     .meta { font-size: 11px; margin: 2px 0; }
                     .notas { font-size: 11px; border: 1px solid #000; padding: 4px; margin: 6px 0; }
-                    table { width: 100%; border-collapse: collapse; font-size: 12px; }
-                    th { text-align: left; border-bottom: 1.5px solid #000; padding: 3px 1px; font-size: 10px; font-weight: 800; }
-                    td { padding: 4px 1px; border-bottom: 1px solid #000; vertical-align: top; }
-                    .col-mod { width: 76%; word-break: break-word; }
-                    .col-num { width: 24%; text-align: right; padding-right: 2px; font-size: 13px; }
-                    .totales { font-size: 12px; margin-top: 6px; }
+                    table { width: 100%; border-collapse: collapse; font-size: 11px; }
+                    th { text-align: left; border-bottom: 1px solid #000; padding: 3px 2px; font-size: 10px; font-weight: 800; }
+                    td { padding: 3px 2px; vertical-align: top; font-weight: 700; }
+                    .col-cant { width: 18%; text-align: left; }
+                    .col-mod { width: 82%; word-break: break-word; }
+                    .totales { font-size: 11px; margin-top: 4px; }
                     .totales div { display: flex; justify-content: space-between; margin: 2px 0; }
-                    .noprint { text-align: center; margin-bottom: 8px; }
-                    .noprint button { padding: 6px 12px; background: #000; color: #fff; border: 0; border-radius: 4px; font-weight: bold; cursor: pointer; font-size: 11px; }
-                    @media print { .noprint { display: none; } body { padding: 1mm; } }
+                    @media print {
+                        body { padding: 0; }
+                        .noprint-bar { display: none !important; }
+                        .ticket { width: 54mm; padding: 1mm; }
+                    }
                 </style>
                 </head><body>
-                <div class="noprint"><button onclick="window.print()">Imprimir Ticket</button></div>
-                <div class="center titulo">PIÑATAS BOLITA</div>
-                <div class="center subtitulo">SURTIDO DISPONIBLE</div>
-                <div class="center folio">${escapeHtml(p.folio_pedido)}</div>
-                <div class="sep"></div>
-                <div class="meta"><strong>Cliente:</strong> ${escapeHtml(p.nombre_negocio || 'Sin cliente')}</div>
-                <div class="meta"><strong>Estado:</strong> ${escapeHtml(String(p.estado || '').toUpperCase())}</div>
-                ${p.notas ? `<div class="notas"><strong>Notas:</strong> ${escapeHtml(p.notas)}</div>` : ''}
-                <div class="sep"></div>
-                <table>
-                    <thead><tr><th class="col-mod">MODELO</th><th class="col-num">ENTREGAR</th></tr></thead>
-                    <tbody>${filas}</tbody>
-                </table>
-                <div class="sep"></div>
-                <div class="totales">
-                    <div><span>Modelos:</span><strong>${itemsDisponibles.length}</strong></div>
-                    <div><span>A entregar hoy:</span><strong>${totalEntregar} pzas</strong></div>
-                    <div><span>Pendiente pedido:</span><strong>${p.total_pendientes} pzas</strong></div>
+                <div class="noprint-bar">
+                    <button type="button" class="btn-imp" onclick="window.print()">&#128424; Imprimir Ticket</button>
+                    <button type="button" class="btn-cerrar" onclick="window.close()">Cerrar</button>
                 </div>
-                <script>window.onload = function(){ setTimeout(function(){ window.print(); }, 250); };<\/script>
+                <div class="ticket">
+                    <img src="${logoUrl}" class="logo" onerror="this.style.display='none'">
+                    <div class="center titulo">PIÑATAS BOLITA</div>
+                    <div class="center sub">Piñatas Artesanales Mexicanas</div>
+                    <div class="center sub">www.pinatasbolita.com</div>
+                    <div class="sep"></div>
+                    <div class="meta"><strong>Surtido Pedido:</strong> ${escapeHtml(p.folio_pedido)}</div>
+                    <div class="meta"><strong>Impresión:</strong> ${fechaImp}</div>
+                    <div class="sep"></div>
+                    <div class="meta"><strong>Cliente:</strong><br>${escapeHtml(p.nombre_negocio || 'Sin cliente')}</div>
+                    ${p.notas ? `<div class="notas"><strong>Notas:</strong> ${escapeHtml(p.notas)}</div>` : ''}
+                    <div class="sep"></div>
+                    <table>
+                        <thead><tr><th class="col-cant">Cant</th><th class="col-mod">Producto</th></tr></thead>
+                        <tbody>${filas}</tbody>
+                    </table>
+                    <div class="sep"></div>
+                    <div class="totales">
+                        <div><span>Modelos:</span><strong>${itemsDisponibles.length}</strong></div>
+                        <div><span>A entregar hoy:</span><strong>${totalEntregar} pzas</strong></div>
+                        <div><span>Pendiente pedido:</span><strong>${p.total_pendientes} pzas</strong></div>
+                    </div>
+                </div>
                 </body></html>`);
             w.document.close();
         })

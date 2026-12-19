@@ -25,6 +25,7 @@ $sep = $volver_v2 ? '&' : '?';
 
 $folio                 = trim($_POST['folio'] ?? '');
 $nuevo_precio_unitario = floatval($_POST['nuevo_precio'] ?? 0);
+$producto_id           = intval($_POST['producto_id'] ?? 0);
 
 if (empty($folio) || $nuevo_precio_unitario < 0) {
     header("Location: " . $redir_base . $sep . "error=datos_incompletos");
@@ -65,12 +66,21 @@ try {
     $stmt_precios_antes->close();
 
     // 3. Actualizar precio
-    $stmt_det = $conexion->prepare("
-        UPDATE ventas_detalle 
-        SET precio_unitario = ?, subtotal = cantidad * ? 
-        WHERE venta_id = ?
-    ");
-    $stmt_det->bind_param("ddi", $nuevo_precio_unitario, $nuevo_precio_unitario, $venta_id);
+    if ($producto_id > 0) {
+        $stmt_det = $conexion->prepare("
+            UPDATE ventas_detalle
+            SET precio_unitario = ?, subtotal = cantidad * ?
+            WHERE venta_id = ? AND producto_id = ?
+        ");
+        $stmt_det->bind_param("ddii", $nuevo_precio_unitario, $nuevo_precio_unitario, $venta_id, $producto_id);
+    } else {
+        $stmt_det = $conexion->prepare("
+            UPDATE ventas_detalle
+            SET precio_unitario = ?, subtotal = cantidad * ?
+            WHERE venta_id = ?
+        ");
+        $stmt_det->bind_param("ddi", $nuevo_precio_unitario, $nuevo_precio_unitario, $venta_id);
+    }
     $stmt_det->execute();
     $stmt_det->close();
 
@@ -105,6 +115,9 @@ try {
     $contexto = [
         'folio_venta' => $folio,
     ];
+    if ($producto_id > 0) {
+        $contexto['producto_id'] = $producto_id;
+    }
     registrar_auditoria($conexion, 'ventas', $venta_id, 'UPDATE', $datos_antes, $datos_despues + $contexto);
 
     $conexion->commit();

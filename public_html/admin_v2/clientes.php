@@ -359,6 +359,7 @@ $nombre_param = $_GET['nombre'] ?? '';
                                                 "direccion" => $c["direccion"],
                                                 "contacto" => $c["contacto"],
                                                 "tipo_cliente" => $c["tipo_cliente"],
+                                                "precio_fijo" => $c["precio_fijo"] !== null ? floatval($c["precio_fijo"]) : "",
                                             ], JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE), ENT_QUOTES) ?>)'
                                             class="inline-flex w-8 h-8 items-center justify-center rounded-lg bg-slate-100 hover:bg-blue-100 text-slate-500 hover:text-blue-600 transition"
                                             title="Editar">
@@ -508,6 +509,13 @@ $nombre_param = $_GET['nombre'] ?? '';
                     </div>
                 </div>
 
+                <div>
+                    <label class="block font-bold text-slate-700 text-xs mb-1">Tarifa fija por piñata (opcional)</label>
+                    <input type="number" name="precio_fijo" id="cli-precio-fijo" min="0" step="0.01" placeholder="Vacío = precio de catálogo"
+                           class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-pink-500">
+                    <p class="text-[10px] text-slate-400 mt-1">Si se captura, aplica parejo a todas las piñatas de este cliente.</p>
+                </div>
+
             </div>
 
             <div class="border-t border-slate-200 p-4 shrink-0 bg-slate-50 flex gap-2">
@@ -537,6 +545,7 @@ $nombre_param = $_GET['nombre'] ?? '';
         document.getElementById('cli-email').value = '';
         document.getElementById('cli-direccion').value = '';
         document.querySelector('input[name="tipo_cliente"][value="distribuidor"]').checked = true;
+        document.getElementById('cli-precio-fijo').value = '';
         document.getElementById('modal-cliente').classList.remove('hidden');
         document.body.style.overflow = 'hidden';
         setTimeout(() => document.getElementById('cli-nombre').focus(), 100);
@@ -555,6 +564,7 @@ $nombre_param = $_GET['nombre'] ?? '';
 
         const radio = document.querySelector('input[name="tipo_cliente"][value="' + (c.tipo_cliente || 'distribuidor') + '"]');
         if (radio) radio.checked = true;
+        document.getElementById('cli-precio-fijo').value = (c.precio_fijo !== null && c.precio_fijo !== undefined && c.precio_fijo !== '') ? c.precio_fijo : '';
 
         document.getElementById('modal-cliente').classList.remove('hidden');
         document.body.style.overflow = 'hidden';

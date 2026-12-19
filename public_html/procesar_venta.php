@@ -50,6 +50,17 @@ if (!is_array($cantidades_pedido) || empty($cantidades_pedido)) {
     exit();
 }
 
+// Tarifa fija del cliente (si aplica)
+$precio_fijo_cliente = null;
+$stmt_cli_pf = $conexion->prepare("SELECT precio_fijo FROM clientes WHERE id = ? LIMIT 1");
+$stmt_cli_pf->bind_param("i", $cliente_id);
+$stmt_cli_pf->execute();
+$cli_pf_row = $stmt_cli_pf->get_result()->fetch_assoc();
+$stmt_cli_pf->close();
+if ($cli_pf_row && $cli_pf_row['precio_fijo'] !== null && floatval($cli_pf_row['precio_fijo']) > 0) {
+    $precio_fijo_cliente = floatval($cli_pf_row['precio_fijo']);
+}
+
 $detalles_a_insertar    = [];
 $total_piezas_global    = 0;
 $precio_de_venta_global = 0.00;
@@ -59,7 +70,16 @@ foreach ($cantidades_pedido as $producto_id => $cantidad) {
     if ($cantidad > 0) {
         $p_id = intval($producto_id);
 
-        $precio_unitario = 300.00;
+        if ($precio_fijo_cliente !== null) {
+            $precio_unitario = $precio_fijo_cliente;
+        } else {
+            $stmt_prod_p = $conexion->prepare("SELECT precio FROM productos WHERE id = ? LIMIT 1");
+            $stmt_prod_p->bind_param("i", $p_id);
+            $stmt_prod_p->execute();
+            $prod_p_row = $stmt_prod_p->get_result()->fetch_assoc();
+            $stmt_prod_p->close();
+            $precio_unitario = ($prod_p_row && floatval($prod_p_row['precio']) > 0) ? floatval($prod_p_row['precio']) : 300.00;
+        }
         $subtotal        = $cantidad * $precio_unitario;
 
         $total_piezas_global    += $cantidad;
