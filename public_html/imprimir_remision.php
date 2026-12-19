@@ -249,8 +249,8 @@ if (!in_array($formato, ['carta', 'ticket'], true)) $formato = 'carta';
         <button onclick="window.print()" style="padding: 8px 16px; background: #D90D98; color: white; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 12px; width: 100%; margin-bottom: 5px;">
             🖨️ Imprimir Ticket
         </button>
-        <a href="<?= htmlspecialchars($url_volver) ?>" style="display: block; padding: 8px 16px; background: #e2e8f0; color: #333; border-radius: 6px; text-decoration: none; font-size: 12px; font-weight: bold; width: 100%; box-sizing: border-box; text-align: center;">
-            ← Regresar
+        <a href="<?= htmlspecialchars($url_volver) ?>" onclick="window.close();" style="display: block; padding: 8px 16px; background: #e2e8f0; color: #333; border-radius: 6px; text-decoration: none; font-size: 12px; font-weight: bold; width: 100%; box-sizing: border-box; text-align: center;">
+            Cerrar
         </a>
     </div>
 
