@@ -2036,7 +2036,7 @@ $total_aguinaldo_saldo  = 0.0;
         if (!tabla) return;
         const filas = Array.from(tabla.querySelectorAll('tr'));
         const csv = filas.map(tr => {
-            const celdas = Array.from(tr.querySelectorAll('th, td'));
+            const celdas = Array.from(tr.querySelectorAll('th:not(.no-print), td:not(.no-print)'));
             return celdas.map(td => {
                 const texto = (td.innerText || '').replace(/\s+/g, ' ').trim().replace(/"/g, '""');
                 return `"${texto}"`;
