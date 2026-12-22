@@ -177,12 +177,12 @@ document.addEventListener('submit', function() {
     {tipo:'cmd',titulo:'> Inicio',subtitulo:'Navegacion',url:'index.php?modulo=inicio'},
     {tipo:'cmd',titulo:'> Ventas',subtitulo:'Navegacion',url:'index.php?modulo=ventas'},
     {tipo:'cmd',titulo:'> Inventario',subtitulo:'Navegacion',url:'index.php?modulo=inventario'},
-    {tipo:'cmd',titulo:'> Produccion',subtitulo:'Navegacion',url:'index.php?modulo=produccion'},
+    {tipo:'cmd',titulo:'> Producción',subtitulo:'Navegacion',url:'index.php?modulo=produccion'},
     {tipo:'cmd',titulo:'> Materiales',subtitulo:'Navegacion',url:'index.php?modulo=materiales'},
     {tipo:'cmd',titulo:'> Clientes',subtitulo:'Navegacion',url:'index.php?modulo=clientes'},
     {tipo:'cmd',titulo:'> Empleados',subtitulo:'Navegacion',url:'index.php?modulo=empleados'},
     {tipo:'cmd',titulo:'> Compras',subtitulo:'Navegacion',url:'index.php?modulo=compras'},
-    {tipo:'cmd',titulo:'> Auditoria',subtitulo:'Navegacion',url:'index.php?modulo=auditoria'}
+    {tipo:'cmd',titulo:'> Auditoría',subtitulo:'Navegacion',url:'index.php?modulo=auditoria'}
   ];
 
   function icono(t){
@@ -256,7 +256,7 @@ document.addEventListener('submit', function() {
 
   window.cmdkMic = function(btn){
     var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SR){ alert('Tu navegador no soporta busqueda por voz.'); return; }
+    if (!SR){ alert('Tu navegador no soporta búsqueda por voz.'); return; }
     var r = new SR();
     r.lang='es-MX'; r.continuous=false; r.interimResults=false;
     btn.style.background='#ef4444'; btn.style.color='#fff';

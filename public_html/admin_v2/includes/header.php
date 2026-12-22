@@ -156,7 +156,7 @@ $menu_analisis = [
                     <i class="fa-solid fa-bars"></i>
                 </button>
                 <h1 class="text-base lg:text-lg font-bold pb-title capitalize">
-                    <?= htmlspecialchars(['inicio' => 'Panel de control', 'pagos_clientes' => 'Ingresos', 'gastos_operativos' => 'Gastos Operativos'][$modulo] ?? $modulo) ?>
+                    <?= htmlspecialchars(['inicio' => 'Panel de control', 'pedidos' => 'Pedidos', 'ventas' => 'Ventas', 'inventario' => 'Inventario', 'materiales' => 'Materiales', 'produccion' => 'Producción', 'clientes' => 'Clientes', 'pagos_clientes' => 'Ingresos', 'empleados' => 'Empleados', 'reportes' => 'Reportes', 'compras' => 'Compras', 'gastos_operativos' => 'Gastos Operativos', 'auditoria' => 'Auditoría', 'configuracion' => 'Configuración', 'distribuidores' => 'Distribuidores'][$modulo] ?? ucfirst($modulo)) ?>
                 </h1>
             </div>
 
