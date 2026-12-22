@@ -1770,7 +1770,7 @@ $stmt->close();
             <h3 class="font-black text-slate-900 text-sm mb-4">Desglose de gastos</h3>
             <div class="space-y-3">
                 <div class="flex items-center justify-between pb-2 border-b border-slate-100">
-                    <span class="text-xs text-slate-600">Materiales de produccion</span>
+                    <span class="text-xs text-slate-600">Materiales de producción</span>
                     <span class="text-sm font-black text-slate-800 num">$<?= formatoMoneda($fin_mat_prod['total']) ?></span>
                 </div>
                 <div class="flex items-center justify-between pb-2 border-b border-slate-100">
@@ -1789,7 +1789,7 @@ $stmt->close();
         </div>
 
         <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
-            <h3 class="font-black text-slate-900 text-sm mb-4">Ingresos vs Gastos por dia</h3>
+            <h3 class="font-black text-slate-900 text-sm mb-4">Ingresos vs Gastos por día</h3>
             <?php if (empty($fin_serie)): ?>
                 <div class="text-center text-slate-400 py-12">
                     <i class="fa-solid fa-chart-column text-3xl mb-2 block"></i>

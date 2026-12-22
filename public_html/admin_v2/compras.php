@@ -561,7 +561,7 @@ $exito = $_GET['exito'] ?? '';
                     <select id="edit-tipo-doc" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-500 text-sm">
                         <option value="ninguno">Ninguno</option>
                         <option value="factura">Factura</option>
-                        <option value="remision">Remision</option>
+                        <option value="remision">Remisión</option>
                         <option value="nota">Nota</option>
                         <option value="ticket">Ticket</option>
                     </select>
