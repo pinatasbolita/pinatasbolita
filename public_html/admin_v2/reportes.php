@@ -313,7 +313,7 @@ $fin_salarios = ['total' => 0, 'num' => 0];
 $stmt = $conexion->prepare("
     SELECT COUNT(*) AS num, COALESCE(SUM(monto_neto), 0) AS total
     FROM empleado_pagos
-    WHERE fecha_pago BETWEEN ? AND ?
+    WHERE deleted_at IS NULL AND fecha_pago BETWEEN ? AND ?
 ");
 $stmt->bind_param('ss', $fecha_inicio, $fecha_fin);
 $stmt->execute();
@@ -388,7 +388,7 @@ $stmt->close();
 $stmt = $conexion->prepare("
     SELECT fecha_pago AS dia, COALESCE(SUM(monto_neto), 0) AS total
     FROM empleado_pagos
-    WHERE fecha_pago BETWEEN ? AND ?
+    WHERE deleted_at IS NULL AND fecha_pago BETWEEN ? AND ?
     GROUP BY fecha_pago
 ");
 $stmt->bind_param('ss', $fecha_inicio, $fecha_fin);
@@ -437,7 +437,7 @@ $prev_gastos_op = floatval($stmt->get_result()->fetch_assoc()['total']);
 $stmt->close();
 
 $prev_salarios = 0;
-$stmt = $conexion->prepare("SELECT COALESCE(SUM(monto_neto),0) AS total FROM empleado_pagos WHERE fecha_pago BETWEEN ? AND ?");
+$stmt = $conexion->prepare("SELECT COALESCE(SUM(monto_neto),0) AS total FROM empleado_pagos WHERE deleted_at IS NULL AND fecha_pago BETWEEN ? AND ?");
 $stmt->bind_param('ss', $fecha_inicio_ant, $fecha_fin_ant);
 $stmt->execute();
 $prev_salarios = floatval($stmt->get_result()->fetch_assoc()['total']);
@@ -468,7 +468,7 @@ $stmt = $conexion->prepare("
       (SELECT COALESCE(SUM(monto),0) FROM pagos_recibidos WHERE deleted_at IS NULL AND (nota IS NULL OR nota <> 'Migración histórica') AND DATE(fecha_pago) BETWEEN ? AND ?)
     - (SELECT COALESCE(SUM(mc.subtotal),0) FROM material_compras mc INNER JOIN inventario_materiales im ON im.id = mc.material_id WHERE mc.deleted_at IS NULL AND im.categoria_id NOT IN (14,15,16,17,18,19) AND DATE(mc.fecha_compra) BETWEEN ? AND ?)
     - (SELECT COALESCE(SUM(monto),0) FROM gastos_operativos WHERE deleted_at IS NULL AND fecha BETWEEN ? AND ?)
-    - (SELECT COALESCE(SUM(monto_neto),0) FROM empleado_pagos WHERE fecha_pago BETWEEN ? AND ?) AS balance_anual
+    - (SELECT COALESCE(SUM(monto_neto),0) FROM empleado_pagos WHERE deleted_at IS NULL AND fecha_pago BETWEEN ? AND ?) AS balance_anual
 ");
 $stmt->bind_param('ssssssss', $anio_ini, $anio_fin, $anio_ini, $anio_fin, $anio_ini, $anio_fin, $anio_ini, $anio_fin);
 $stmt->execute();
@@ -591,7 +591,7 @@ $stmt->close();
 $stmt = $conexion->prepare("
     SELECT DATE_FORMAT(fecha_pago, '%Y-%m') AS mes, COALESCE(SUM(monto_neto),0) AS total
     FROM empleado_pagos
-    WHERE DATE_FORMAT(fecha_pago, '%Y-%m') BETWEEN ? AND ?
+    WHERE deleted_at IS NULL AND DATE_FORMAT(fecha_pago, '%Y-%m') BETWEEN ? AND ?
     GROUP BY mes
 ");
 $stmt->bind_param('ss', $mes_min, $mes_max);

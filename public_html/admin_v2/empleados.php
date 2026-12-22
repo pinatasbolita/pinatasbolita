@@ -54,9 +54,9 @@ if ($estado === 'activos')   $where[] = "(e.fecha_salida IS NULL OR e.fecha_sali
 if ($estado === 'inactivos') $where[] = "e.fecha_salida IS NOT NULL AND e.fecha_salida != ''";
 
 if ($pago === 'pagados') {
-    $where[] = "EXISTS (SELECT 1 FROM empleado_pagos p WHERE p.empleado_id = e.id AND p.semana_inicio = '$semana_actual_inicio' AND p.deleted_at IS NULL)";
+    $where[] = "EXISTS (SELECT 1 FROM empleado_pagos p WHERE p.empleado_id = e.id AND p.semana_inicio = '$semana_actual_inicio' AND p.tipo_pago = 'nomina' AND p.deleted_at IS NULL)";
 } elseif ($pago === 'pendientes') {
-    $where[] = "NOT EXISTS (SELECT 1 FROM empleado_pagos p WHERE p.empleado_id = e.id AND p.semana_inicio = '$semana_actual_inicio' AND p.deleted_at IS NULL)";
+    $where[] = "NOT EXISTS (SELECT 1 FROM empleado_pagos p WHERE p.empleado_id = e.id AND p.semana_inicio = '$semana_actual_inicio' AND p.tipo_pago = 'nomina' AND p.deleted_at IS NULL)";
 }
 
 $where_sql = 'WHERE ' . implode(' AND ', $where);
@@ -65,15 +65,15 @@ $where_sql = 'WHERE ' . implode(' AND ', $where);
 $sql = "
     SELECT e.*,
       (SELECT COUNT(*) FROM empleado_pagos p
-       WHERE p.empleado_id = e.id AND p.semana_inicio = '$semana_actual_inicio'
+       WHERE p.empleado_id = e.id AND p.semana_inicio = '$semana_actual_inicio' AND p.tipo_pago = 'nomina'
          AND p.deleted_at IS NULL) AS num_pagos_semana,
       (SELECT COALESCE(SUM(monto_neto), 0) FROM empleado_pagos p
-       WHERE p.empleado_id = e.id AND p.semana_inicio = '$semana_actual_inicio'
+       WHERE p.empleado_id = e.id AND p.semana_inicio = '$semana_actual_inicio' AND p.tipo_pago = 'nomina'
          AND p.deleted_at IS NULL) AS monto_pagado_semana,
-      (SELECT SUM(monto_neto) FROM empleado_pagos p WHERE p.empleado_id = e.id AND p.deleted_at IS NULL) AS total_pagado_historico,
-      (SELECT COUNT(*) FROM empleado_pagos p WHERE p.empleado_id = e.id AND p.deleted_at IS NULL) AS num_pagos,
+      (SELECT SUM(monto_neto) FROM empleado_pagos p WHERE p.empleado_id = e.id AND p.tipo_pago = 'nomina' AND p.deleted_at IS NULL) AS total_pagado_historico,
+      (SELECT COUNT(*) FROM empleado_pagos p WHERE p.empleado_id = e.id AND p.tipo_pago = 'nomina' AND p.deleted_at IS NULL) AS num_pagos,
       (SELECT p.factor_semana FROM empleado_pagos p
-       WHERE p.empleado_id = e.id AND p.semana_inicio = '$semana_actual_inicio'
+       WHERE p.empleado_id = e.id AND p.semana_inicio = '$semana_actual_inicio' AND p.tipo_pago = 'nomina'
          AND p.deleted_at IS NULL
        ORDER BY p.id DESC LIMIT 1) AS factor_semana_actual
 ,
@@ -118,7 +118,7 @@ $r = $conexion->query("SELECT COALESCE(SUM(ROUND((salario / 7) * dias_trabajo_de
 if ($r) $kpi['nomina_semanal'] = floatval($r->fetch_assoc()['v']);
 
 // Total pagado en la semana actual
-$stmt = $conexion->prepare("SELECT COALESCE(SUM(monto_neto), 0) AS v FROM empleado_pagos WHERE semana_inicio = ? AND deleted_at IS NULL");
+$stmt = $conexion->prepare("SELECT COALESCE(SUM(monto_neto), 0) AS v FROM empleado_pagos WHERE semana_inicio = ? AND tipo_pago = 'nomina' AND deleted_at IS NULL");
 $stmt->bind_param('s', $semana_actual_inicio);
 $stmt->execute();
 $kpi['pagado_semana'] = floatval($stmt->get_result()->fetch_assoc()['v']);
@@ -647,18 +647,76 @@ $dias_es = [
     .no-print { display: none !important; }
 }
 </style>
+<?php
+// Pagos y metas de aguinaldo registrados para el año del reporte
+$ag_pagos_map = [];
+$ag_metas_map = [];
+$stmtAgP = $conexion->prepare("
+    SELECT empleado_id, COALESCE(SUM(monto_neto), 0) AS pagado
+    FROM empleado_pagos
+    WHERE tipo_pago = 'aguinaldo' AND anio_correspondiente = ? AND deleted_at IS NULL
+    GROUP BY empleado_id
+");
+if ($stmtAgP) {
+    $stmtAgP->bind_param('i', $aguinaldo_anio);
+    $stmtAgP->execute();
+    $resAgP = $stmtAgP->get_result();
+    while ($rp = $resAgP->fetch_assoc()) {
+        $ag_pagos_map[intval($rp['empleado_id'])] = floatval($rp['pagado']);
+    }
+    $stmtAgP->close();
+}
+$stmtAgM = $conexion->prepare("SELECT empleado_id, monto_asignado FROM empleado_aguinaldos_meta WHERE anio = ?");
+if ($stmtAgM) {
+    $stmtAgM->bind_param('i', $aguinaldo_anio);
+    $stmtAgM->execute();
+    $resAgM = $stmtAgM->get_result();
+    while ($rm = $resAgM->fetch_assoc()) {
+        $ag_metas_map[intval($rm['empleado_id'])] = floatval($rm['monto_asignado']);
+    }
+    $stmtAgM->close();
+}
+$total_aguinaldo_pagado = 0.0;
+$total_aguinaldo_saldo  = 0.0;
+?>
+<style>
+.pb-bg-magenta  { background-color: #d90d98 !important; color: #ffffff !important; }
+.pb-bg-morado   { background-color: #6a0973 !important; color: #ffffff !important; }
+.pb-bg-turquesa { background-color: #09cddb !important; color: #ffffff !important; }
+.pb-bg-dorado   { background-color: #f6eaf8 !important; color: #6a0973 !important; border: 1px solid #6a0973 !important; }
+.pb-btn-magenta { background-color: #d90d98 !important; color: #ffffff !important; }
+.pb-btn-magenta:hover { background-color: #6a0973 !important; }
+.pb-btn-morado  { background-color: #6a0973 !important; color: #ffffff !important; }
+.pb-btn-morado:hover { background-color: #d90d98 !important; }
+.pb-text-magenta  { color: #d90d98 !important; }
+.pb-text-morado   { color: #6a0973 !important; }
+.pb-text-turquesa { color: #0694a2 !important; }
+.pb-text-dorado   { color: #6a0973 !important; }
+.pb-border-morado   { border-color: #6a0973 !important; }
+.pb-border-turquesa { border-color: #09cddb !important; }
+.pb-border-dorado   { border-color: #6a0973 !important; }
+.pb-border-magenta-soft { border-color: rgba(217, 13, 152, 0.35) !important; }
+</style>
 <div id="seccion-aguinaldo" class="mt-8 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-    <div class="p-5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-4">
+    <div class="p-5 flex flex-wrap items-center justify-between gap-4 cursor-pointer select-none" onclick="toggleSeccionAguinaldo()">
         <div>
-            <h3 class="text-base font-black text-slate-900">
+            <h3 class="text-base font-black pb-text-morado flex items-center gap-2">
+                <i class="fa-solid fa-gift"></i>
                 Reporte de Aguinaldo <?= htmlspecialchars((string)$aguinaldo_anio) ?>
             </h3>
             <p class="text-xs text-slate-500">
-                15 días por año proporcionales · Base <?= $aguinaldo_base ?> días · Salario diario = Salario semanal ÷ 7 · Corte al <?= htmlspecialchars($corte_dt->format('Y-m-d')) ?>
+                15 días por año proporcionales · Base <?= $aguinaldo_base ?> días · Salario diario = Salario semanal ÷ 7 · Corte al <?= htmlspecialchars($corte_dt->format('d/m/y')) ?>
             </p>
         </div>
-        <div class="flex flex-wrap items-center gap-2 no-print">
-            <form method="GET" class="flex flex-wrap items-center gap-2">
+        <button type="button" id="btn-toggle-aguinaldo" class="no-print inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg pb-btn-morado text-xs font-bold transition">
+            <i id="ico-toggle-aguinaldo" class="fa-solid fa-chevron-down text-[10px]"></i>
+            <span id="txt-toggle-aguinaldo">Mostrar</span>
+        </button>
+    </div>
+
+    <div id="ag-panel-colapsable" class="hidden border-t border-slate-200">
+        <div class="px-5 py-3 bg-slate-50/70 border-b border-slate-200 flex flex-wrap items-center justify-end gap-2 no-print">
+            <form method="GET" onsubmit="sessionStorage.setItem('ag_reopen','1')" class="flex flex-wrap items-center gap-2">
                 <?php foreach ($_GET as $k => $v): ?>
                     <?php if (!in_array($k, ['aguinaldo_anio', 'aguinaldo_base', 'aguinaldo_corte', 'aguinaldo_bajas'], true) && is_scalar($v)): ?>
                         <input type="hidden" name="<?= htmlspecialchars($k) ?>" value="<?= htmlspecialchars((string)$v) ?>">
@@ -689,7 +747,6 @@ $dias_es = [
                 Imprimir
             </button>
         </div>
-    </div>
 
     <div class="overflow-x-auto">
         <table id="tabla-aguinaldo" class="w-full text-sm">
@@ -702,6 +759,10 @@ $dias_es = [
                     <th class="px-4 py-3 text-right">Sal. diario (÷7)</th>
                     <th class="px-4 py-3 text-right">Días aguinaldo</th>
                     <th class="px-4 py-3 text-right">Aguinaldo</th>
+                    <th class="px-4 py-3 text-right">Pagado</th>
+                    <th class="px-4 py-3 text-right">Saldo</th>
+                    <th class="px-4 py-3 text-center">Estado</th>
+                    <th class="px-4 py-3 text-center no-print">Acción</th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-slate-100">
@@ -711,20 +772,53 @@ $dias_es = [
                             <td class="px-4 py-2.5 font-medium text-slate-800">
                                 <?= htmlspecialchars($row['nombre']) ?>
                                 <?php if ($row['es_baja']): ?>
-                                    <span class="ml-1.5 px-1.5 py-0.5 text-[10px] font-bold rounded bg-amber-100 text-amber-800">Baja <?= htmlspecialchars($row['fecha_salida']) ?></span>
+                                    <span class="ml-1.5 px-1.5 py-0.5 text-[10px] font-bold rounded pb-bg-dorado">Baja <?= htmlspecialchars($row['fecha_salida']) ?></span>
                                 <?php endif; ?>
                             </td>
-                            <td class="px-4 py-2.5 text-center text-xs text-slate-600"><?= htmlspecialchars($row['fecha_ingreso']) ?></td>
+                            <td class="px-4 py-2.5 text-center text-xs text-slate-600 whitespace-nowrap"><?= !empty($row['fecha_ingreso']) ? date('d/m/y', strtotime($row['fecha_ingreso'])) : '-' ?></td>
                             <td class="px-4 py-2.5 text-right tabular-nums"><?= $row['dias_computo'] ?><?= $row['dias_trab'] > $row['dias_computo'] ? ' (' . $row['dias_trab'] . ')' : '' ?></td>
                             <td class="px-4 py-2.5 text-right tabular-nums">$<?= number_format($row['salario_sem'], 2) ?></td>
                             <td class="px-4 py-2.5 text-right tabular-nums">$<?= number_format($row['salario_dia'], 2) ?></td>
                             <td class="px-4 py-2.5 text-right tabular-nums"><?= number_format($row['dias_aguinaldo'], 2) ?></td>
                             <td class="px-4 py-2.5 text-right font-bold tabular-nums text-slate-900">$<?= number_format($row['monto'], 2) ?></td>
+                            <?php
+                                $ag_emp_id   = intval($row['id']);
+                                $ag_meta_man = $ag_metas_map[$ag_emp_id] ?? 0.0;
+                                $ag_objetivo = ($ag_meta_man > 0) ? $ag_meta_man : floatval($row['monto']);
+                                $ag_pagado   = $ag_pagos_map[$ag_emp_id] ?? 0.0;
+                                $ag_saldo    = max(0.0, round($ag_objetivo - $ag_pagado, 2));
+                                $total_aguinaldo_pagado += $ag_pagado;
+                                $total_aguinaldo_saldo  += $ag_saldo;
+                                if ($ag_objetivo > 0 && $ag_pagado >= $ag_objetivo) {
+                                    $ag_st_txt = 'Liquidado';
+                                    $ag_st_cls = 'pb-bg-morado';
+                                } elseif ($ag_pagado > 0) {
+                                    $ag_st_txt = 'Parcial';
+                                    $ag_st_cls = 'pb-bg-turquesa';
+                                } else {
+                                    $ag_st_txt = 'Pendiente';
+                                    $ag_st_cls = 'pb-bg-dorado';
+                                }
+                            ?>
+                            <td class="px-4 py-2.5 text-right tabular-nums <?= $ag_pagado > 0 ? 'font-bold pb-text-turquesa' : 'text-slate-400' ?>">$<?= number_format($ag_pagado, 2) ?></td>
+                            <td class="px-4 py-2.5 text-right tabular-nums <?= $ag_saldo > 0 ? 'font-bold pb-text-dorado' : 'pb-text-morado' ?>">$<?= number_format($ag_saldo, 2) ?></td>
+                            <td class="px-4 py-2.5 text-center">
+                                <span class="inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold <?= $ag_st_cls ?>"><?= $ag_st_txt ?></span>
+                            </td>
+                            <td class="px-4 py-2.5 text-center no-print">
+                                <?php if ($rol_usuario === 'superadmin'): ?>
+                                    <button type="button"
+                                            onclick='abrirModalAguinaldo(<?= $ag_emp_id ?>, <?= htmlspecialchars(json_encode($row["nombre"]), ENT_QUOTES) ?>, <?= intval($aguinaldo_anio) ?>, <?= number_format($ag_objetivo, 2, ".", "") ?>)'
+                                            class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg pb-btn-magenta text-[11px] font-bold transition">
+                                        <i class="fa-solid fa-gift text-[10px]"></i> <?= $ag_pagado > 0 ? 'Pagar / Ver' : 'Pagar' ?>
+                                    </button>
+                                <?php endif; ?>
+                            </td>
                         </tr>
                     <?php endforeach; ?>
                 <?php else: ?>
                     <tr>
-                        <td colspan="7" class="px-4 py-6 text-center text-slate-400 text-xs">No hay empleados elegibles para el año y filtros seleccionados.</td>
+                        <td colspan="11" class="px-4 py-6 text-center text-slate-400 text-xs">No hay empleados elegibles para el año y filtros seleccionados.</td>
                     </tr>
                 <?php endif; ?>
             </tbody>
@@ -732,10 +826,14 @@ $dias_es = [
                 <tr>
                     <td colspan="5" class="px-4 py-3 text-right text-xs uppercase">Total (<?= count($reporte_aguinaldo) ?> empleados)</td>
                     <td class="px-4 py-3 text-right tabular-nums"><?= number_format($total_aguinaldo_dias_prop, 2) ?> d</td>
-                    <td class="px-4 py-3 text-right tabular-nums text-emerald-700">$<?= number_format($total_aguinaldo_monto, 2) ?></td>
+                    <td class="px-4 py-3 text-right tabular-nums pb-text-morado">$<?= number_format($total_aguinaldo_monto, 2) ?></td>
+                    <td class="px-4 py-3 text-right tabular-nums pb-text-turquesa">$<?= number_format($total_aguinaldo_pagado, 2) ?></td>
+                    <td class="px-4 py-3 text-right tabular-nums pb-text-dorado">$<?= number_format($total_aguinaldo_saldo, 2) ?></td>
+                    <td colspan="2" class="px-4 py-3 no-print"></td>
                 </tr>
             </tfoot>
         </table>
+    </div>
     </div>
 </div>
 
@@ -1625,16 +1723,16 @@ $dias_es = [
                     html += '<div class="bg-white rounded-xl border border-slate-200 p-3 mb-2">';
                     html += '<div class="flex justify-between items-start mb-1">';
                     html += '<div>';
-                    html += '<div class="font-bold text-slate-800 text-xs">Semana ' + p.semana_inicio_fmt + ' — ' + p.semana_fin_fmt + '</div>';
+                    if (p.tipo_pago === 'aguinaldo') { html += '<div class="font-bold pb-text-morado text-xs"><span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full pb-bg-dorado"><i class="fa-solid fa-gift text-[10px]"></i> Aguinaldo ' + (p.anio_correspondiente || '') + '</span></div>'; } else { html += '<div class="font-bold text-slate-800 text-xs">Semana ' + p.semana_inicio_fmt + ' — ' + p.semana_fin_fmt + '</div>'; }
                     html += '<div class="text-[10px] text-slate-400">Pagado el ' + p.fecha_pago_fmt + ' · ' + p.metodo_pago + '</div>';
                     html += '</div>';
                     html += '<div class="text-right">';
                     html += '<div class="font-black text-emerald-600 text-sm">$' + p.monto_neto_fmt + '</div>';
-                    html += '<div class="text-[10px] text-slate-400">' + p.dias_trabajados + 'd × $' + p.salario_diario_fmt + '</div>';
+                    if (p.tipo_pago === 'aguinaldo') { html += '<div class="text-[10px] pb-text-dorado font-semibold">Pago de aguinaldo</div>'; } else { html += '<div class="text-[10px] text-slate-400">' + p.dias_trabajados + 'd × $' + p.salario_diario_fmt + '</div>'; }
                     html += '</div></div>';
                     html += '<div class="flex justify-end gap-2 mt-2 pt-2 border-t border-slate-100">';
-                    html += '<button onclick=\'abrirModalEditarPago(' + JSON.stringify(p) + ')\' class="text-[10px] text-slate-500 hover:text-pink-600 font-bold transition"><i class="fa-solid fa-pen"></i> Editar</button>';
-                    html += '<button onclick="confirmarEliminarPago(' + p.id + ', \'' + p.monto_neto_fmt + '\', \'' + p.semana_inicio_fmt + '\')" class="text-[10px] text-slate-500 hover:text-red-600 font-bold transition"><i class="fa-solid fa-trash"></i> Eliminar</button>';
+                    if (p.tipo_pago !== 'aguinaldo') { html += '<button onclick=\'abrirModalEditarPago(' + JSON.stringify(p) + ')\' class="text-[10px] text-slate-500 hover:text-pink-600 font-bold transition"><i class="fa-solid fa-pen"></i> Editar</button>'; }
+                    if (p.tipo_pago === 'aguinaldo') { html += '<button onclick="reversarPagoAguinaldo(' + p.id + ', \'' + p.monto_neto_fmt + '\', ' + (p.anio_correspondiente || 0) + ', \'historial\')" class="text-[10px] text-red-600 hover:text-red-700 font-bold transition"><i class="fa-solid fa-rotate-left"></i> Reversar</button>'; } else { html += '<button onclick="confirmarEliminarPago(' + p.id + ', \'' + p.monto_neto_fmt + '\', \'' + p.semana_inicio_fmt + '\')" class="text-[10px] text-slate-500 hover:text-red-600 font-bold transition"><i class="fa-solid fa-trash"></i> Eliminar</button>'; }
                     html += '</div>';
                     if (p.bono > 0) html += '<div class="text-[10px] text-emerald-600 mt-1"><i class="fa-solid fa-plus-circle"></i> Bono: $' + p.bono_fmt + '</div>';
                     if (p.descuento > 0) html += '<div class="text-[10px] text-red-500 mt-1"><i class="fa-solid fa-minus-circle"></i> Descuento: $' + p.descuento_fmt + (p.motivo_descuento ? ' (' + p.motivo_descuento + ')' : '') + '</div>';
@@ -1955,4 +2053,298 @@ $dias_es = [
         document.body.removeChild(a);
         URL.revokeObjectURL(url);
     }
+</script>
+
+
+<!-- Modal: Aguinaldo por empleado -->
+<div id="modal-aguinaldo" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4">
+    <div class="absolute inset-0 bg-slate-900/50" onclick="cerrarModalAguinaldo()"></div>
+    <div class="relative bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden">
+        <div class="flex items-center justify-between px-5 py-4 border-b border-slate-100">
+            <div>
+                <h3 class="font-black text-slate-900 text-base flex items-center gap-2">
+                    <i class="fa-solid fa-gift pb-text-dorado"></i> Aguinaldo
+                </h3>
+                <p id="ag-nombre" class="text-xs text-slate-500 font-semibold"></p>
+            </div>
+            <div class="flex items-center gap-2">
+                <select id="ag-anio" onchange="cargarResumenAguinaldo()" class="text-xs font-bold border border-slate-200 rounded-lg px-2.5 py-1.5 bg-slate-50 text-slate-700">
+                    <?php $anioAct = (int)date('Y'); for ($a = $anioAct + 1; $a >= $anioAct - 3; $a--): ?>
+                        <option value="<?= $a ?>" <?= $a === $anioAct ? 'selected' : '' ?>><?= $a ?></option>
+                    <?php endfor; ?>
+                </select>
+                <button type="button" onclick="cerrarModalAguinaldo()" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-red-100 text-slate-600 hover:text-red-600 transition">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+        </div>
+
+        <div class="p-5 overflow-y-auto space-y-4 text-sm">
+            <!-- Resumen KPIs -->
+            <div class="grid grid-cols-3 gap-2.5 text-center">
+                <div class="bg-white rounded-xl p-2.5 border-2 pb-border-morado">
+                    <div class="text-[10px] font-bold pb-text-morado uppercase">Asignado</div>
+                    <div id="ag-kpi-asignado" class="font-black pb-text-morado text-sm">$0.00</div>
+                </div>
+                <div class="bg-white rounded-xl p-2.5 border-2 pb-border-turquesa">
+                    <div class="text-[10px] font-bold pb-text-turquesa uppercase">Pagado</div>
+                    <div id="ag-kpi-pagado" class="font-black pb-text-turquesa text-sm">$0.00</div>
+                </div>
+                <div class="bg-white rounded-xl p-2.5 border-2 pb-border-dorado">
+                    <div class="text-[10px] font-bold pb-text-dorado uppercase">Saldo</div>
+                    <div id="ag-kpi-saldo" class="font-black pb-text-dorado text-sm">$0.00</div>
+                </div>
+            </div>
+
+            <!-- Meta anual -->
+            <div class="bg-slate-50 rounded-xl p-3 border border-slate-200">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-bold text-slate-700">Monto total de aguinaldo del año</span>
+                    <span id="ag-estado-badge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-200 text-slate-600">Sin meta</span>
+                </div>
+                <div class="flex gap-2">
+                    <input type="number" step="0.01" min="0" id="ag-meta-monto" placeholder="Ej. 3500.00"
+                           class="flex-1 px-3 py-1.5 text-xs border border-slate-300 rounded-lg bg-white font-bold">
+                    <button type="button" onclick="guardarMetaAguinaldo()"
+                            class="px-3 py-1.5 rounded-lg pb-btn-morado text-xs font-bold transition">
+                        Ajustar monto
+                    </button>
+                </div>
+            </div>
+
+            <!-- Registrar abono / liquidación -->
+            <form id="form-pago-aguinaldo" onsubmit="registrarPagoAguinaldo(event)" class="bg-white rounded-xl p-3.5 border pb-border-magenta-soft space-y-3">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-black text-slate-800">Registrar pago (parcial o total)</span>
+                    <button type="button" id="ag-btn-liquidar" onclick="llenarSaldoAguinaldo()" class="hidden text-[11px] font-bold pb-text-dorado hover:underline">
+                        Liquidar saldo restante
+                    </button>
+                </div>
+                <div class="grid grid-cols-2 gap-2.5">
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-600 mb-1">Monto a pagar *</label>
+                        <input type="number" step="0.01" min="0.01" id="ag-pago-monto" required
+                               class="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg font-bold">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-600 mb-1">Fecha de pago *</label>
+                        <input type="date" id="ag-pago-fecha" value="<?= date('Y-m-d') ?>" required
+                               class="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg">
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-2.5">
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-600 mb-1">Método de pago</label>
+                        <select id="ag-pago-metodo" class="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">
+                            <option value="efectivo">Efectivo</option>
+                            <option value="transferencia">Transferencia</option>
+                            <option value="cheque">Cheque</option>
+                            <option value="otro">Otro</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-600 mb-1">Nota (opcional)</label>
+                        <input type="text" id="ag-pago-nota" placeholder="Ej. Primer abono / Liquidación"
+                               class="w-full px-3 py-1.5 text-xs border border-slate-300 rounded-lg">
+                    </div>
+                </div>
+                <button type="submit" id="ag-btn-guardar-pago"
+                        class="w-full py-2 rounded-lg pb-btn-magenta text-xs font-black transition">
+                    <i class="fa-solid fa-check mr-1"></i> Registrar pago de aguinaldo
+                </button>
+            </form>
+
+            <!-- Historial de abonos del año -->
+            <div>
+                <div class="text-xs font-bold text-slate-600 mb-2">Pagos registrados en este año</div>
+                <div id="ag-lista-abonos" class="space-y-1.5 text-xs text-slate-500">Cargando...</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+(function() {
+    var agEmpId = 0;
+    var agSaldoActual = 0;
+    var agMontoSugerido = 0;
+    var agHuboCambio = false;
+    var AG_CSRF = '<?= $csrf_token ?>';
+
+    window.abrirModalAguinaldo = function(id, nombre, anio, montoSugerido) {
+        agEmpId = id;
+        agMontoSugerido = parseFloat(montoSugerido || 0) || 0;
+        agHuboCambio = false;
+        if (anio) {
+            var sel = document.getElementById('ag-anio');
+            if (sel) sel.value = String(anio);
+        }
+        document.getElementById('ag-nombre').textContent = nombre;
+        document.getElementById('ag-pago-monto').value = '';
+        document.getElementById('ag-pago-nota').value = '';
+        document.getElementById('modal-aguinaldo').classList.remove('hidden');
+        document.body.style.overflow = 'hidden';
+        cargarResumenAguinaldo();
+    };
+
+    window.cerrarModalAguinaldo = function() {
+        document.getElementById('modal-aguinaldo').classList.add('hidden');
+        document.body.style.overflow = '';
+        if (agHuboCambio) {
+            sessionStorage.setItem('ag_reopen', '1');
+            window.location.reload();
+        }
+    };
+
+    window.llenarSaldoAguinaldo = function() {
+        if (agSaldoActual > 0) {
+            document.getElementById('ag-pago-monto').value = agSaldoActual.toFixed(2);
+            document.getElementById('ag-pago-nota').value = 'Liquidación aguinaldo ' + document.getElementById('ag-anio').value;
+        }
+    };
+
+    window.cargarResumenAguinaldo = function() {
+        var anio = document.getElementById('ag-anio').value;
+        var lista = document.getElementById('ag-lista-abonos');
+        lista.innerHTML = '<div class="text-center py-3 text-slate-400">Cargando...</div>';
+
+        fetch('aguinaldo_api.php?empleado_id=' + agEmpId + '&anio=' + anio)
+            .then(function(r){ return r.json(); })
+            .then(function(d){
+                if (!d.ok) { lista.innerHTML = '<div class="text-red-600">Error: ' + (d.error || '') + '</div>'; return; }
+                var asignadoEff = (d.monto_asignado > 0) ? d.monto_asignado : agMontoSugerido;
+                var pagadoEff = d.pagado || 0;
+                var saldoEff = asignadoEff > 0 ? Math.max(0, +(asignadoEff - pagadoEff).toFixed(2)) : 0;
+                agSaldoActual = saldoEff;
+                var fmtM = function(v){ return v.toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2}); };
+                document.getElementById('ag-kpi-asignado').textContent = '$' + fmtM(asignadoEff);
+                document.getElementById('ag-kpi-pagado').textContent = '$' + d.pagado_fmt;
+                document.getElementById('ag-kpi-saldo').textContent = '$' + fmtM(saldoEff);
+                document.getElementById('ag-meta-monto').value = asignadoEff > 0 ? asignadoEff.toFixed(2) : '';
+                if (asignadoEff > 0 && pagadoEff >= asignadoEff) d.estado = 'liquidado';
+                else if (pagadoEff > 0) d.estado = 'parcial';
+                else if (asignadoEff > 0) d.estado = 'pendiente';
+
+                var badge = document.getElementById('ag-estado-badge');
+                var mapa = {
+                    sin_meta:  ['Sin meta',  'bg-slate-200 text-slate-600'],
+                    pendiente: ['Pendiente', 'pb-bg-dorado'],
+                    parcial:   ['Parcial',   'pb-bg-turquesa'],
+                    liquidado: ['Liquidado', 'pb-bg-morado']
+                };
+                var info = mapa[d.estado] || mapa.sin_meta;
+                badge.textContent = info[0];
+                badge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full ' + info[1];
+
+                var btnLiq = document.getElementById('ag-btn-liquidar');
+                btnLiq.classList.toggle('hidden', !(agSaldoActual > 0));
+
+                if (!d.abonos || d.abonos.length === 0) {
+                    lista.innerHTML = '<div class="text-center py-3 text-slate-400 bg-slate-50 rounded-lg">Sin pagos de aguinaldo en ' + anio + '</div>';
+                } else {
+                    lista.innerHTML = d.abonos.map(function(a) {
+                        return '<div class="flex items-center justify-between bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">' +
+                            '<div><div class="font-bold text-slate-800">$' + a.monto_neto_fmt + ' <span class="font-normal text-slate-400">· ' + a.metodo_pago + '</span></div>' +
+                            '<div class="text-[11px] text-slate-500">' + a.fecha_pago_fmt + (a.nota ? ' — ' + a.nota : '') + '</div></div>' +
+                            '<button type="button" onclick="reversarPagoAguinaldo(' + a.id + ', \'' + a.monto_neto_fmt + '\', ' + anio + ', \'modal\')" class="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-red-50 hover:bg-red-100 text-red-600 text-[11px] font-bold transition" title="Reversar pago de aguinaldo"><i class="fa-solid fa-rotate-left"></i> Reversar</button>' +
+                            '</div>';
+                    }).join('');
+                }
+            })
+            .catch(function(){ lista.innerHTML = '<div class="text-red-600">Error de conexión</div>'; });
+    };
+
+    window.guardarMetaAguinaldo = function() {
+        var fd = new FormData();
+        fd.append('csrf_token', AG_CSRF);
+        fd.append('action', 'guardar_meta');
+        fd.append('empleado_id', agEmpId);
+        fd.append('anio', document.getElementById('ag-anio').value);
+        fd.append('monto_asignado', document.getElementById('ag-meta-monto').value || '0');
+        fetch('aguinaldo_api.php', { method: 'POST', body: fd })
+            .then(function(r){ return r.json(); })
+            .then(function(d){
+                if (d.ok) { agHuboCambio = true; cargarResumenAguinaldo(); }
+                else alert('Error: ' + (d.error || 'No se pudo guardar la meta'));
+            });
+    };
+
+        window.reversarPagoAguinaldo = function(pagoId, montoFmt, anio, origen) {
+        var motivo = prompt('¿Deseas REVERSAR el pago de aguinaldo de $' + montoFmt + ' (' + anio + ')?\n\nEscribe el motivo de la reversa (quedará en auditoría):');
+        if (motivo === null) return;
+        motivo = motivo.trim();
+        if (!motivo) {
+            alert('Debes escribir un motivo para reversar el pago.');
+            return;
+        }
+        var fd = new FormData();
+        fd.append('csrf_token', AG_CSRF);
+        fd.append('action', 'reversar_pago');
+        fd.append('empleado_id', agEmpId || 1);
+        fd.append('anio', anio || document.getElementById('ag-anio').value);
+        fd.append('pago_id', pagoId);
+        fd.append('motivo', motivo);
+
+        fetch('aguinaldo_api.php', { method: 'POST', body: fd })
+            .then(function(r){ return r.json(); })
+            .then(function(d){
+                if (d.ok) {
+                    agHuboCambio = true;
+                    if (origen === 'modal') {
+                        cargarResumenAguinaldo();
+                    } else {
+                        window.location.reload();
+                    }
+                } else {
+                    alert('Error: ' + (d.error || 'No se pudo reversar'));
+                }
+            })
+            .catch(function(){ alert('Error de conexión'); });
+    };
+
+    window.registrarPagoAguinaldo = function(e) {
+        e.preventDefault();
+        var btn = document.getElementById('ag-btn-guardar-pago');
+        btn.disabled = true;
+        var fd = new FormData();
+        fd.append('csrf_token', AG_CSRF);
+        fd.append('action', 'registrar_pago');
+        fd.append('empleado_id', agEmpId);
+        fd.append('anio', document.getElementById('ag-anio').value);
+        fd.append('monto_neto', document.getElementById('ag-pago-monto').value);
+        fd.append('fecha_pago', document.getElementById('ag-pago-fecha').value);
+        fd.append('metodo_pago', document.getElementById('ag-pago-metodo').value);
+        fd.append('nota', document.getElementById('ag-pago-nota').value);
+
+        fetch('aguinaldo_api.php', { method: 'POST', body: fd })
+            .then(function(r){ return r.json(); })
+            .then(function(d){
+                btn.disabled = false;
+                if (d.ok) {
+                    document.getElementById('ag-pago-monto').value = '';
+                    document.getElementById('ag-pago-nota').value = '';
+                    agHuboCambio = true;
+                    cargarResumenAguinaldo();
+                } else {
+                    alert('Error: ' + (d.error || 'No se pudo registrar'));
+                }
+            })
+            .catch(function(){ btn.disabled = false; alert('Error de conexión'); });
+    };
+    window.toggleSeccionAguinaldo = function(forzarAbrir) {
+        var panel = document.getElementById('ag-panel-colapsable');
+        var ico   = document.getElementById('ico-toggle-aguinaldo');
+        var txt   = document.getElementById('txt-toggle-aguinaldo');
+        if (!panel) return;
+        var abrir = (forzarAbrir === true) ? true : panel.classList.contains('hidden');
+        panel.classList.toggle('hidden', !abrir);
+        if (ico) ico.className = 'fa-solid ' + (abrir ? 'fa-chevron-up' : 'fa-chevron-down') + ' text-[10px]';
+        if (txt) txt.textContent = abrir ? 'Ocultar' : 'Mostrar';
+    };
+
+    if (sessionStorage.getItem('ag_reopen') === '1') {
+        sessionStorage.removeItem('ag_reopen');
+        toggleSeccionAguinaldo(true);
+    }
+})();
 </script>

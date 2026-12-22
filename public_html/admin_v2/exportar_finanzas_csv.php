@@ -76,7 +76,7 @@ $gastos_op = floatval($r['t']); $num_op = intval($r['n']);
 csv_row($out, ['Gastos operativos', number_format($gastos_op, 2, '.', '') . ' (' . $num_op . ' movs)']);
 
 // ─── Salarios ─────────────────────────────────────────────
-$stmt = $conexion->prepare("SELECT COALESCE(SUM(monto_neto),0) AS t, COUNT(*) AS n FROM empleado_pagos WHERE fecha_pago BETWEEN ? AND ?");
+$stmt = $conexion->prepare("SELECT COALESCE(SUM(monto_neto),0) AS t, COUNT(*) AS n FROM empleado_pagos WHERE deleted_at IS NULL AND fecha_pago BETWEEN ? AND ?");
 $stmt->bind_param('ss', $desde, $hasta); $stmt->execute();
 $r = $stmt->get_result()->fetch_assoc(); $stmt->close();
 $salarios = floatval($r['t']); $num_sal = intval($r['n']);
