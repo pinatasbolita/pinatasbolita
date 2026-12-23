@@ -101,6 +101,7 @@ $menu_items = [
     ['pedidos',     'Pedidos',     'fa-box-open',      $roles_map['pedidos']],
     ['ventas',     'Ventas',     'fa-cart-shopping', $roles_map['ventas']],
     ['inventario', 'Inventario', 'fa-boxes-stacked', $roles_map['inventario']],
+    ['balance_inventario', 'Balance Diario', 'fa-scale-balanced', $roles_map['balance_inventario']],
     ['materiales', 'Materiales', 'fa-cubes-stacked', $roles_map['materiales']],
     ['produccion', 'Producción', 'fa-hammer',        $roles_map['produccion']],
     ['clientes',   'Clientes',   'fa-address-book',  $roles_map['clientes']],
@@ -156,7 +157,7 @@ $menu_analisis = [
                     <i class="fa-solid fa-bars"></i>
                 </button>
                 <h1 class="text-base lg:text-lg font-bold pb-title capitalize">
-                    <?= htmlspecialchars(['inicio' => 'Panel de control', 'pedidos' => 'Pedidos', 'ventas' => 'Ventas', 'inventario' => 'Inventario', 'materiales' => 'Materiales', 'produccion' => 'Producción', 'clientes' => 'Clientes', 'pagos_clientes' => 'Ingresos', 'empleados' => 'Empleados', 'reportes' => 'Reportes', 'compras' => 'Compras', 'gastos_operativos' => 'Gastos Operativos', 'auditoria' => 'Auditoría', 'configuracion' => 'Configuración', 'distribuidores' => 'Distribuidores'][$modulo] ?? ucfirst($modulo)) ?>
+                    <?= htmlspecialchars(['inicio' => 'Panel de control', 'pedidos' => 'Pedidos', 'ventas' => 'Ventas', 'inventario' => 'Inventario', 'balance_inventario' => 'Balance Diario de Inventario', 'materiales' => 'Materiales', 'produccion' => 'Producción', 'clientes' => 'Clientes', 'pagos_clientes' => 'Ingresos', 'empleados' => 'Empleados', 'reportes' => 'Reportes', 'compras' => 'Compras', 'gastos_operativos' => 'Gastos Operativos', 'auditoria' => 'Auditoría', 'configuracion' => 'Configuración', 'distribuidores' => 'Distribuidores'][$modulo] ?? ucfirst($modulo)) ?>
                 </h1>
             </div>
 
