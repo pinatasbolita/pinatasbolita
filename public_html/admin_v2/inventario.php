@@ -51,6 +51,7 @@ if ($cat_id > 0) {
 if ($stock_estado === 'sin')          $where[] = "p.cantidad_disponible = 0";
 elseif ($stock_estado === 'critico')  $where[] = "p.cantidad_disponible BETWEEN 1 AND 2";
 elseif ($stock_estado === 'ok')       $where[] = "p.cantidad_disponible > 2";
+elseif ($stock_estado === 'sin_prod') $where[] = "p.cantidad_disponible = 0 AND p.bajo_pedido = 0 AND NOT EXISTS (SELECT 1 FROM produccion_asignaciones pa WHERE pa.producto_id = p.id AND pa.deleted_at IS NULL AND pa.estatus = 'Pendiente')";
 
 if ($visible === '1')       $where[] = "p.visible = 1";
 elseif ($visible === '0')   $where[] = "p.visible = 0";
@@ -86,7 +87,14 @@ $sql = "
        WHERE pc.producto_id = p.id) AS categorias_texto,
       (SELECT GROUP_CONCAT(pc.categoria_id SEPARATOR ',')
        FROM producto_categoria pc
-       WHERE pc.producto_id = p.id) AS categorias_ids
+       WHERE pc.producto_id = p.id) AS categorias_ids,
+      (SELECT COALESCE(SUM(pa.cantidad), 0)
+       FROM produccion_asignaciones pa
+       WHERE pa.producto_id = p.id AND pa.deleted_at IS NULL AND pa.estatus = 'Pendiente') AS en_produccion,
+      (SELECT GROUP_CONCAT(CONCAT(COALESCE(u.nombre, 'Sin asignar'), ': ', pa.cantidad) ORDER BY u.nombre SEPARATOR ', ')
+       FROM produccion_asignaciones pa
+       LEFT JOIN usuarios u ON pa.usuario_id = u.id
+       WHERE pa.producto_id = p.id AND pa.deleted_at IS NULL AND pa.estatus = 'Pendiente') AS en_produccion_detalle
     FROM productos p
     $where_sql
     ORDER BY p.nombre ASC
@@ -358,6 +366,7 @@ $error = $_GET['error'] ?? '';
                 <option value="ok" <?= $stock_estado === 'ok' ? 'selected' : '' ?>>Con stock (&gt;5)</option>
                 <option value="critico" <?= $stock_estado === 'critico' ? 'selected' : '' ?>>Crítico (1-5)</option>
                 <option value="sin" <?= $stock_estado === 'sin' ? 'selected' : '' ?>>Sin stock (0)</option>
+                <option value="sin_prod" <?= $stock_estado === 'sin_prod' ? 'selected' : '' ?>>Sin stock y sin prod.</option>
             </select>
         </div>
     </div>
@@ -392,6 +401,7 @@ $error = $_GET['error'] ?? '';
                     <th class="px-3 py-3 hidden md:table-cell">Categorías</th>
                     <th class="px-3 py-3 text-right hidden sm:table-cell">Precio</th>
                     <th class="px-3 py-3 text-center">Stock</th>
+                    <th class="px-3 py-3 text-center">En Prod.</th>
                     <th class="px-3 py-3 text-center hidden sm:table-cell">Web</th>
                     <th class="px-3 py-3 text-right">Acciones</th>
                 </tr>
@@ -444,6 +454,18 @@ $error = $_GET['error'] ?? '';
                                 <button type="button" onclick='abrirModalStock(<?= intval($p["id"]) ?>, <?= htmlspecialchars(json_encode($p["nombre"]), ENT_QUOTES) ?>, <?= intval($p["cantidad_disponible"]) ?>)' class="inline-flex w-6 h-6 items-center justify-center rounded-md bg-slate-100 hover:bg-emerald-100 text-slate-500 hover:text-emerald-600 transition ml-1" title="Cambiar stock"><i class="fa-solid fa-pen text-[10px]"></i></button>
                                 <button type="button" onclick='toggleBajoPedido(<?= intval($p["id"]) ?>, <?= (int)$p["bajo_pedido"] ?>)' class="inline-flex w-6 h-6 items-center justify-center rounded-md <?= ((int)$p['bajo_pedido'] === 1) ? 'bg-amber-100 text-amber-700 hover:bg-amber-200' : 'bg-slate-100 hover:bg-amber-100 text-slate-500 hover:text-amber-600' ?> transition ml-1" title="<?= ((int)$p['bajo_pedido'] === 1) ? 'Bajo pedido (click para quitar)' : 'Marcar como bajo pedido' ?>"><i class="fa-solid fa-tag text-[10px]"></i></button>
                             </td>
+                            <td class="px-3 py-2 text-center">
+                                <?php $en_prod = intval($p['en_produccion'] ?? 0); ?>
+                                <?php if ($en_prod > 0): ?>
+                                    <a href="index.php?modulo=produccion&buscar=<?= urlencode($p['nombre']) ?>"
+                                       class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-black num bg-purple-100 text-purple-700 hover:bg-purple-200 transition"
+                                       title="<?= htmlspecialchars('En taller: ' . ($p['en_produccion_detalle'] ?? '')) ?>">
+                                        <i class="fa-solid fa-hammer text-[10px]"></i> <?= $en_prod ?>
+                                    </a>
+                                <?php else: ?>
+                                    <span class="text-xs text-slate-300">—</span>
+                                <?php endif; ?>
+                            </td>
                             <td class="px-3 py-2 text-center hidden sm:table-cell">
                                 <?php if ((int)$p['visible'] === 1): ?>
                                     <span class="text-emerald-500" title="Visible en web"><i class="fa-solid fa-circle-check"></i></span>
@@ -478,7 +500,7 @@ $error = $_GET['error'] ?? '';
                     <?php endwhile; ?>
                 <?php else: ?>
                     <tr>
-                        <td colspan="7" class="px-4 py-12 text-center text-slate-400">
+                        <td colspan="8" class="px-4 py-12 text-center text-slate-400">
                             <i class="fa-solid fa-inbox text-3xl mb-2 block"></i>
                             No hay modelos que coincidan con los filtros.
                         </td>
