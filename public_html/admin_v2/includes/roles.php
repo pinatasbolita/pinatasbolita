@@ -9,6 +9,7 @@ return [
     'ventas'        => ['superadmin', 'admin'],
     'pedidos'       => ['superadmin', 'admin'],
     'inventario'    => ['superadmin', 'admin', 'inventario'],
+    'balance_inventario' => ['superadmin', 'admin', 'inventario'],
     'materiales'    => ['superadmin', 'admin', 'inventario'],
     'produccion'    => ['superadmin', 'admin', 'armador'],
     'clientes'      => ['superadmin', 'admin'],

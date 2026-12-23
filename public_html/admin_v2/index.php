@@ -180,6 +180,8 @@ include __DIR__ . '/includes/header.php';
     <?php include __DIR__ . '/reportes.php'; ?>
 <?php elseif ($modulo === 'inventario'): ?>
     <?php include __DIR__ . '/inventario.php'; ?>
+    <?php elseif ($modulo === 'balance_inventario'): ?>
+    <?php include __DIR__ . '/balance_inventario.php'; ?>
 <?php elseif ($modulo === 'ventas'): ?>
     <?php include __DIR__ . '/ventas.php'; ?>
 <?php elseif ($modulo === 'distribuidores'): ?>
