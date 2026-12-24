@@ -1411,7 +1411,7 @@ $stmt->close();
 
 <!-- Header -->
 <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-5">
-    <div>
+    <div class="pb-no-print"><div>
         <h2 class="text-xl font-black text-slate-900 flex items-center gap-2">
             <i class="fa-solid fa-chart-line text-slate-500"></i>
             Reportes
@@ -1419,12 +1419,15 @@ $stmt->close();
         <p class="text-xs text-slate-500 mt-0.5">
             Período: <strong class="text-slate-700"><?= htmlspecialchars($rango_label_actual) ?></strong>
         </p>
-    </div>
+    </div></div>
     <style>
 @media print {
-    aside, nav, .pb-no-print, button, a[href*="exportar_"] { display: none !important; }
-    main, .pb-print-area { width: 100% !important; max-width: 100% !important; margin: 0 !important; padding: 0 !important; }
-    .pb-print-header { display: flex !important; }
+    @page { margin: 8mm; }
+    header, aside, nav, form, #tabs-scroll, .pb-no-print, button, a[href*="exportar_"] { display: none !important; }
+    body, main, .pb-print-area { width: 100% !important; max-width: 100% !important; margin: 0 !important; padding: 0 !important; background: #fff !important; }
+    .pb-print-header { display: flex !important; width: 100% !important; margin-bottom: 10px !important; padding-bottom: 8px !important; }
+    .grid { gap: 8px !important; margin-bottom: 10px !important; }
+    .rounded-2xl { padding: 10px 12px !important; break-inside: avoid; page-break-inside: avoid; box-shadow: none !important; }
     .shadow-sm, .shadow { box-shadow: none !important; }
 }
 </style>
@@ -1436,6 +1439,7 @@ $stmt->close();
     <div class="text-right text-[11px] text-slate-500">
         <div>Impreso: <?= date('d/m/Y H:i') ?></div>
         <div>Sección: <?= htmlspecialchars(strtoupper($seccion)) ?></div>
+        <div>Mercado: <?= $mercado === 'nacional' ? 'Solo Nacional' : ($mercado === 'exportacion' ? 'Solo Exportación' : 'Todos') ?></div>
     </div>
 </div>
 <div class="pb-no-print flex items-center gap-2.5 shrink-0">
@@ -1447,7 +1451,7 @@ $stmt->close();
             <i class="fa-solid fa-print"></i>
             <span>Imprimir / PDF</span>
         </button>
-        <a href="exportar_reporte_csv.php?seccion=<?= urlencode($seccion) ?>&desde=<?= urlencode($fecha_inicio) ?>&hasta=<?= urlencode($fecha_fin) ?>"
+        <a href="exportar_reporte_csv.php?seccion=<?= urlencode($seccion) ?>&desde=<?= urlencode($fecha_inicio) ?>&hasta=<?= urlencode($fecha_fin) ?>&mercado=<?= urlencode($mercado) ?>"
        class="shrink-0 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 transition shadow-sm whitespace-nowrap">
         <i class="fa-solid fa-file-csv"></i> Exportar CSV
     </a>
@@ -1455,7 +1459,7 @@ $stmt->close();
 </div>
 
 <!-- Filtros de rango -->
-<form method="GET" action="index.php" class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 mb-5">
+<form method="GET" action="index.php" class="pb-no-print bg-white p-4 rounded-2xl shadow-sm border border-slate-200 mb-5">
     <input type="hidden" name="modulo" value="reportes">
     <input type="hidden" name="seccion" value="<?= htmlspecialchars($seccion) ?>">
     <input type="hidden" name="rango" id="filtro-rango" value="<?= htmlspecialchars($rango) ?>">
@@ -1528,7 +1532,7 @@ $stmt->close();
 </form>
 
 <!-- Tabs de sección y Exportar CSV -->
-<div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 mb-5">
+<div class="pb-no-print flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 mb-5">
     <div id="tabs-scroll" class="flex flex-wrap items-center gap-2 bg-white p-2 rounded-2xl shadow-sm border border-slate-200 flex-1 min-w-0">
         <?php $_act = ($seccion === 'resumen'); ?>
         <a data-activo="<?= $_act ? '1' : '0' ?>" href="index.php?modulo=reportes&seccion=resumen&rango=<?= urlencode($rango) ?><?= $mercado_qs ?><?= $rango === 'custom' ? '&desde=' . urlencode($fecha_inicio) . '&hasta=' . urlencode($fecha_fin) : '' ?>"
