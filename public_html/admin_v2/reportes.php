@@ -1118,14 +1118,33 @@ $row = $r->fetch_assoc();
 $kpi_por_cliente['total_ventas']  = floatval($row['ventas']);
 $kpi_por_cliente['num_clientes']  = intval($row['clientes']);
 
+// Pagos aplicados a folios vigentes del sistema (no mezclar con pagos de otro sistema / sin folio)
 $r = $conexion->query("
-    SELECT COALESCE(SUM(monto), 0) AS cobrado
-    FROM pagos_recibidos
-    WHERE deleted_at IS NULL
+    SELECT COALESCE(SUM(p.monto), 0) AS cobrado
+    FROM pagos_recibidos p
+    INNER JOIN ventas v ON v.id = p.venta_id
+    WHERE p.deleted_at IS NULL
 ");
 $kpi_por_cliente['total_cobrado'] = floatval($r->fetch_assoc()['cobrado']);
 
-$kpi_por_cliente['saldo'] = $kpi_por_cliente['total_ventas'] - $kpi_por_cliente['total_cobrado'];
+$rSin = $conexion->query("
+    SELECT COALESCE(SUM(p.monto), 0) AS sin_folio
+    FROM pagos_recibidos p
+    LEFT JOIN ventas v ON v.id = p.venta_id
+    WHERE p.deleted_at IS NULL AND (p.venta_id IS NULL OR p.venta_id = 0 OR v.id IS NULL)
+");
+$kpi_por_cliente['pagos_sin_folio'] = floatval($rSin->fetch_assoc()['sin_folio']);
+
+// Saldo real folio por folio (idéntico al módulo de Ventas y Aging)
+$rSal = $conexion->query("
+    SELECT COALESCE(SUM(saldo_folio), 0) AS saldo_real FROM (
+        SELECT GREATEST(0, v.precio_de_venta - COALESCE(SUM(p.monto), 0)) AS saldo_folio
+        FROM ventas v
+        LEFT JOIN pagos_recibidos p ON p.venta_id = v.id AND p.deleted_at IS NULL
+        GROUP BY v.id, v.precio_de_venta
+    ) t
+");
+$kpi_por_cliente['saldo'] = floatval($rSal->fetch_assoc()['saldo_real']);
 $kpi_por_cliente['pct_cobrado'] = $kpi_por_cliente['total_ventas'] > 0
     ? round(($kpi_por_cliente['total_cobrado'] / $kpi_por_cliente['total_ventas']) * 100, 1)
     : 0;
@@ -1174,9 +1193,22 @@ $stmt = $conexion->prepare("
         (SELECT COALESCE(SUM(v.precio_de_venta), 0) FROM ventas v
          WHERE v.cliente_id = c.id) AS total_ventas,
         (SELECT COUNT(*) FROM pagos_recibidos p
-         WHERE p.cliente_id = c.id AND p.deleted_at IS NULL) AS num_pagos,
+         INNER JOIN ventas v ON v.id = p.venta_id
+         WHERE v.cliente_id = c.id AND p.deleted_at IS NULL) AS num_pagos,
         (SELECT COALESCE(SUM(p.monto), 0) FROM pagos_recibidos p
-         WHERE p.cliente_id = c.id AND p.deleted_at IS NULL) AS total_pagos
+         INNER JOIN ventas v ON v.id = p.venta_id
+         WHERE v.cliente_id = c.id AND p.deleted_at IS NULL) AS total_pagos,
+        (SELECT COALESCE(SUM(p.monto), 0) FROM pagos_recibidos p
+         LEFT JOIN ventas v ON v.id = p.venta_id
+         WHERE p.cliente_id = c.id AND p.deleted_at IS NULL
+           AND (p.venta_id IS NULL OR p.venta_id = 0 OR v.id IS NULL)) AS pagos_sin_folio,
+        (SELECT COALESCE(SUM(sf.saldo_folio), 0) FROM (
+            SELECT v.id, GREATEST(0, v.precio_de_venta - COALESCE(SUM(p.monto), 0)) AS saldo_folio
+            FROM ventas v
+            LEFT JOIN pagos_recibidos p ON p.venta_id = v.id AND p.deleted_at IS NULL
+            WHERE v.cliente_id = c.id
+            GROUP BY v.id, v.precio_de_venta
+        ) sf) AS saldo_real
     FROM clientes c
     WHERE c.deleted_at IS NULL
     ORDER BY total_ventas DESC, c.nombre_negocio ASC
@@ -1184,22 +1216,23 @@ $stmt = $conexion->prepare("
 $stmt->execute();
 $res = $stmt->get_result();
 while ($row = $res->fetch_assoc()) {
-    $ventas = floatval($row['total_ventas']);
-    $pagos  = floatval($row['total_pagos']);
-    // Solo mostramos clientes con actividad en el período
-    if ($ventas <= 0 && $pagos <= 0) continue;
-    $saldo = $ventas - $pagos;
-    $pct = $ventas > 0 ? round(($pagos / $ventas) * 100, 1) : ($pagos > 0 ? 100 : 0);
+    $ventas    = floatval($row['total_ventas']);
+    $pagos     = floatval($row['total_pagos']);
+    $sin_folio = floatval($row['pagos_sin_folio']);
+    $saldo     = floatval($row['saldo_real']);
+    if ($ventas <= 0 && $pagos <= 0 && $sin_folio <= 0) continue;
+    $pct = $ventas > 0 ? round(($pagos / $ventas) * 100, 1) : 0;
     $clientes_cxc[] = [
-        'id'            => intval($row['id']),
-        'nombre'        => $row['nombre_negocio'],
-        'tipo'          => $row['tipo_cliente'],
-        'num_ventas'    => intval($row['num_ventas']),
-        'total_ventas'  => $ventas,
-        'num_pagos'     => intval($row['num_pagos']),
-        'total_pagos'   => $pagos,
-        'saldo'         => $saldo,
-        'pct_cobrado'   => $pct,
+        'id'              => intval($row['id']),
+        'nombre'          => $row['nombre_negocio'],
+        'tipo'            => $row['tipo_cliente'],
+        'num_ventas'      => intval($row['num_ventas']),
+        'total_ventas'    => $ventas,
+        'num_pagos'       => intval($row['num_pagos']),
+        'total_pagos'     => $pagos,
+        'pagos_sin_folio' => $sin_folio,
+        'saldo'           => $saldo,
+        'pct_cobrado'     => $pct,
     ];
 }
 $stmt->close();
