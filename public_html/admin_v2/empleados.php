@@ -386,7 +386,17 @@ $dias_es = [
 
 <!-- Tabla -->
 <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden mb-5">
-    <div id="seccion-salarios" class="mt-6 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+    <style id="pb-salarios-fiusha-style">
+#seccion-salarios { background-color: #ffffff; border-color: #e2e8f0 !important; }
+#seccion-salarios > .cursor-pointer { background-color: #ffffff !important; color: inherit; }
+#seccion-salarios > .cursor-pointer h3,
+#seccion-salarios > .cursor-pointer h3 i { color: #d90d98 !important; }
+#seccion-salarios > .cursor-pointer p { color: #64748b !important; opacity: 1; }
+#btn-toggle-salarios { background-color: #6a0973 !important; color: #ffffff !important; border: none !important; }
+#btn-ojito-salarios { background-color: #ffffff !important; color: #334155 !important; border: 1px solid #cbd5e1 !important; }
+#btn-ojito-salarios:hover { background-color: #f8fafc !important; }
+</style>
+<div id="seccion-salarios" class="mt-6 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
     <div class="p-5 flex flex-wrap items-center justify-between gap-4 cursor-pointer select-none" onclick="toggleSeccionSalarios()">
         <div>
             <h3 class="text-base font-black pb-text-morado flex items-center gap-2">
@@ -397,7 +407,7 @@ $dias_es = [
                 Salario semanal · Desglose diario (÷ 7) · Filtros y registro de pagos
             </p>
         </div>
-        <button type="button" id="btn-ojito-salarios" title="Ocultar o mostrar salarios" onclick="event.stopPropagation(); toggleOjitoSalarios();" class="no-print inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 text-xs font-bold transition"><i id="ico-ojito-salarios" class="fa-solid fa-eye text-[11px]"></i><span id="txt-ojito-salarios">Ocultar montos</span></button>
+        <button type="button" id="btn-ojito-salarios" title="Ocultar o mostrar salarios" onclick="event.stopPropagation(); toggleOjitoSalarios();" class="no-print inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 text-xs font-bold transition"><i id="ico-ojito-salarios" class="fa-solid fa-eye text-[11px]"></i><span id="txt-ojito-salarios">Mostrar montos</span></button>
         <button type="button" id="btn-toggle-salarios" class="no-print inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg pb-btn-morado text-xs font-bold transition">
             <i id="ico-toggle-salarios" class="fa-solid fa-chevron-down text-[10px]"></i>
             <span id="txt-toggle-salarios">Mostrar</span>
@@ -2413,20 +2423,31 @@ $total_aguinaldo_saldo  = 0.0;
         });
         var ico = document.getElementById('ico-ojito-salarios');
         var txt = document.getElementById('txt-ojito-salarios');
-        if (ico) ico.className = ocultar ? 'fa-solid fa-eye-slash text-[11px]' : 'fa-solid fa-eye text-[11px]';
+        if (ico) ico.className = ocultar ? 'fa-solid fa-eye text-[11px]' : 'fa-solid fa-eye-slash text-[11px]';
         if (txt) txt.textContent = ocultar ? 'Mostrar montos' : 'Ocultar montos';
     }
     window.toggleOjitoSalarios = function(forzarOcultar) {
-        var actual = false;
-        try { actual = localStorage.getItem(KEY) === '1'; } catch (e) {}
+        var actual = true;
+        try {
+            var saved = localStorage.getItem(KEY);
+            actual = (saved === null) ? true : (saved === '1');
+        } catch (e) {}
         var sig = (typeof forzarOcultar === 'boolean') ? forzarOcultar : !actual;
         try { localStorage.setItem(KEY, sig ? '1' : '0'); } catch (e) {}
         aplicarOjito(sig);
     };
-    document.addEventListener('DOMContentLoaded', function() {
+    function init() {
+        var ocultar = true;
         try {
-            if (localStorage.getItem(KEY) === '1') aplicarOjito(true);
+            var saved = localStorage.getItem(KEY);
+            ocultar = (saved === null) ? true : (saved === '1');
         } catch (e) {}
-    });
+        aplicarOjito(ocultar);
+    }
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+    } else {
+        init();
+    }
 })();
 </script>
