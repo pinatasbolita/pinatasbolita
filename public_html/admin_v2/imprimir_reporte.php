@@ -27,7 +27,7 @@ foreach($todos as $p) {
 <div><button onclick="window.close()" class="bg-slate-700 px-4 py-2 rounded mr-2">Cerrar</button>
 <button onclick="window.print()" class="bg-emerald-500 px-4 py-2 rounded">Imprimir / PDF</button></div></div>
 <div class="h-20"></div>
-<h1 class="text-xl font-bold mb-4">Análisis ABC - Top Ventas</h1>
+<div style="display:flex; align-items:center; gap:14px; border-bottom:2px solid #6a0973; padding-bottom:10px; margin-bottom:16px;"><img src="../logo-pinatas-bolita-final.png" alt="Piñatas Bolita" style="height:44px; width:auto; object-fit:contain;"><div><h1 class="text-xl font-bold" style="color:#6a0973; margin:0;">Análisis ABC - Top Ventas</h1><div class="text-xs text-slate-500">Piñatas Bolita · <?= date("d/m/Y H:i") ?></div></div></div>
 <table class="w-full text-left text-sm"><thead><tr class="bg-gray-100 font-bold"><th class="p-2">Modelo</th><th class="p-2 text-center">Vendidos</th><th class="p-2 text-center">Producir</th></tr></thead><tbody>
 <?php foreach($top as $p): ?>
 <tr class="border-b"><td class="p-2"><?= htmlspecialchars($p["nombre"]) ?></td><td class="p-2 text-center font-bold text-emerald-600"><?= $p["vendidos"] ?></td><td class="p-2 text-center"><span class="bg-emerald-100 px-2 py-1 rounded font-bold"><?= $p["lote"] ?> pzas</span></td></tr>

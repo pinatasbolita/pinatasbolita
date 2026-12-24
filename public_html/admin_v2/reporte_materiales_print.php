@@ -34,11 +34,14 @@ tr:nth-child(even) { background: #f8fafc; }
 </style>
 </head>
 <body>
-<div class="header-flex">
+<div class="header-flex" style="align-items:center;">
+<div style="display:flex; align-items:center; gap:14px;">
+<img src="../logo-pinatas-bolita-final.png" alt="Piñatas Bolita" style="height:44px; width:auto; object-fit:contain;">
 <div>
-<h1>Materiales para comprar</h1>
+<h1 style="margin:0; color:#6a0973;">Materiales para comprar</h1>
 <div class="meta">
 Piñatas Bolita · <?= date("d/m/Y H:i") ?> · <?= $total ?> material<?= $total === 1 ? "" : "es" ?> (agotados, urgentes o marcados)
+</div>
 </div>
 </div>
 <div class="no-print">

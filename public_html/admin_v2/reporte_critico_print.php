@@ -37,10 +37,10 @@ tr:nth-child(even) { background: #f8fafc; }
 <button onclick="window.print()">🖨️ Imprimir</button>
 </div>
 
-<h1>Modelos con stock crítico (0-2)</h1>
-<div class="meta">
+<div style="display:flex; align-items:center; gap:14px; border-bottom:2px solid #6a0973; padding-bottom:10px; margin-bottom:14px;"><img src="../logo-pinatas-bolita-final.png" alt="Piñatas Bolita" style="height:44px; width:auto; object-fit:contain;"><div><h1 style="margin:0; color:#6a0973;">Modelos con stock crítico (0-2)</h1>
+<div class="meta" style="margin-top:2px;">
 Piñatas Bolita · <?= date("d/m/Y H:i") ?> · <?= $total ?> modelo<?= $total === 1 ? "" : "s" ?> requieren producción
-</div>
+</div></div></div>
 
 <table>
 <thead>

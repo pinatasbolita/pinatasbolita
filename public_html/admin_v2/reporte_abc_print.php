@@ -316,11 +316,14 @@ $segmentoColor = [
 
 <div class="container">
 
-    <div class="header">
-        <div>
-            <h1>Reporte de Análisis ABC</h1>
-            <div class="subtitle">Sugerencia de producción — Piñatas Bolita</div>
+    <div class="header" style="align-items:center; gap:16px;">
+        <div style="display:flex; align-items:flex-start; gap:14px; flex:1; min-width:0;">
+            <img src="../logo-pinatas-bolita-final.png" alt="Piñatas Bolita" style="height:52px; width:auto; object-fit:contain; flex-shrink:0; margin-top:2px;">
+            <div style="min-width:0;">
+                <h1>Reporte de Análisis ABC</h1>
+                <div class="subtitle">Sugerencia de producción — Piñatas Bolita</div>
             <p class="text-xs text-slate-500 mt-2"><strong>¿Qué es el Análisis ABC?</strong> Clasifica los productos según su rotación de ventas: <strong>A</strong> (Productos Estrella, alta rotación), <strong>B</strong> (Rotación Media) y <strong>C</strong> (Cola, baja rotación), para asegurar que el inventario cubra la demanda.</p>
+            </div>
         </div>
         <div class="meta">
             <strong>Generado:</strong> <?= $fecha ?><br>

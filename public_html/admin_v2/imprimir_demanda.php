@@ -184,7 +184,7 @@ $labels_mercado = ['' => 'Todos', 'local' => 'Local', 'foraneo' => 'Exportación
 
     <div class="header">
         <div class="header-left">
-            <img src="https://www.pinatasbolita.com/Logo%20Pi%C3%B1atas%20Bolita_A.png" alt="Piñatas Bolita" onerror="this.style.display='none'">
+            <img src="../logo-pinatas-bolita-final.png" alt="Piñatas Bolita" onerror="this.style.display='none'">
             <div>
                 <h1 class="title">Reporte de Demanda por Personaje</h1>
                 <p class="subtitle">
