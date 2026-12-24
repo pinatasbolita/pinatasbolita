@@ -62,7 +62,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     if ($monto <= 0 || $monto > ($saldo_folio + 0.009)) {
                         $conexion->rollback();
                         $redir = ($volver_post === 'ventas')
-                            ? 'index.php?modulo=pagos_clientes&volver=ventas&venta_id=' . $venta_id . '&error=excede_saldo'
+                            ? 'index.php?modulo=ventas&venta_id=' . $venta_id . '&error=excede_saldo'
                             : 'index.php?modulo=pagos_clientes&error=excede_saldo';
                         header('Location: ' . $redir);
                         exit;
@@ -433,6 +433,7 @@ if (!function_exists('formatoMoneda')) {
 <div id="modal-registrar" class="hidden fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
         <form method="POST" action="index.php?modulo=pagos_clientes" class="p-6">
+            <input type="hidden" name="volver" id="pb-volver-post" value="<?= htmlspecialchars($_GET['volver'] ?? '') ?>">
             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf_token) ?>">
             <input type="hidden" name="accion" value="guardar">
             <input type="hidden" name="volver" value="<?= htmlspecialchars($_GET['volver'] ?? '') ?>">
@@ -527,6 +528,7 @@ if ($res_cob) {
 <div id="modal-editar" class="hidden fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
         <form method="POST" action="index.php?modulo=pagos_clientes" class="p-6">
+            <input type="hidden" name="volver" id="pb-volver-post" value="<?= htmlspecialchars($_GET['volver'] ?? '') ?>">
             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf_token) ?>">
             <input type="hidden" name="accion" value="editar">
             <input type="hidden" name="volver" value="<?= htmlspecialchars($_GET['volver'] ?? '') ?>">
@@ -663,6 +665,9 @@ document.addEventListener('keydown', function(e) {
 
     const cliente_id = params.get('cliente_id');
     const venta_id   = params.get('venta_id');
+    const volver     = params.get('volver');
+    const inpVolver  = document.getElementById('pb-volver-post');
+    if (inpVolver && volver) inpVolver.value = volver;
     const monto      = params.get('monto');
 
     const modal = document.getElementById('modal-registrar');
