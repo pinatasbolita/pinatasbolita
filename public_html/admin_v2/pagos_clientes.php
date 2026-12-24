@@ -17,93 +17,155 @@ $usuario_id  = intval($_SESSION['admin_id'] ?? 1);
 
 // ─── POST handler (guardar / editar / eliminar) ────────────
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    if (!isset($_POST['csrf_token']) || !hash_equals($csrf_token, $_POST['csrf_token'])) {
-        header('Location: index.php?modulo=pagos_clientes&error=csrf');
+    $volver_post = trim($_POST['volver'] ?? $_GET['volver'] ?? '');
+
+    $redir_prg = static function (string $url): void {
+        while (ob_get_level() > 0) {
+            @ob_end_clean();
+        }
+        if (!headers_sent()) {
+            header('Location: ' . $url, true, 303);
+            exit;
+        }
+        echo '<!doctype html><meta charset="utf-8"><script>window.location.replace('
+            . json_encode($url, JSON_UNESCAPED_SLASHES)
+            . ');</script>';
         exit;
+    };
+
+    if (!isset($_POST['csrf_token']) || !hash_equals($csrf_token, $_POST['csrf_token'])) {
+        $redir_prg($volver_post === 'ventas'
+            ? 'index.php?modulo=ventas&error=csrf'
+            : 'index.php?modulo=pagos_clientes&error=csrf');
     }
 
     $accion = $_POST['accion'] ?? '';
+
+    // Detectar columna de baja lógica en pagos_recibidos (ventas no usa deleted_at)
+    $pr_has_deleted_at = false;
+    $colRes = $conexion->query("SHOW COLUMNS FROM `pagos_recibidos` LIKE 'deleted_at'");
+    if ($colRes && $colRes->num_rows > 0) {
+        $pr_has_deleted_at = true;
+    }
+    $pr_activo_where = $pr_has_deleted_at ? ' AND deleted_at IS NULL' : '';
 
     if ($accion === 'guardar' || $accion === 'editar') {
         $id          = intval($_POST['id'] ?? 0);
         $cliente_id  = intval($_POST['cliente_id'] ?? 0);
         $venta_id    = intval($_POST['venta_id'] ?? 0);
-        $monto       = floatval(str_replace(',', '', $_POST['monto'] ?? '0'));
+        $monto       = round(floatval(str_replace(',', '', $_POST['monto'] ?? '0')), 2);
         $fecha_pago  = trim($_POST['fecha_pago'] ?? '');
         $metodo_pago = trim($_POST['metodo_pago'] ?? 'efectivo');
         $referencia  = trim($_POST['referencia'] ?? '');
         $nota        = trim($_POST['nota'] ?? '');
 
         $metodos_validos = ['efectivo','transferencia','cheque','tarjeta','otro'];
-        if (!in_array($metodo_pago, $metodos_validos, true)) $metodo_pago = 'otro';
+        if (!in_array($metodo_pago, $metodos_validos, true)) {
+            $metodo_pago = 'otro';
+        }
+
+        $destino_ok = ($volver_post === 'ventas')
+            ? 'index.php?modulo=ventas&ok=pago'
+            : 'index.php?modulo=pagos_clientes&ok=1';
 
         if ($cliente_id > 0 && $monto > 0 && $fecha_pago !== '') {
-            $venta_id_sql = $venta_id > 0 ? $venta_id : null;
+            $venta_id_sql   = $venta_id > 0 ? $venta_id : null;
+            $usuario_id_sql = isset($usuario_id) ? intval($usuario_id) : 0;
 
-            if ($accion === 'guardar') {
-                            if ($venta_id > 0) {
-                $conexion->begin_transaction();
-                try {
-                    $stV = $conexion->prepare("SELECT precio_de_venta FROM ventas WHERE id = ? AND deleted_at IS NULL FOR UPDATE");
-                    $stV->bind_param('i', $venta_id);
-                    $stV->execute();
-                    $rowV = $stV->get_result()->fetch_assoc();
-                    if (!$rowV) {
-                        $conexion->rollback();
-                        header('Location: index.php?modulo=pagos_clientes&error=venta_no_encontrada');
-                        exit;
+            $conexion->begin_transaction();
+            try {
+                if ($accion === 'guardar') {
+                    if ($venta_id > 0) {
+                        $stV = $conexion->prepare("SELECT precio_de_venta FROM ventas WHERE id = ? FOR UPDATE");
+                        if (!$stV) {
+                            throw new RuntimeException('Error preparando consulta de venta');
+                        }
+                        $stV->bind_param('i', $venta_id);
+                        $stV->execute();
+                        $rowV = $stV->get_result()->fetch_assoc();
+                        $stV->close();
+
+                        if (!$rowV) {
+                            $conexion->rollback();
+                            $redir_prg($volver_post === 'ventas'
+                                ? 'index.php?modulo=ventas&error=venta_no_encontrada'
+                                : 'index.php?modulo=pagos_clientes&error=venta_no_encontrada');
+                        }
+
+                        $total_folio = round(floatval($rowV['precio_de_venta']), 2);
+                        $sqlSum = "SELECT COALESCE(SUM(monto), 0) AS pagado FROM pagos_recibidos WHERE venta_id = ?" . $pr_activo_where;
+                        $stP = $conexion->prepare($sqlSum);
+                        if (!$stP) {
+                            throw new RuntimeException('Error preparando suma de pagos');
+                        }
+                        $stP->bind_param('i', $venta_id);
+                        $stP->execute();
+                        $pagado_folio = round(floatval($stP->get_result()->fetch_assoc()['pagado'] ?? 0), 2);
+                        $stP->close();
+
+                        $saldo_folio = round($total_folio - $pagado_folio, 2);
+                        if ($monto > ($saldo_folio + 0.009)) {
+                            $conexion->rollback();
+                            $redir_prg($volver_post === 'ventas'
+                                ? 'index.php?modulo=pagos_clientes&volver=ventas&nuevo=1&cliente_id=' . $cliente_id . '&venta_id=' . $venta_id . '&error=excede_saldo'
+                                : 'index.php?modulo=pagos_clientes&error=excede_saldo');
+                        }
                     }
-                    $total_folio  = round(floatval($rowV['precio_de_venta']), 2);
-                    $stP = $conexion->prepare("SELECT COALESCE(SUM(monto), 0) AS pagado FROM pagos_recibidos WHERE venta_id = ? AND deleted_at IS NULL");
-                    $stP->bind_param('i', $venta_id);
-                    $stP->execute();
-                    $pagado_folio = round(floatval($stP->get_result()->fetch_assoc()['pagado'] ?? 0), 2);
-                    $saldo_folio  = round($total_folio - $pagado_folio, 2);
-                    if ($monto <= 0 || $monto > ($saldo_folio + 0.009)) {
-                        $conexion->rollback();
-                        $redir = ($volver_post === 'ventas')
-                            ? 'index.php?modulo=pagos_clientes&volver=ventas&venta_id=' . $venta_id . '&error=excede_saldo'
-                            : 'index.php?modulo=pagos_clientes&error=excede_saldo';
-                        header('Location: ' . $redir);
-                        exit;
+
+                    $sql = "INSERT INTO pagos_recibidos (cliente_id, venta_id, monto, fecha_pago, metodo_pago, referencia, nota, usuario_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
+                    $stmt = $conexion->prepare($sql);
+                    if (!$stmt) {
+                        throw new RuntimeException('Error preparando INSERT de pago');
                     }
-                    $conexion->commit();
-                } catch (Throwable $e) {
-                    $conexion->rollback();
-                    throw $e;
+                    $stmt->bind_param('iidssssi', $cliente_id, $venta_id_sql, $monto, $fecha_pago, $metodo_pago, $referencia, $nota, $usuario_id_sql);
+                    $stmt->execute();
+                    $stmt->close();
+                } else {
+                    $sql = "UPDATE pagos_recibidos SET cliente_id=?, venta_id=?, monto=?, fecha_pago=?, metodo_pago=?, referencia=?, nota=? WHERE id=?" . $pr_activo_where;
+                    $stmt = $conexion->prepare($sql);
+                    if (!$stmt) {
+                        throw new RuntimeException('Error preparando UPDATE de pago');
+                    }
+                    $stmt->bind_param('iidssssi', $cliente_id, $venta_id_sql, $monto, $fecha_pago, $metodo_pago, $referencia, $nota, $id);
+                    $stmt->execute();
+                    $stmt->close();
                 }
+
+                $conexion->commit();
+            } catch (Throwable $e) {
+                $conexion->rollback();
+                error_log('[pagos_clientes PRG] ' . $e->getMessage());
+                $redir_prg($volver_post === 'ventas'
+                    ? 'index.php?modulo=ventas&error=validacion_pago'
+                    : 'index.php?modulo=pagos_clientes&error=validacion_pago');
             }
-                $sql = "INSERT INTO pagos_recibidos (cliente_id, venta_id, monto, fecha_pago, metodo_pago, referencia, nota, usuario_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
-                $stmt = $conexion->prepare($sql);
-                $stmt->bind_param('iidssssi', $cliente_id, $venta_id_sql, $monto, $fecha_pago, $metodo_pago, $referencia, $nota, $usuario_id);
-            } else {
-                $sql = "UPDATE pagos_recibidos SET cliente_id=?, venta_id=?, monto=?, fecha_pago=?, metodo_pago=?, referencia=?, nota=? WHERE id=? AND deleted_at IS NULL";
-                $stmt = $conexion->prepare($sql);
-                $stmt->bind_param('iidssssi', $cliente_id, $venta_id_sql, $monto, $fecha_pago, $metodo_pago, $referencia, $nota, $id);
-            }
-            $stmt->execute();
-            $stmt->close();
         }
-        $volver_post = trim($_POST['volver'] ?? '');
-        $destino = ($volver_post === 'ventas') ? 'index.php?modulo=ventas&ok=pago' : 'index.php?modulo=pagos_clientes&ok=1';
-        if (!headers_sent()) { header('Location: ' . $destino); }
-        exit;
+
+        $redir_prg($destino_ok);
     }
 
     if ($accion === 'eliminar') {
         $id = intval($_POST['id'] ?? 0);
-        if ($id > 0) {
-            $sql = "UPDATE pagos_recibidos SET deleted_at = NOW() WHERE id = ? AND deleted_at IS NULL";
-            $stmt = $conexion->prepare($sql);
-            $stmt->bind_param('i', $id);
-            $stmt->execute();
-            $stmt->close();
+        if ($id > 0 && $pr_has_deleted_at) {
+            $conexion->begin_transaction();
+            try {
+                $sql = "UPDATE pagos_recibidos SET deleted_at = NOW() WHERE id = ? AND deleted_at IS NULL";
+                $stmt = $conexion->prepare($sql);
+                if (!$stmt) {
+                    throw new RuntimeException('Error preparando baja de pago');
+                }
+                $stmt->bind_param('i', $id);
+                $stmt->execute();
+                $stmt->close();
+                $conexion->commit();
+            } catch (Throwable $e) {
+                $conexion->rollback();
+                error_log('[pagos_clientes delete] ' . $e->getMessage());
+            }
         }
-        header('Location: index.php?modulo=pagos_clientes&ok=1');
-        exit;
+        $redir_prg('index.php?modulo=pagos_clientes&ok=1');
     }
 }
-
 // ─── Filtros ────────────────────────────────────────────────
 $buscar       = trim($_GET['buscar'] ?? '');
 $fecha_desde  = trim($_GET['fecha_desde'] ?? '');
