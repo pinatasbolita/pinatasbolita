@@ -68,6 +68,57 @@ $rango_label = [
 ];
 $rango_label_actual = $rango_label[$rango] ?? 'Este mes';
 
+// ─── Período anterior automático (para comparativa MoM / WoW / YoY) ───
+switch ($rango) {
+    case 'hoy':
+        $prev_inicio = date('Y-m-d', strtotime($fecha_inicio . ' -1 day'));
+        $prev_fin    = $prev_inicio;
+        $prev_label  = 'vs. ayer';
+        break;
+    case 'semana':
+        $prev_inicio = date('Y-m-d', strtotime($fecha_inicio . ' -7 days'));
+        $prev_fin    = date('Y-m-d', strtotime($fecha_fin . ' -7 days'));
+        $prev_label  = 'vs. sem. ant.';
+        break;
+    case 'año':
+        $prev_inicio = date('Y-m-d', strtotime($fecha_inicio . ' -1 year'));
+        $prev_fin    = date('Y-m-d', strtotime($fecha_fin . ' -1 year'));
+        $prev_label  = 'vs. año ant.';
+        break;
+    case 'custom':
+        $dias_diff   = max(1, (int)round((strtotime($fecha_fin) - strtotime($fecha_inicio)) / 86400) + 1);
+        $prev_fin    = date('Y-m-d', strtotime($fecha_inicio . ' -1 day'));
+        $prev_inicio = date('Y-m-d', strtotime($prev_fin . ' -' . ($dias_diff - 1) . ' days'));
+        $prev_label  = 'vs. per. ant.';
+        break;
+    case 'mes':
+    default:
+        $prev_inicio = date('Y-m-01', strtotime($fecha_inicio . ' -1 month'));
+        $prev_fin    = date('Y-m-t', strtotime($prev_inicio));
+        $prev_label  = 'vs. mes ant.';
+        break;
+}
+
+if (!function_exists('renderDeltaBadge')) {
+    function renderDeltaBadge($actual, $anterior, $invertirColor = false, $etiqueta = '') {
+        $a = floatval($actual);
+        $b = floatval($anterior);
+        if ($b <= 0.001) {
+            return '<span class="text-[10px] font-semibold text-slate-400">Sin base ' . htmlspecialchars($etiqueta) . '</span>';
+        }
+        $pct = round((($a - $b) / $b) * 100, 1);
+        $subio = $pct > 0;
+        $igual = abs($pct) < 0.05;
+        if ($igual) {
+            return '<span class="text-[10px] font-bold text-slate-500 tabular-nums">= 0% ' . htmlspecialchars($etiqueta) . '</span>';
+        }
+        $esBueno = $invertirColor ? !$subio : $subio;
+        $color = $esBueno ? 'color:#0891b2;' : 'color:#d90d98;';
+        $flecha = $subio ? '▲ +' : '▼ ';
+        return '<span class="text-[10px] font-extrabold tabular-nums" style="' . $color . '">' . $flecha . number_format($pct, 1) . '% <span class="font-medium text-slate-400">' . htmlspecialchars($etiqueta) . '</span></span>';
+    }
+}
+
 // ─── KPIs de VENTAS ─────────────────────────────────────────
 $kpi_ventas = ['total' => 0, 'num' => 0, 'piezas' => 0, 'ticket' => 0];
 
@@ -865,6 +916,38 @@ $kpi_gastos['total'] = round($kpi_gastos['nomina']['total'])
                      + $ag_total_efectivo
                      + round($kpi_gastos['compras']['total'])
                      + round($kpi_gastos['operativos']['total']);
+// Total Gastos período anterior (para comparativa)
+$kpi_gastos_prev = ['nomina' => 0.0, 'aguinaldo' => 0.0, 'compras' => 0.0, 'operativos' => 0.0, 'total' => 0.0];
+$stGP = $conexion->prepare("SELECT tipo_pago, COALESCE(SUM(monto_neto),0) AS t FROM empleado_pagos WHERE deleted_at IS NULL AND fecha_pago BETWEEN ? AND ? GROUP BY tipo_pago");
+if ($stGP) {
+    $stGP->bind_param('ss', $prev_inicio, $prev_fin);
+    $stGP->execute();
+    $rGP = $stGP->get_result();
+    while ($rg = $rGP->fetch_assoc()) {
+        if (($rg['tipo_pago'] ?? 'nomina') === 'aguinaldo') $kpi_gastos_prev['aguinaldo'] = floatval($rg['t']);
+        else $kpi_gastos_prev['nomina'] = floatval($rg['t']);
+    }
+    $stGP->close();
+}
+$stGP = $conexion->prepare("SELECT COALESCE(SUM(mc.subtotal),0) AS t FROM material_compras mc INNER JOIN inventario_materiales im ON im.id = mc.material_id WHERE mc.deleted_at IS NULL AND im.categoria_id NOT IN (14,15,16,17,18,19) AND DATE(mc.fecha_compra) BETWEEN ? AND ?");
+if ($stGP) {
+    $stGP->bind_param('ss', $prev_inicio, $prev_fin);
+    $stGP->execute();
+    $kpi_gastos_prev['compras'] = floatval($stGP->get_result()->fetch_assoc()['t'] ?? 0);
+    $stGP->close();
+}
+$stGP = $conexion->prepare("SELECT COALESCE(SUM(monto),0) AS t FROM gastos_operativos WHERE deleted_at IS NULL AND fecha BETWEEN ? AND ?");
+if ($stGP) {
+    $stGP->bind_param('ss', $prev_inicio, $prev_fin);
+    $stGP->execute();
+    $kpi_gastos_prev['operativos'] = floatval($stGP->get_result()->fetch_assoc()['t'] ?? 0);
+    $stGP->close();
+}
+$kpi_gastos_prev['total'] = round($kpi_gastos_prev['nomina'])
+                          + ($incluir_aguinaldos ? round($kpi_gastos_prev['aguinaldo']) : 0)
+                          + round($kpi_gastos_prev['compras'])
+                          + round($kpi_gastos_prev['operativos']);
+
 $kpi_gastos['num_total'] = $kpi_gastos['nomina']['num']
                          + $ag_num_efectivo
                          + $kpi_gastos['compras']['num']
@@ -1047,6 +1130,41 @@ $kpi_por_cliente['pct_cobrado'] = $kpi_por_cliente['total_ventas'] > 0
     ? round(($kpi_por_cliente['total_cobrado'] / $kpi_por_cliente['total_ventas']) * 100, 1)
     : 0;
 
+// ─── Cartera Vencida (Aging por antigüedad de folio con saldo > 0) ───
+$aging_cxc = [
+    '0_15'  => ['folios' => 0, 'monto' => 0.0],
+    '16_30' => ['folios' => 0, 'monto' => 0.0],
+    'mas30' => ['folios' => 0, 'monto' => 0.0],
+    'total' => 0.0,
+];
+$rAg = $conexion->query("
+    SELECT
+        v.id,
+        DATEDIFF(CURDATE(), DATE(v.fecha_venta)) AS dias,
+        (v.precio_de_venta - COALESCE(SUM(pr.monto), 0)) AS saldo_folio
+    FROM ventas v
+    LEFT JOIN pagos_recibidos pr ON pr.venta_id = v.id AND pr.deleted_at IS NULL
+    GROUP BY v.id, v.precio_de_venta, v.fecha_venta
+    HAVING saldo_folio > 0.01
+");
+if ($rAg) {
+    while ($ra = $rAg->fetch_assoc()) {
+        $dias = max(0, intval($ra['dias']));
+        $s    = round(floatval($ra['saldo_folio']), 2);
+        $aging_cxc['total'] += $s;
+        if ($dias <= 15) {
+            $aging_cxc['0_15']['folios']++;
+            $aging_cxc['0_15']['monto'] += $s;
+        } elseif ($dias <= 30) {
+            $aging_cxc['16_30']['folios']++;
+            $aging_cxc['16_30']['monto'] += $s;
+        } else {
+            $aging_cxc['mas30']['folios']++;
+            $aging_cxc['mas30']['monto'] += $s;
+        }
+    }
+}
+
 // ─── Lista de clientes: ventas vs pagos en el período ───────
 $clientes_cxc = [];
 $stmt = $conexion->prepare("
@@ -1110,7 +1228,7 @@ $grafico_gasto_categorias = json_encode([
 
 // ─── Sección activa (tabs) ──────────────────────────────────
 $seccion = $_GET['seccion'] ?? 'ventas';
-if (!in_array($seccion, ['ventas', 'pedidos', 'inventario', 'compras', 'produccion', 'ingresos', 'finanzas', 'por_cliente', 'gastos', 'armadores'], true)) $seccion = 'ventas';
+if (!in_array($seccion, ['resumen', 'ventas', 'pedidos', 'inventario', 'compras', 'produccion', 'ingresos', 'finanzas', 'por_cliente', 'gastos', 'armadores'], true)) $seccion = 'ventas';
 // ─── KPIs de PRODUCCIÓN ─────────────────────────────────────
 $kpi_produccion = ['piezas' => 0, 'tareas' => 0, 'armadores' => 0, 'promedio' => 0];
 
@@ -1229,10 +1347,38 @@ $stmt->close();
             Período: <strong class="text-slate-700"><?= htmlspecialchars($rango_label_actual) ?></strong>
         </p>
     </div>
-    <a href="exportar_reporte_csv.php?seccion=<?= urlencode($seccion) ?>&desde=<?= urlencode($fecha_inicio) ?>&hasta=<?= urlencode($fecha_fin) ?>"
-       class="shrink-0 inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 transition shadow-sm">
+    <style>
+@media print {
+    aside, nav, .pb-no-print, button, a[href*="exportar_"] { display: none !important; }
+    main, .pb-print-area { width: 100% !important; max-width: 100% !important; margin: 0 !important; padding: 0 !important; }
+    .pb-print-header { display: flex !important; }
+    .shadow-sm, .shadow { box-shadow: none !important; }
+}
+</style>
+<div class="pb-print-header hidden items-center justify-between border-b-2 border-slate-900 pb-3 mb-4">
+    <div>
+        <div class="text-lg font-black" style="color:#6a0973;">Piñatas Bolita — Reporte Ejecutivo</div>
+        <div class="text-xs text-slate-500">Período: <?= htmlspecialchars($rango_label_actual) ?> (<?= htmlspecialchars($fecha_inicio) ?> al <?= htmlspecialchars($fecha_fin) ?>)</div>
+    </div>
+    <div class="text-right text-[11px] text-slate-500">
+        <div>Impreso: <?= date('d/m/Y H:i') ?></div>
+        <div>Sección: <?= htmlspecialchars(strtoupper($seccion)) ?></div>
+    </div>
+</div>
+<div class="pb-no-print flex items-center gap-2.5 shrink-0">
+        <button type="button" onclick="window.print()"
+                class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold text-white transition whitespace-nowrap shadow-sm"
+                style="background-color:#6a0973;"
+                onmouseover="this.style.backgroundColor='#520759'"
+                onmouseout="this.style.backgroundColor='#6a0973'">
+            <i class="fa-solid fa-print"></i>
+            <span>Imprimir / PDF</span>
+        </button>
+        <a href="exportar_reporte_csv.php?seccion=<?= urlencode($seccion) ?>&desde=<?= urlencode($fecha_inicio) ?>&hasta=<?= urlencode($fecha_fin) ?>"
+       class="shrink-0 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700 transition shadow-sm whitespace-nowrap">
         <i class="fa-solid fa-file-csv"></i> Exportar CSV
     </a>
+    </div>
 </div>
 
 <!-- Filtros de rango -->
@@ -1287,58 +1433,211 @@ $stmt->close();
 <!-- Tabs de sección y Exportar CSV -->
 <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 mb-5">
     <div id="tabs-scroll" class="flex flex-wrap items-center gap-2 bg-white p-2 rounded-2xl shadow-sm border border-slate-200 flex-1 min-w-0">
+        <?php $_act = ($seccion === 'resumen'); ?>
+        <a data-activo="<?= $_act ? '1' : '0' ?>" href="index.php?modulo=reportes&seccion=resumen&rango=<?= urlencode($rango) ?><?= $rango === 'custom' ? '&desde=' . urlencode($fecha_inicio) . '&hasta=' . urlencode($fecha_fin) : '' ?>"
+           class="px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition <?= $_act ? 'text-white' : 'text-slate-600 hover:bg-slate-100' ?> whitespace-nowrap"
+           <?= $_act ? 'style="background-color:#d90d98;"' : '' ?>>
+            <i class="fa-solid fa-gauge-high"></i> Resumen
+        </a>
         <?php $_act = ($seccion === 'ventas'); ?>
         <a data-activo="<?= $_act ? '1' : '0' ?>" href="index.php?modulo=reportes&seccion=ventas&rango=<?= urlencode($rango) ?><?= $rango === 'custom' ? '&desde=' . urlencode($fecha_inicio) . '&hasta=' . urlencode($fecha_fin) : '' ?>"
-           class="px-4 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap <?= $_act ? 'bg-pink-600 text-white' : 'text-slate-600 hover:bg-slate-100' ?>">
+           class="px-3 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap <?= $_act ? 'bg-pink-600 text-white' : 'text-slate-600 hover:bg-slate-100' ?>">
             <i class="fa-solid fa-cart-shopping mr-1"></i> Ventas
         </a>
         <?php $_act = ($seccion === 'pedidos'); ?>
         <a data-activo="<?= $_act ? '1' : '0' ?>" href="index.php?modulo=reportes&seccion=pedidos&rango=<?= urlencode($rango) ?><?= $rango === 'custom' ? '&desde=' . urlencode($fecha_inicio) . '&hasta=' . urlencode($fecha_fin) : '' ?>"
-           class="px-4 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap <?= $_act ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-100' ?>">
+           class="px-3 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap <?= $_act ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-100' ?>">
             <i class="fa-solid fa-clipboard-list mr-1"></i> Pedidos
         </a>
         <?php $_act = ($seccion === 'inventario'); ?>
         <a data-activo="<?= $_act ? '1' : '0' ?>" href="index.php?modulo=reportes&seccion=inventario&rango=<?= urlencode($rango) ?><?= $rango === 'custom' ? '&desde=' . urlencode($fecha_inicio) . '&hasta=' . urlencode($fecha_fin) : '' ?>"
-           class="px-4 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap <?= $_act ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-100' ?>">
+           class="px-3 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap <?= $_act ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-100' ?>">
             <i class="fa-solid fa-boxes-stacked mr-1"></i> Inventario
         </a>
         <?php $_act = ($seccion === 'compras'); ?>
         <a data-activo="<?= $_act ? '1' : '0' ?>" href="index.php?modulo=reportes&seccion=compras&rango=<?= urlencode($rango) ?><?= $rango === 'custom' ? '&desde=' . urlencode($fecha_inicio) . '&hasta=' . urlencode($fecha_fin) : '' ?>"
-           class="px-4 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap <?= $_act ? 'bg-emerald-600 text-white' : 'text-slate-600 hover:bg-slate-100' ?>">
+           class="px-3 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap <?= $_act ? 'bg-emerald-600 text-white' : 'text-slate-600 hover:bg-slate-100' ?>">
             <i class="fa-solid fa-money-bill-wave mr-1"></i> Compras
         </a>
         <?php $_act = ($seccion === 'produccion'); ?>
         <a data-activo="<?= $_act ? '1' : '0' ?>" href="index.php?modulo=reportes&seccion=produccion&rango=<?= urlencode($rango) ?><?= $rango === 'custom' ? '&desde=' . urlencode($fecha_inicio) . '&hasta=' . urlencode($fecha_fin) : '' ?>"
-           class="px-4 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap <?= $_act ? 'bg-purple-600 text-white' : 'text-slate-600 hover:bg-slate-100' ?>">
+           class="px-3 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap <?= $_act ? 'bg-purple-600 text-white' : 'text-slate-600 hover:bg-slate-100' ?>">
             <i class="fa-solid fa-industry mr-1"></i> Producción
         </a>
         <?php $_act = ($seccion === 'ingresos'); ?>
         <a data-activo="<?= $_act ? '1' : '0' ?>" href="index.php?modulo=reportes&seccion=ingresos&rango=<?= urlencode($rango) ?><?= $rango === 'custom' ? '&desde=' . urlencode($fecha_inicio) . '&hasta=' . urlencode($fecha_fin) : '' ?>"
-           class="px-4 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap <?= $_act ? 'bg-amber-600 text-white' : 'text-slate-600 hover:bg-slate-100' ?>">
+           class="px-3 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap <?= $_act ? 'bg-amber-600 text-white' : 'text-slate-600 hover:bg-slate-100' ?>">
             <i class="fa-solid fa-hand-holding-dollar mr-1"></i> Ingresos
         </a>
         <?php $_act = ($seccion === 'finanzas'); ?>
         <a data-activo="<?= $_act ? '1' : '0' ?>" href="index.php?modulo=reportes&seccion=finanzas&rango=<?= urlencode($rango) ?><?= $rango === 'custom' ? '&desde=' . urlencode($fecha_inicio) . '&hasta=' . urlencode($fecha_fin) : '' ?>"
-           class="px-4 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap <?= $_act ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100' ?>">
+           class="px-3 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap <?= $_act ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100' ?>">
             <i class="fa-solid fa-scale-balanced mr-1"></i> Finanzas
         </a>
         <?php $_act = ($seccion === 'por_cliente'); ?>
         <a data-activo="<?= $_act ? '1' : '0' ?>" href="index.php?modulo=reportes&seccion=por_cliente&rango=<?= urlencode($rango) ?><?= $rango === 'custom' ? '&desde=' . urlencode($fecha_inicio) . '&hasta=' . urlencode($fecha_fin) : '' ?>"
-           class="px-4 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap <?= $_act ? 'bg-slate-800 text-white' : 'text-slate-600 hover:bg-slate-100' ?>">
+           class="px-3 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap <?= $_act ? 'bg-slate-800 text-white' : 'text-slate-600 hover:bg-slate-100' ?>">
             <i class="fa-solid fa-users-between-lines mr-1"></i> Por Cliente
         </a>
         <?php $_act = ($seccion === 'gastos'); ?>
         <a data-activo="<?= $_act ? '1' : '0' ?>" href="index.php?modulo=reportes&seccion=gastos&rango=<?= urlencode($rango) ?><?= $rango === 'custom' ? '&desde=' . urlencode($fecha_inicio) . '&hasta=' . urlencode($fecha_fin) : '' ?>"
-           class="px-4 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap <?= $_act ? 'bg-rose-500 text-white' : 'text-slate-600 hover:bg-slate-100' ?>">
+           class="px-3 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap <?= $_act ? 'bg-rose-500 text-white' : 'text-slate-600 hover:bg-slate-100' ?>">
             <i class="fa-solid fa-money-bill-trend-up mr-1"></i> Gastos
         </a>
         <?php $_act = ($seccion === 'armadores'); ?>
         <a data-activo="<?= $_act ? '1' : '0' ?>" href="index.php?modulo=reportes&seccion=armadores&rango=<?= urlencode($rango) ?><?= $rango === 'custom' ? '&desde=' . urlencode($fecha_inicio) . '&hasta=' . urlencode($fecha_fin) : '' ?>"
-           class="px-4 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap <?= $_act ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-100' ?>">
+           class="px-3 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap <?= $_act ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-100' ?>">
             <i class="fa-solid fa-hammer mr-1"></i> Armadores
         </a>
     </div>
 </div>
+
+<?php if ($seccion === 'resumen'): ?>
+    <?php
+        $v_tot   = floatval($kpi_ventas['total'] ?? 0);
+        $v_pzs   = intval($kpi_ventas['piezas'] ?? 0);
+        $v_num   = intval($kpi_ventas['num'] ?? 0);
+        $p_pzs   = intval($kpi_produccion['piezas'] ?? 0);
+        $p_tar   = intval($kpi_produccion['tareas'] ?? 0);
+
+        $g_nom   = round(floatval($kpi_gastos['nomina']['total'] ?? 0));
+        $g_ag    = $incluir_aguinaldos ? round(floatval($kpi_gastos['aguinaldo']['total'] ?? 0)) : 0;
+        $g_com   = round(floatval($kpi_gastos['compras']['total'] ?? 0));
+        $g_op    = round(floatval($kpi_gastos['operativos']['total'] ?? 0));
+        $g_tot   = round(floatval($kpi_gastos['total'] ?? 0));
+
+        $utilidad_neta = $v_tot - $g_tot;
+        $margen_neto   = $v_tot > 0 ? round(($utilidad_neta / $v_tot) * 100, 1) : 0;
+
+        // Costo unitario real por piñata (Nómina ordinaria + Compras de insumos / Piezas producidas)
+        $costo_prod_directo = $g_nom + $g_com;
+        $costo_unitario     = $p_pzs > 0 ? ($costo_prod_directo / $p_pzs) : 0;
+        $precio_prom_pz     = $v_pzs > 0 ? ($v_tot / $v_pzs) : 0;
+        $margen_unit_pesos  = $precio_prom_pz - $costo_unitario;
+        $margen_unit_pct    = $precio_prom_pz > 0 ? round(($margen_unit_pesos / $precio_prom_pz) * 100, 1) : 0;
+
+        // Punto de equilibrio (piezas necesarias para cubrir gastos totales al precio promedio)
+        $pzs_equilibrio = $precio_prom_pz > 0 ? (int)ceil($g_tot / $precio_prom_pz) : 0;
+        $avance_eq_pct  = $pzs_equilibrio > 0 ? min(100, round(($v_pzs / $pzs_equilibrio) * 100, 1)) : 0;
+    ?>
+
+    <!-- 6 KPIs Directivos -->
+    <div class="grid grid-cols-2 lg:grid-cols-3 gap-4 mb-5">
+        <div class="bg-white p-5 rounded-2xl border border-slate-200">
+            <div class="flex items-center justify-between mb-1.5">
+                <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Ventas del período</span>
+                <i class="fa-solid fa-bag-shopping text-xs" style="color:#d90d98;"></i>
+            </div>
+            <div class="text-2xl font-black tabular-nums" style="color:#d90d98;">$<?= formatoMoneda($v_tot) ?></div>
+            <div class="text-[11px] text-slate-500 mt-1"><?= number_format($v_num) ?> ventas · <?= number_format($v_pzs) ?> piñatas</div>
+        </div>
+
+        <div class="bg-white p-5 rounded-2xl border border-slate-200">
+            <div class="flex items-center justify-between mb-1.5">
+                <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Gastos totales</span>
+                <i class="fa-solid fa-money-bill-trend-up text-xs" style="color:#6a0973;"></i>
+            </div>
+            <div class="text-2xl font-black text-slate-900 tabular-nums">$<?= formatoMoneda($g_tot) ?></div>
+            <div class="text-[11px] text-slate-500 mt-1 flex items-center justify-between">
+                <span><?= $incluir_aguinaldos ? 'Incluye aguinaldos' : 'Sin aguinaldos' ?></span>
+                <?= renderDeltaBadge($g_tot, $kpi_gastos_prev['total'] ?? 0, true, $prev_label ?? '') ?>
+            </div>
+        </div>
+
+        <div class="bg-white p-5 rounded-2xl border-2 <?= $utilidad_neta >= 0 ? 'border-slate-900' : 'border-rose-500' ?>">
+            <div class="flex items-center justify-between mb-1.5">
+                <span class="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Utilidad operativa</span>
+                <span class="text-[10px] font-black px-2 py-0.5 rounded bg-slate-100 text-slate-700 tabular-nums">Margen <?= $margen_neto ?>%</span>
+            </div>
+            <div class="text-2xl font-black tabular-nums" style="color:<?= $utilidad_neta >= 0 ? '#0891b2' : '#d90d98' ?>;"><?= formatoMonedaConSigno($utilidad_neta) ?></div>
+            <div class="text-[11px] text-slate-500 mt-1">Ventas menos gastos totales</div>
+        </div>
+
+        <div class="bg-white p-5 rounded-2xl border border-slate-200">
+            <div class="flex items-center justify-between mb-1.5">
+                <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Costo unitario real</span>
+                <i class="fa-solid fa-calculator text-xs" style="color:#6a0973;"></i>
+            </div>
+            <div class="text-2xl font-black tabular-nums" style="color:#6a0973;">$<?= formatoMoneda($costo_unitario) ?> <span class="text-xs font-bold text-slate-400">/ pz</span></div>
+            <div class="text-[11px] text-slate-500 mt-1">Precio prom: <strong>$<?= formatoMoneda($precio_prom_pz) ?></strong> · Margen: <strong style="color:#0891b2;"><?= $margen_unit_pct ?>%</strong></div>
+        </div>
+
+        <div class="bg-white p-5 rounded-2xl border border-slate-200">
+            <div class="flex items-center justify-between mb-1.5">
+                <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Producción terminada</span>
+                <i class="fa-solid fa-industry text-xs" style="color:#0891b2;"></i>
+            </div>
+            <div class="text-2xl font-black tabular-nums" style="color:#0891b2;"><?= number_format($p_pzs) ?> <span class="text-xs font-bold text-slate-400">piezas</span></div>
+            <div class="text-[11px] text-slate-500 mt-1"><?= number_format($p_tar) ?> tareas · <?= intval($kpi_produccion['armadores'] ?? 0) ?> armadores</div>
+        </div>
+
+        <div class="bg-white p-5 rounded-2xl border border-slate-200">
+            <div class="flex items-center justify-between mb-1.5">
+                <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Cartera por cobrar</span>
+                <i class="fa-solid fa-clock-rotate-left text-xs" style="color:#c7990f;"></i>
+            </div>
+            <div class="text-2xl font-black text-slate-900 tabular-nums">$<?= formatoMoneda($aging_cxc['total'] ?? 0) ?></div>
+            <div class="text-[11px] mt-1">Crítico (+30d): <strong style="color:#d90d98;">$<?= formatoMoneda($aging_cxc['mas30']['monto'] ?? 0) ?></strong> (<?= intval($aging_cxc['mas30']['folios'] ?? 0) ?> folios)</div>
+        </div>
+    </div>
+
+    <!-- P&L Simplificado + Punto de Equilibrio -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-5 mb-5">
+        <div class="lg:col-span-2 bg-white p-5 rounded-2xl border border-slate-200">
+            <h3 class="font-black text-slate-900 text-sm mb-3">Estado de resultados simplificado (P&amp;L)</h3>
+            <table class="w-full text-xs">
+                <tbody class="divide-y divide-slate-100">
+                    <tr>
+                        <td class="py-2.5 font-bold text-slate-800">(+) Ingresos por ventas del período</td>
+                        <td class="py-2.5 text-right font-black tabular-nums" style="color:#0891b2;">$<?= formatoMoneda($v_tot) ?></td>
+                    </tr>
+                    <tr>
+                        <td class="py-2.5 text-slate-600">(-) Compras de insumos de producción</td>
+                        <td class="py-2.5 text-right font-bold text-slate-700 tabular-nums">-$<?= formatoMoneda($g_com) ?></td>
+                    </tr>
+                    <tr>
+                        <td class="py-2.5 text-slate-600">(-) Nómina ordinaria</td>
+                        <td class="py-2.5 text-right font-bold text-slate-700 tabular-nums">-$<?= formatoMoneda($g_nom) ?></td>
+                    </tr>
+                    <?php if ($g_ag > 0): ?>
+                    <tr>
+                        <td class="py-2.5 text-slate-600">(-) Aguinaldos</td>
+                        <td class="py-2.5 text-right font-bold tabular-nums" style="color:#c7990f;">-$<?= formatoMoneda($g_ag) ?></td>
+                    </tr>
+                    <?php endif; ?>
+                    <tr>
+                        <td class="py-2.5 text-slate-600">(-) Gastos operativos</td>
+                        <td class="py-2.5 text-right font-bold text-slate-700 tabular-nums">-$<?= formatoMoneda($g_op) ?></td>
+                    </tr>
+                    <tr class="bg-slate-50">
+                        <td class="py-3 px-2 font-black text-slate-900">(=) Resultado neto del período</td>
+                        <td class="py-3 px-2 text-right text-sm font-black tabular-nums" style="color:<?= $utilidad_neta >= 0 ? '#0891b2' : '#d90d98' ?>;"><?= formatoMonedaConSigno($utilidad_neta) ?></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 flex flex-col justify-between">
+            <div>
+                <h3 class="font-black text-slate-900 text-sm mb-2">Punto de equilibrio</h3>
+                <p class="text-xs text-slate-500 mb-4">Piñatas necesarias al precio promedio actual (<strong>$<?= formatoMoneda($precio_prom_pz) ?></strong>) para cubrir los gastos totales del período.</p>
+                <div class="flex items-baseline justify-between mb-1.5">
+                    <span class="text-2xl font-black text-slate-900 tabular-nums"><?= number_format($v_pzs) ?></span>
+                    <span class="text-xs font-bold text-slate-500 tabular-nums">Meta: <?= number_format($pzs_equilibrio) ?> pz</span>
+                </div>
+                <div class="w-full h-3 bg-slate-100 rounded-full overflow-hidden">
+                    <div class="h-full rounded-full" style="width:<?= $avance_eq_pct ?>%; background-color:<?= $avance_eq_pct >= 100 ? '#09cddb' : '#d90d98' ?>;"></div>
+                </div>
+                <div class="text-[11px] font-bold mt-2" style="color:<?= $avance_eq_pct >= 100 ? '#0891b2' : '#6a0973' ?>;">
+                    <?= $avance_eq_pct >= 100 ? 'Punto de equilibrio superado (' . number_format($v_pzs - $pzs_equilibrio) . ' pz arriba)' : 'Avance del ' . $avance_eq_pct . '% (faltan ' . number_format(max(0, $pzs_equilibrio - $v_pzs)) . ' pz)' ?>
+                </div>
+            </div>
+            <div class="mt-4 pt-3 border-t border-slate-100 text-[10px] text-slate-400">
+                Costo directo: Nómina ordinaria + Compras / Piezas producidas.
+            </div>
+        </div>
+    </div>
+<?php endif; ?>
 
 <?php if ($seccion === 'pedidos') { include __DIR__ . '/reportes_pedidos.php'; } ?>
 
@@ -2065,10 +2364,7 @@ $stmt->close();
                class="block text-center px-4 py-2.5 bg-emerald-50 hover:bg-emerald-500 text-emerald-700 hover:text-white font-bold text-xs rounded-xl transition mb-2">
                 <i class="fa-solid fa-file-csv mr-1"></i> Descargar CSV
             </a>
-            <button onclick="window.print()" class="block w-full text-center px-4 py-2.5 bg-slate-50 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition">
-                <i class="fa-solid fa-print mr-1"></i> Imprimir / PDF
-            </button>
-        </div>
+            </div>
     </div>
 
 <?php endif; ?>
@@ -2233,7 +2529,7 @@ $stmt->close();
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
         <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
             <div class="flex items-center justify-between mb-2">
-                <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Ventas del periodo</span>
+                <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Ventas históricas</span>
                 <i class="fa-solid fa-cart-shopping text-pink-500"></i>
             </div>
             <div class="text-2xl font-black text-pink-600 num">$<?= formatoMoneda($kpi_por_cliente['total_ventas']) ?></div>
@@ -2262,6 +2558,65 @@ $stmt->close();
             </div>
             <div class="text-2xl font-black <?= $kpi_por_cliente['pct_cobrado'] >= 90 ? 'text-emerald-600' : ($kpi_por_cliente['pct_cobrado'] >= 50 ? 'text-amber-600' : 'text-rose-600') ?> num"><?= number_format($kpi_por_cliente['pct_cobrado'], 1) ?>%</div>
             <div class="text-[10px] text-slate-400 mt-1"><?= $kpi_por_cliente['pct_cobrado'] >= 90 ? 'Excelente' : ($kpi_por_cliente['pct_cobrado'] >= 50 ? 'Regular' : 'Bajo') ?></div>
+        </div>
+    </div>
+
+    <?php
+        // Calcular Pareto 80/20 sobre $clientes_cxc (ya ordenado por ventas DESC)
+        $pareto_ids = [];
+        $pareto_total_v = 0.0;
+        foreach ($clientes_cxc as $pc) { $pareto_total_v += floatval($pc['total_ventas'] ?? $pc['ventas'] ?? 0); }
+        $pareto_acum = 0.0;
+        foreach ($clientes_cxc as $pc) {
+            if ($pareto_total_v <= 0) break;
+            $v_cli = floatval($pc['total_ventas'] ?? $pc['ventas'] ?? 0);
+            if ($v_cli <= 0) continue;
+            $pareto_ids[intval($pc['id'] ?? 0)] = true;
+            $pareto_acum += $v_cli;
+            if (($pareto_acum / $pareto_total_v) >= 0.80) break;
+        }
+        $pareto_num = count($pareto_ids);
+        $pareto_tot_cli = max(1, count($clientes_cxc));
+        $pareto_pct_cli = round(($pareto_num / $pareto_tot_cli) * 100, 1);
+    ?>
+
+    <!-- Cartera Vencida (Aging) + Resumen Pareto 80/20 -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-5">
+        <div class="lg:col-span-2 bg-white p-5 rounded-2xl border border-slate-200">
+            <div class="flex items-center justify-between mb-3">
+                <h3 class="font-black text-slate-900 text-sm">Cartera vencida por antigüedad (Aging)</h3>
+                <span class="text-[11px] font-bold text-slate-400">Folios con saldo pendiente</span>
+            </div>
+            <div class="grid grid-cols-3 gap-3">
+                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                    <div class="text-[10px] font-bold text-slate-500 uppercase">0 – 15 días</div>
+                    <div class="text-lg font-black tabular-nums mt-0.5" style="color:#0891b2;">$<?= formatoMoneda($aging_cxc['0_15']['monto']) ?></div>
+                    <div class="text-[10px] text-slate-400"><?= $aging_cxc['0_15']['folios'] ?> folio<?= $aging_cxc['0_15']['folios'] === 1 ? '' : 's' ?></div>
+                </div>
+                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                    <div class="text-[10px] font-bold text-slate-500 uppercase">16 – 30 días</div>
+                    <div class="text-lg font-black tabular-nums mt-0.5" style="color:#c7990f;">$<?= formatoMoneda($aging_cxc['16_30']['monto']) ?></div>
+                    <div class="text-[10px] text-slate-400"><?= $aging_cxc['16_30']['folios'] ?> folio<?= $aging_cxc['16_30']['folios'] === 1 ? '' : 's' ?></div>
+                </div>
+                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                    <div class="text-[10px] font-bold text-slate-500 uppercase">+30 días (crítico)</div>
+                    <div class="text-lg font-black tabular-nums mt-0.5" style="color:#d90d98;">$<?= formatoMoneda($aging_cxc['mas30']['monto']) ?></div>
+                    <div class="text-[10px] text-slate-400"><?= $aging_cxc['mas30']['folios'] ?> folio<?= $aging_cxc['mas30']['folios'] === 1 ? '' : 's' ?></div>
+                </div>
+            </div>
+        </div>
+        <div class="bg-white p-5 rounded-2xl border border-slate-200 flex flex-col justify-between">
+            <div>
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Concentración Pareto 80/20</span>
+                    <i class="fa-solid fa-crown text-xs" style="color:#c7990f;"></i>
+                </div>
+                <div class="text-2xl font-black text-slate-900 tabular-nums"><?= $pareto_num ?> <span class="text-sm font-bold text-slate-400">clientes</span></div>
+                <p class="text-xs text-slate-600 mt-1">Representan el <strong style="color:#6a0973;"><?= $pareto_pct_cli ?>%</strong> de tu cartera y generan el <strong>80%</strong> de tus ventas totales.</p>
+            </div>
+            <div class="mt-3 pt-2.5 border-t border-slate-100 text-[10px] font-bold text-slate-400">
+                Identificados con etiqueta <span class="px-1.5 py-0.5 rounded text-white" style="background-color:#d90d98;">Top 80%</span> en la tabla.
+            </div>
         </div>
     </div>
 
@@ -2321,7 +2676,7 @@ $stmt->close();
                         ?>
                             <tr class="hover:bg-slate-50 transition">
                                 <td class="px-3 py-3">
-                                    <div class="font-bold text-slate-800"><?= htmlspecialchars($c['nombre']) ?></div>
+                                    <div class="font-bold text-slate-800 flex items-center gap-1.5"><span><?= htmlspecialchars($c['nombre']) ?></span><?php if (!empty($pareto_ids[intval($c['id'] ?? 0)])): ?><span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold text-white shrink-0" style="background-color:#d90d98;">Top 80%</span><?php endif; ?></div>
                                 </td>
                                 <td class="px-3 py-3 hidden md:table-cell">
                                     <span class="inline-flex px-2 py-0.5 rounded-md text-[10px] font-bold <?= $c['tipo'] === 'distribuidor' ? 'bg-indigo-50 text-indigo-700' : 'bg-amber-50 text-amber-700' ?>">
@@ -2423,7 +2778,7 @@ $stmt->close();
                 <i class="fa-solid fa-money-bill-trend-up text-slate-900 text-xs"></i>
             </div>
             <div class="text-xl font-black text-slate-900 tabular-nums">$<?= formatoMoneda($kpi_gastos['total']) ?></div>
-            <div class="text-[10px] text-slate-400 mt-1"><?= number_format($kpi_gastos['num_total']) ?> movimientos</div>
+            <div class="text-[10px] text-slate-400 mt-1 flex items-center justify-between gap-1"><span><?= number_format($kpi_gastos['num_total']) ?> mov.</span><?= renderDeltaBadge($kpi_gastos['total'], $kpi_gastos_prev['total'], true, $prev_label) ?></div>
         </div>
     </div>
 
