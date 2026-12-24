@@ -386,7 +386,24 @@ $dias_es = [
 
 <!-- Tabla -->
 <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden mb-5">
-    <div class="overflow-x-auto">
+    <div id="seccion-salarios" class="mt-6 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+    <div class="p-5 flex flex-wrap items-center justify-between gap-4 cursor-pointer select-none" onclick="toggleSeccionSalarios()">
+        <div>
+            <h3 class="text-base font-black pb-text-morado flex items-center gap-2">
+                <i class="fa-solid fa-money-bill-wave"></i>
+                Salarios y Pagos Semanales
+            </h3>
+            <p class="text-xs text-slate-500">
+                Salario semanal · Desglose diario (÷ 7) · Filtros y registro de pagos
+            </p>
+        </div>
+        <button type="button" id="btn-ojito-salarios" title="Ocultar o mostrar salarios" onclick="event.stopPropagation(); toggleOjitoSalarios();" class="no-print inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 text-xs font-bold transition"><i id="ico-ojito-salarios" class="fa-solid fa-eye text-[11px]"></i><span id="txt-ojito-salarios">Ocultar montos</span></button>
+        <button type="button" id="btn-toggle-salarios" class="no-print inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg pb-btn-morado text-xs font-bold transition">
+            <i id="ico-toggle-salarios" class="fa-solid fa-chevron-down text-[10px]"></i>
+            <span id="txt-toggle-salarios">Mostrar</span>
+        </button>
+    </div>
+    <div id="sal-panel-colapsable" class="hidden border-t border-slate-200"><div class="overflow-x-auto">
         <table class="w-full text-sm">
             <thead class="bg-slate-50 border-b border-slate-200">
                 <tr class="text-left text-[10px] font-extrabold text-slate-500 uppercase tracking-wider">
@@ -697,6 +714,9 @@ $total_aguinaldo_saldo  = 0.0;
 .pb-border-dorado   { border-color: #6a0973 !important; }
 .pb-border-magenta-soft { border-color: rgba(217, 13, 152, 0.35) !important; }
 </style>
+
+    </div>
+</div>
 <div id="seccion-aguinaldo" class="mt-8 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
     <div class="p-5 flex flex-wrap items-center justify-between gap-4 cursor-pointer select-none" onclick="toggleSeccionAguinaldo()">
         <div>
@@ -2346,5 +2366,67 @@ $total_aguinaldo_saldo  = 0.0;
         sessionStorage.removeItem('ag_reopen');
         toggleSeccionAguinaldo(true);
     }
+})();
+</script>
+<script>
+(function() {
+    var KEY = 'pb_sal_abierto';
+    window.toggleSeccionSalarios = function(forzarAbrir) {
+        var panel = document.getElementById('sal-panel-colapsable');
+        var ico   = document.getElementById('ico-toggle-salarios');
+        var txt   = document.getElementById('txt-toggle-salarios');
+        if (!panel) return;
+        var abrir = (typeof forzarAbrir === 'boolean') ? forzarAbrir : panel.classList.contains('hidden');
+        panel.classList.toggle('hidden', !abrir);
+        if (ico) ico.className = abrir ? 'fa-solid fa-chevron-up text-[10px]' : 'fa-solid fa-chevron-down text-[10px]';
+        if (txt) txt.textContent = abrir ? 'Ocultar' : 'Mostrar';
+        try { sessionStorage.setItem(KEY, abrir ? '1' : '0'); } catch (e) {}
+    };
+    document.addEventListener('DOMContentLoaded', function() {
+        try {
+            if (sessionStorage.getItem(KEY) === '1') window.toggleSeccionSalarios(true);
+        } catch (e) {}
+    });
+})();
+</script>
+<script>
+(function() {
+    var KEY = 'pb_sal_ocultar_montos';
+    function aplicarOjito(ocultar) {
+        var panel = document.getElementById('sal-panel-colapsable');
+        if (!panel) return;
+        panel.querySelectorAll('table tbody tr').forEach(function(tr) {
+            var tds = tr.children;
+            if (!tds || tds.length < 3) return;
+            var td = tds[2]; // Columna SALARIO SEMANAL
+            if (!td.dataset.origHtml) td.dataset.origHtml = td.innerHTML;
+            if (ocultar) {
+                if (!td.dataset.masked) {
+                    td.innerHTML = '<div class="font-bold text-slate-500 tracking-wider">••••</div>'
+                        + '<div class="text-[11px] text-slate-400">Oculto</div>';
+                    td.dataset.masked = '1';
+                }
+            } else if (td.dataset.masked) {
+                td.innerHTML = td.dataset.origHtml;
+                delete td.dataset.masked;
+            }
+        });
+        var ico = document.getElementById('ico-ojito-salarios');
+        var txt = document.getElementById('txt-ojito-salarios');
+        if (ico) ico.className = ocultar ? 'fa-solid fa-eye-slash text-[11px]' : 'fa-solid fa-eye text-[11px]';
+        if (txt) txt.textContent = ocultar ? 'Mostrar montos' : 'Ocultar montos';
+    }
+    window.toggleOjitoSalarios = function(forzarOcultar) {
+        var actual = false;
+        try { actual = localStorage.getItem(KEY) === '1'; } catch (e) {}
+        var sig = (typeof forzarOcultar === 'boolean') ? forzarOcultar : !actual;
+        try { localStorage.setItem(KEY, sig ? '1' : '0'); } catch (e) {}
+        aplicarOjito(sig);
+    };
+    document.addEventListener('DOMContentLoaded', function() {
+        try {
+            if (localStorage.getItem(KEY) === '1') aplicarOjito(true);
+        } catch (e) {}
+    });
 })();
 </script>
