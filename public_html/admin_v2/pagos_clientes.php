@@ -41,6 +41,38 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $venta_id_sql = $venta_id > 0 ? $venta_id : null;
 
             if ($accion === 'guardar') {
+                            if ($venta_id > 0) {
+                $conexion->begin_transaction();
+                try {
+                    $stV = $conexion->prepare("SELECT precio_de_venta FROM ventas WHERE id = ? AND deleted_at IS NULL FOR UPDATE");
+                    $stV->bind_param('i', $venta_id);
+                    $stV->execute();
+                    $rowV = $stV->get_result()->fetch_assoc();
+                    if (!$rowV) {
+                        $conexion->rollback();
+                        header('Location: index.php?modulo=pagos_clientes&error=venta_no_encontrada');
+                        exit;
+                    }
+                    $total_folio  = round(floatval($rowV['precio_de_venta']), 2);
+                    $stP = $conexion->prepare("SELECT COALESCE(SUM(monto), 0) AS pagado FROM pagos_recibidos WHERE venta_id = ? AND deleted_at IS NULL");
+                    $stP->bind_param('i', $venta_id);
+                    $stP->execute();
+                    $pagado_folio = round(floatval($stP->get_result()->fetch_assoc()['pagado'] ?? 0), 2);
+                    $saldo_folio  = round($total_folio - $pagado_folio, 2);
+                    if ($monto <= 0 || $monto > ($saldo_folio + 0.009)) {
+                        $conexion->rollback();
+                        $redir = ($volver_post === 'ventas')
+                            ? 'index.php?modulo=pagos_clientes&volver=ventas&venta_id=' . $venta_id . '&error=excede_saldo'
+                            : 'index.php?modulo=pagos_clientes&error=excede_saldo';
+                        header('Location: ' . $redir);
+                        exit;
+                    }
+                    $conexion->commit();
+                } catch (Throwable $e) {
+                    $conexion->rollback();
+                    throw $e;
+                }
+            }
                 $sql = "INSERT INTO pagos_recibidos (cliente_id, venta_id, monto, fecha_pago, metodo_pago, referencia, nota, usuario_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
                 $stmt = $conexion->prepare($sql);
                 $stmt->bind_param('iidssssi', $cliente_id, $venta_id_sql, $monto, $fecha_pago, $metodo_pago, $referencia, $nota, $usuario_id);
@@ -447,10 +479,30 @@ if (!function_exists('formatoMoneda')) {
                 </div>
                 <div>
                     <label class="block text-xs font-bold text-slate-600 mb-1">Venta asociada (opcional)</label>
-                    <select name="venta_id" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-500 text-sm">
+                    <?php
+$cobrado_por_venta = [];
+$res_cob = $conexion->query("SELECT venta_id, COALESCE(SUM(monto), 0) AS cobrado FROM pagos_recibidos WHERE venta_id IS NOT NULL AND deleted_at IS NULL GROUP BY venta_id");
+if ($res_cob) {
+    while ($rc = $res_cob->fetch_assoc()) {
+        $cobrado_por_venta[intval($rc['venta_id'])] = round(floatval($rc['cobrado']), 2);
+    }
+}
+?>
+                    <div id="pb-resumen-folio-pago" class="hidden mb-4 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-4">
+            <span>Total folio: <strong id="pb-folio-total" class="text-slate-900">$0.00</strong></span>
+            <span>Pagado: <strong id="pb-folio-pagado" class="text-teal-700">$0.00</strong></span>
+            <span>Saldo pendiente: <strong id="pb-folio-saldo" class="text-pink-600">$0.00</strong></span>
+        </div>
+        <button type="button" id="pb-btn-liquidar-saldo" onclick="pbLiquidarSaldoFolio()" class="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-bold hover:bg-slate-800 transition">Liquidar saldo</button>
+    </div>
+    <p id="pb-folio-alerta" class="hidden mt-2 text-rose-600 font-semibold"></p>
+</div>
+                    <select name="venta_id" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-500 text-sm truncate max-w-full">
                         <option value="0">— Sin folio —</option>
                         <?php foreach ($lista_ventas as $v): ?>
-                            <option value="<?= $v['id'] ?>"><?= htmlspecialchars($v['folio_venta']) ?> · <?= htmlspecialchars($v['nombre_negocio'] ?? '—') ?> ($<?= formatoMoneda($v['precio_de_venta']) ?>)</option>
+                            <?php $vt = round(floatval($v['precio_de_venta'] ?? 0), 2); $vp = $cobrado_por_venta[intval($v['id'])] ?? 0.0; $vs = max(0, round($vt - $vp, 2)); ?><option value="<?= $v['id'] ?>" data-total="<?= $vt ?>" data-pagado="<?= $vp ?>" data-saldo="<?= $vs ?>"><?= htmlspecialchars($v['folio_venta']) ?> · <?= htmlspecialchars($v['nombre_negocio'] ?? '—') ?> (Saldo: $<?= formatoMoneda($vs) ?>)</option>
                         <?php endforeach; ?>
                     </select>
                 </div>
@@ -521,6 +573,26 @@ if (!function_exists('formatoMoneda')) {
                 </div>
                 <div>
                     <label class="block text-xs font-bold text-slate-600 mb-1">Venta asociada</label>
+                    <?php
+$cobrado_por_venta = [];
+$res_cob = $conexion->query("SELECT venta_id, COALESCE(SUM(monto), 0) AS cobrado FROM pagos_recibidos WHERE venta_id IS NOT NULL AND deleted_at IS NULL GROUP BY venta_id");
+if ($res_cob) {
+    while ($rc = $res_cob->fetch_assoc()) {
+        $cobrado_por_venta[intval($rc['venta_id'])] = round(floatval($rc['cobrado']), 2);
+    }
+}
+?>
+                    <div id="pb-resumen-folio-pago" class="hidden mb-4 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-4">
+            <span>Total folio: <strong id="pb-folio-total" class="text-slate-900">$0.00</strong></span>
+            <span>Pagado: <strong id="pb-folio-pagado" class="text-teal-700">$0.00</strong></span>
+            <span>Saldo pendiente: <strong id="pb-folio-saldo" class="text-pink-600">$0.00</strong></span>
+        </div>
+        <button type="button" id="pb-btn-liquidar-saldo" onclick="pbLiquidarSaldoFolio()" class="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-bold hover:bg-slate-800 transition">Liquidar saldo</button>
+    </div>
+    <p id="pb-folio-alerta" class="hidden mt-2 text-rose-600 font-semibold"></p>
+</div>
                     <select name="venta_id" id="edit-venta" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-500 text-sm">
                         <option value="0">— Sin folio —</option>
                         <?php foreach ($lista_ventas as $v): ?>
@@ -615,5 +687,89 @@ document.addEventListener('keydown', function(e) {
         url.searchParams.delete('monto');
         window.history.replaceState({}, '', url.toString());
     }
+})();
+</script>
+<script id="pb-pagos-validacion-js">
+(function() {
+    function parseNum(v) {
+        var n = parseFloat(String(v || '0').replace(/[^0-9.-]/g, ''));
+        return isNaN(n) ? 0 : n;
+    }
+    function fmtMoney(n) {
+        return '$' + n.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+    window.pbRefrescarResumenFolio = function() {
+        var modal = document.getElementById('modal-registrar');
+        var sel = modal ? modal.querySelector('[name="venta_id"]') : document.querySelector('[name="venta_id"]');
+        var inpMonto = modal ? modal.querySelector('[name="monto"]') : document.querySelector('[name="monto"]');
+        var btnSubmit = modal ? modal.querySelector('button[type="submit"]') : null;
+        var box = document.getElementById('pb-resumen-folio-pago');
+        var alerta = document.getElementById('pb-folio-alerta');
+        var btnLiq = document.getElementById('pb-btn-liquidar-saldo');
+        if (!sel || !box) return;
+
+        var vid = parseInt(sel.value || '0', 10);
+        var opt = sel.options[sel.selectedIndex];
+        if (!vid || !opt) {
+            box.classList.add('hidden');
+            if (inpMonto) inpMonto.removeAttribute('max');
+            if (btnSubmit) { btnSubmit.disabled = false; btnSubmit.classList.remove('opacity-50', 'cursor-not-allowed'); }
+            return;
+        }
+        var total  = parseNum(opt.dataset.total);
+        var pagado = parseNum(opt.dataset.pagado);
+        var saldo  = opt.dataset.saldo !== undefined ? parseNum(opt.dataset.saldo) : Math.max(0, total - pagado);
+
+        box.classList.remove('hidden');
+        document.getElementById('pb-folio-total').textContent  = fmtMoney(total);
+        document.getElementById('pb-folio-pagado').textContent = fmtMoney(pagado);
+        document.getElementById('pb-folio-saldo').textContent  = fmtMoney(saldo);
+
+        if (btnLiq) {
+            btnLiq.disabled = saldo <= 0;
+            btnLiq.classList.toggle('opacity-50', saldo <= 0);
+        }
+        if (inpMonto) {
+            inpMonto.max = saldo.toFixed(2);
+            var monto = parseNum(inpMonto.value);
+            var excede = saldo <= 0 || monto <= 0 || monto > (saldo + 0.009);
+            if (alerta) {
+                if (saldo <= 0) {
+                    alerta.textContent = 'Este folio ya está liquidado ($0.00 de saldo pendiente).';
+                    alerta.classList.remove('hidden');
+                } else if (monto > (saldo + 0.009)) {
+                    alerta.textContent = 'El monto excede el saldo pendiente del folio (' + fmtMoney(saldo) + ').';
+                    alerta.classList.remove('hidden');
+                } else {
+                    alerta.classList.add('hidden');
+                }
+            }
+            if (btnSubmit) {
+                btnSubmit.disabled = excede;
+                btnSubmit.classList.toggle('opacity-50', excede);
+                btnSubmit.classList.toggle('cursor-not-allowed', excede);
+            }
+        }
+    };
+    window.pbLiquidarSaldoFolio = function() {
+        var modal = document.getElementById('modal-registrar');
+        var sel = modal ? modal.querySelector('[name="venta_id"]') : document.querySelector('[name="venta_id"]');
+        var inpMonto = modal ? modal.querySelector('[name="monto"]') : document.querySelector('[name="monto"]');
+        if (!sel || !inpMonto) return;
+        var opt = sel.options[sel.selectedIndex];
+        if (!opt) return;
+        var saldo = Math.max(0, parseNum(opt.dataset.saldo || (parseNum(opt.dataset.total) - parseNum(opt.dataset.pagado))));
+        inpMonto.value = saldo.toFixed(2);
+        window.pbRefrescarResumenFolio();
+    };
+    document.addEventListener('change', function(e) {
+        if (e.target && (e.target.name === 'venta_id' || e.target.name === 'monto')) window.pbRefrescarResumenFolio();
+    });
+    document.addEventListener('input', function(e) {
+        if (e.target && e.target.name === 'monto') window.pbRefrescarResumenFolio();
+    });
+    document.addEventListener('DOMContentLoaded', function() {
+        setTimeout(window.pbRefrescarResumenFolio, 120);
+    });
 })();
 </script>
