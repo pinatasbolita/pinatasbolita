@@ -1425,7 +1425,7 @@ $stmt->close();
     @page { margin: 8mm; }
     header, aside, nav, form, #tabs-scroll, .pb-no-print, button, a[href*="exportar_"] { display: none !important; }
     body, main, .pb-print-area { width: 100% !important; max-width: 100% !important; margin: 0 !important; padding: 0 !important; background: #fff !important; }
-    .pb-print-header { display: flex !important; width: 100% !important; margin-bottom: 10px !important; padding-bottom: 8px !important; }
+    .pb-print-header { display: flex !important; align-items: center !important; justify-content: space-between !important; gap: 16px !important; width: 100% !important; margin-bottom: 12px !important; padding-bottom: 10px !important; border-bottom: 2px solid #6a0973 !important; }
     .grid { gap: 8px !important; margin-bottom: 10px !important; }
     .rounded-2xl { padding: 10px 12px !important; box-shadow: none !important; }
     .grid > .rounded-2xl { break-inside: avoid; page-break-inside: avoid; }
@@ -1435,15 +1435,18 @@ $stmt->close();
     .shadow-sm, .shadow { box-shadow: none !important; }
 }
 </style>
-<div class="pb-print-header hidden items-center justify-between border-b-2 border-slate-900 pb-3 mb-4">
-    <div>
-        <div class="text-lg font-black" style="color:#6a0973;">Piñatas Bolita — Reporte Ejecutivo</div>
-        <div class="text-xs text-slate-500">Período: <?= htmlspecialchars($rango_label_actual) ?> (<?= htmlspecialchars($fecha_inicio) ?> al <?= htmlspecialchars($fecha_fin) ?>)</div>
+<div class="pb-print-header hidden items-center justify-between gap-4 border-b-2 pb-3 mb-4" style="border-color:#6a0973;">
+    <div class="flex items-center gap-3 min-w-0">
+        <img src="../logo-pinatas-bolita-final.png" alt="Piñatas Bolita" style="height:44px; width:auto; object-fit:contain; flex-shrink:0;">
+        <div class="min-w-0">
+            <div class="text-lg font-black leading-tight" style="color:#6a0973;">Piñatas Bolita — Reporte Ejecutivo</div>
+            <div class="text-xs text-slate-600 mt-0.5">Período: <strong><?= htmlspecialchars($rango_label_actual) ?></strong> (<?= htmlspecialchars($fecha_inicio) ?> al <?= htmlspecialchars($fecha_fin) ?>)</div>
+        </div>
     </div>
-    <div class="text-right text-[11px] text-slate-500">
-        <div>Impreso: <?= date('d/m/Y H:i') ?></div>
-        <div>Sección: <?= htmlspecialchars(strtoupper($seccion)) ?></div>
-        <div>Mercado: <?= $mercado === 'nacional' ? 'Solo Nacional' : ($mercado === 'exportacion' ? 'Solo Exportación' : 'Todos') ?></div>
+    <div class="text-right text-[11px] leading-snug text-slate-600 shrink-0">
+        <div>Impreso: <strong class="text-slate-800"><?= date('d/m/Y H:i') ?></strong></div>
+        <div>Sección: <strong style="color:#d90d98;"><?= htmlspecialchars(strtoupper($seccion)) ?></strong></div>
+        <div>Mercado: <strong class="text-slate-800"><?= $mercado === 'nacional' ? 'Solo Nacional' : ($mercado === 'exportacion' ? 'Solo Exportación' : 'Todos') ?></strong></div>
     </div>
 </div>
 <div class="pb-no-print flex items-center gap-2.5 shrink-0">
