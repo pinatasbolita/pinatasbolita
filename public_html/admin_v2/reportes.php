@@ -1427,7 +1427,11 @@ $stmt->close();
     body, main, .pb-print-area { width: 100% !important; max-width: 100% !important; margin: 0 !important; padding: 0 !important; background: #fff !important; }
     .pb-print-header { display: flex !important; width: 100% !important; margin-bottom: 10px !important; padding-bottom: 8px !important; }
     .grid { gap: 8px !important; margin-bottom: 10px !important; }
-    .rounded-2xl { padding: 10px 12px !important; break-inside: avoid; page-break-inside: avoid; box-shadow: none !important; }
+    .rounded-2xl { padding: 10px 12px !important; box-shadow: none !important; }
+    .grid > .rounded-2xl { break-inside: avoid; page-break-inside: avoid; }
+    table { width: 100% !important; border-collapse: collapse !important; }
+    thead { display: table-header-group; }
+    tr { break-inside: avoid; page-break-inside: avoid; }
     .shadow-sm, .shadow { box-shadow: none !important; }
 }
 </style>
