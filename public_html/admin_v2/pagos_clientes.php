@@ -184,10 +184,10 @@ $params = [];
 $types  = '';
 
 if ($buscar !== '') {
-    $where[]  = "(cl.nombre_negocio LIKE ? OR p.referencia LIKE ? OR p.nota LIKE ?)";
+    $where[]  = "(cl.nombre_negocio LIKE ? OR p.referencia LIKE ? OR p.nota LIKE ? OR EXISTS (SELECT 1 FROM ventas vb WHERE vb.id = p.venta_id AND vb.folio_venta LIKE ?))";
     $like     = '%' . $buscar . '%';
-    $params[] = $like; $params[] = $like; $params[] = $like;
-    $types   .= 'sss';
+    $params[] = $like; $params[] = $like; $params[] = $like; $params[] = $like;
+    $types   .= 'ssss';
 }
 if ($fecha_desde !== '') {
     $where[]  = "DATE(p.fecha_pago) >= ?";
