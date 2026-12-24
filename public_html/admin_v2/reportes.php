@@ -1188,28 +1188,42 @@ if ($rAg) {
 $clientes_cxc = [];
 $stmt = $conexion->prepare("
     SELECT c.id, c.nombre_negocio, c.tipo_cliente,
-        (SELECT COUNT(*) FROM ventas v
-         WHERE v.cliente_id = c.id) AS num_ventas,
-        (SELECT COALESCE(SUM(v.precio_de_venta), 0) FROM ventas v
-         WHERE v.cliente_id = c.id) AS total_ventas,
-        (SELECT COUNT(*) FROM pagos_recibidos p
-         INNER JOIN ventas v ON v.id = p.venta_id
-         WHERE v.cliente_id = c.id AND p.deleted_at IS NULL) AS num_pagos,
-        (SELECT COALESCE(SUM(p.monto), 0) FROM pagos_recibidos p
-         INNER JOIN ventas v ON v.id = p.venta_id
-         WHERE v.cliente_id = c.id AND p.deleted_at IS NULL) AS total_pagos,
-        (SELECT COALESCE(SUM(p.monto), 0) FROM pagos_recibidos p
-         LEFT JOIN ventas v ON v.id = p.venta_id
-         WHERE p.cliente_id = c.id AND p.deleted_at IS NULL
-           AND (p.venta_id IS NULL OR p.venta_id = 0 OR v.id IS NULL)) AS pagos_sin_folio,
-        (SELECT COALESCE(SUM(sf.saldo_folio), 0) FROM (
-            SELECT v.id, GREATEST(0, v.precio_de_venta - COALESCE(SUM(p.monto), 0)) AS saldo_folio
+        COALESCE(v_agg.num_ventas, 0) AS num_ventas,
+        COALESCE(v_agg.total_ventas, 0) AS total_ventas,
+        COALESCE(p_agg.num_pagos, 0) AS num_pagos,
+        COALESCE(p_agg.total_pagos, 0) AS total_pagos,
+        COALESCE(ps_agg.pagos_sin_folio, 0) AS pagos_sin_folio,
+        COALESCE(s_agg.saldo_real, 0) AS saldo_real
+    FROM clientes c
+    LEFT JOIN (
+        SELECT cliente_id, COUNT(*) AS num_ventas, COALESCE(SUM(precio_de_venta), 0) AS total_ventas
+        FROM ventas
+        GROUP BY cliente_id
+    ) v_agg ON v_agg.cliente_id = c.id
+    LEFT JOIN (
+        SELECT v.cliente_id, COUNT(p.id) AS num_pagos, COALESCE(SUM(p.monto), 0) AS total_pagos
+        FROM pagos_recibidos p
+        INNER JOIN ventas v ON v.id = p.venta_id
+        WHERE p.deleted_at IS NULL
+        GROUP BY v.cliente_id
+    ) p_agg ON p_agg.cliente_id = c.id
+    LEFT JOIN (
+        SELECT p.cliente_id, COALESCE(SUM(p.monto), 0) AS pagos_sin_folio
+        FROM pagos_recibidos p
+        LEFT JOIN ventas v ON v.id = p.venta_id
+        WHERE p.deleted_at IS NULL AND (p.venta_id IS NULL OR p.venta_id = 0 OR v.id IS NULL)
+        GROUP BY p.cliente_id
+    ) ps_agg ON ps_agg.cliente_id = c.id
+    LEFT JOIN (
+        SELECT cliente_id, COALESCE(SUM(saldo_folio), 0) AS saldo_real
+        FROM (
+            SELECT v.cliente_id, GREATEST(0, v.precio_de_venta - COALESCE(SUM(p.monto), 0)) AS saldo_folio
             FROM ventas v
             LEFT JOIN pagos_recibidos p ON p.venta_id = v.id AND p.deleted_at IS NULL
-            WHERE v.cliente_id = c.id
-            GROUP BY v.id, v.precio_de_venta
-        ) sf) AS saldo_real
-    FROM clientes c
+            GROUP BY v.id, v.cliente_id, v.precio_de_venta
+        ) sf
+        GROUP BY cliente_id
+    ) s_agg ON s_agg.cliente_id = c.id
     WHERE c.deleted_at IS NULL
     ORDER BY total_ventas DESC, c.nombre_negocio ASC
 ");
@@ -2719,7 +2733,7 @@ $stmt->close();
                                 <td class="px-3 py-3 text-center text-slate-500"><?= $c['num_ventas'] ?></td>
                                 <td class="px-3 py-3 text-right font-bold text-pink-600 num">$<?= formatoMoneda($c['total_ventas']) ?></td>
                                 <td class="px-3 py-3 text-center text-slate-500"><?= $c['num_pagos'] ?></td>
-                                <td class="px-3 py-3 text-right font-bold text-emerald-600 num">$<?= formatoMoneda($c['total_pagos']) ?></td>
+                                <td class="px-3 py-3 text-right font-bold text-emerald-600 num">$<?= formatoMoneda($c['total_pagos']) ?><?php if (!empty($c['pagos_sin_folio']) && $c['pagos_sin_folio'] > 0): ?><div class="text-[10px] font-normal text-slate-400">+ $<?= formatoMoneda($c['pagos_sin_folio']) ?> otro sist.</div><?php endif; ?></td>
                                 <td class="px-3 py-3 text-right font-black <?= $color_saldo ?> num">
                                     <i class="fa-solid <?= $icono_saldo ?> text-[9px]"></i> $<?= formatoMoneda(abs($saldo)) ?>
                                 </td>
