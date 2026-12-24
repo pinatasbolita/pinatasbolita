@@ -22,6 +22,29 @@ if (!function_exists('formatoMonedaConSigno')) {
 
 // ─── Filtros de fecha ───────────────────────────────────────
 $rango = $_GET['rango'] ?? 'mes';   // 'hoy', 'semana', 'mes', 'año', 'custom'
+$mercado = $_GET['mercado'] ?? 'todos'; // 'todos', 'nacional', 'exportacion'
+if (!in_array($mercado, ['todos', 'nacional', 'exportacion'], true)) {
+    $mercado = 'todos';
+}
+$sql_m_v = '';
+$sql_m_va = '';
+$sql_m_p = '';
+$sql_m_pa = '';
+$sql_m_c = '';
+if ($mercado === 'nacional') {
+    $sql_m_v  = " AND cliente_id IN (SELECT id FROM clientes WHERE es_exportacion = 0) ";
+    $sql_m_va = " AND v.cliente_id IN (SELECT id FROM clientes WHERE es_exportacion = 0) ";
+    $sql_m_p  = " AND cliente_id IN (SELECT id FROM clientes WHERE es_exportacion = 0) ";
+    $sql_m_pa = " AND p.cliente_id IN (SELECT id FROM clientes WHERE es_exportacion = 0) ";
+    $sql_m_c  = " AND c.es_exportacion = 0 ";
+} elseif ($mercado === 'exportacion') {
+    $sql_m_v  = " AND cliente_id IN (SELECT id FROM clientes WHERE es_exportacion = 1) ";
+    $sql_m_va = " AND v.cliente_id IN (SELECT id FROM clientes WHERE es_exportacion = 1) ";
+    $sql_m_p  = " AND cliente_id IN (SELECT id FROM clientes WHERE es_exportacion = 1) ";
+    $sql_m_pa = " AND p.cliente_id IN (SELECT id FROM clientes WHERE es_exportacion = 1) ";
+    $sql_m_c  = " AND c.es_exportacion = 1 ";
+}
+$mercado_qs = '&mercado=' . urlencode($mercado);
 $desde = trim($_GET['desde'] ?? '');
 $hasta = trim($_GET['hasta'] ?? '');
 
@@ -125,7 +148,7 @@ $kpi_ventas = ['total' => 0, 'num' => 0, 'piezas' => 0, 'ticket' => 0];
 $stmt = $conexion->prepare("
     SELECT COUNT(*) AS num, COALESCE(SUM(precio_de_venta), 0) AS total, COALESCE(SUM(total_piezas), 0) AS piezas
     FROM ventas
-    WHERE DATE(fecha_venta) BETWEEN ? AND ?
+    WHERE DATE(fecha_venta) BETWEEN ? AND ? {$sql_m_v}
 ");
 $stmt->bind_param('ss', $fecha_inicio, $fecha_fin);
 $stmt->execute();
@@ -142,7 +165,7 @@ $ventas_por_dia = [];
 $stmt = $conexion->prepare("
     SELECT DATE(fecha_venta) AS dia, COUNT(*) AS num, COALESCE(SUM(precio_de_venta), 0) AS total
     FROM ventas
-    WHERE DATE(fecha_venta) BETWEEN ? AND ?
+    WHERE DATE(fecha_venta) BETWEEN ? AND ? {$sql_m_v}
     GROUP BY DATE(fecha_venta)
     ORDER BY dia ASC
 ");
@@ -166,7 +189,7 @@ $stmt = $conexion->prepare("
     FROM ventas_detalle vd
     INNER JOIN ventas v ON v.id = vd.venta_id
     LEFT JOIN productos p ON p.id = vd.producto_id
-    WHERE DATE(v.fecha_venta) BETWEEN ? AND ?
+    WHERE DATE(v.fecha_venta) BETWEEN ? AND ? {$sql_m_va}
     GROUP BY vd.producto_id, p.nombre
     ORDER BY piezas DESC
     LIMIT 25
@@ -189,7 +212,7 @@ $stmt = $conexion->prepare("
     SELECT c.nombre_negocio, COUNT(v.id) AS num_ventas, COALESCE(SUM(v.precio_de_venta), 0) AS total
     FROM ventas v
     LEFT JOIN clientes c ON c.id = v.cliente_id
-    WHERE DATE(v.fecha_venta) BETWEEN ? AND ?
+    WHERE DATE(v.fecha_venta) BETWEEN ? AND ? {$sql_m_va}
     GROUP BY v.cliente_id, c.nombre_negocio
     ORDER BY total DESC
     LIMIT 10
@@ -467,7 +490,7 @@ $fecha_fin_ant   = date('Y-m-d', strtotime($fecha_inicio . ' -1 day'));
 $fecha_inicio_ant= date('Y-m-d', strtotime($fecha_fin_ant . ' -' . ($dias_periodo - 1) . ' days'));
 
 $prev_ingresos = 0;
-$stmt = $conexion->prepare("SELECT COALESCE(SUM(monto),0) AS total FROM pagos_recibidos WHERE deleted_at IS NULL AND (nota IS NULL OR nota <> 'Migración histórica') AND DATE(fecha_pago) BETWEEN ? AND ?");
+$stmt = $conexion->prepare("SELECT COALESCE(SUM(monto),0) AS total FROM pagos_recibidos WHERE deleted_at IS NULL  AND (nota IS NULL OR nota <> 'Migración histórica') AND DATE(fecha_pago) BETWEEN ? AND ?");
 $stmt->bind_param('ss', $fecha_inicio_ant, $fecha_fin_ant);
 $stmt->execute();
 $prev_ingresos = floatval($stmt->get_result()->fetch_assoc()['total']);
@@ -516,7 +539,7 @@ $anio_fin = $anio_ref . '-12-31';
 $balance_anual = 0;
 $stmt = $conexion->prepare("
     SELECT
-      (SELECT COALESCE(SUM(monto),0) FROM pagos_recibidos WHERE deleted_at IS NULL AND (nota IS NULL OR nota <> 'Migración histórica') AND DATE(fecha_pago) BETWEEN ? AND ?)
+      (SELECT COALESCE(SUM(monto),0) FROM pagos_recibidos WHERE deleted_at IS NULL  AND (nota IS NULL OR nota <> 'Migración histórica') AND DATE(fecha_pago) BETWEEN ? AND ?)
     - (SELECT COALESCE(SUM(mc.subtotal),0) FROM material_compras mc INNER JOIN inventario_materiales im ON im.id = mc.material_id WHERE mc.deleted_at IS NULL AND im.categoria_id NOT IN (14,15,16,17,18,19) AND DATE(mc.fecha_compra) BETWEEN ? AND ?)
     - (SELECT COALESCE(SUM(monto),0) FROM gastos_operativos WHERE deleted_at IS NULL AND fecha BETWEEN ? AND ?)
     - (SELECT COALESCE(SUM(monto_neto),0) FROM empleado_pagos WHERE deleted_at IS NULL AND fecha_pago BETWEEN ? AND ?) AS balance_anual
@@ -1113,6 +1136,7 @@ $r = $conexion->query("
     SELECT COALESCE(SUM(v.precio_de_venta), 0) AS ventas,
            COUNT(DISTINCT v.cliente_id) AS clientes
     FROM ventas v
+    WHERE 1=1 {$sql_m_va}
 ");
 $row = $r->fetch_assoc();
 $kpi_por_cliente['total_ventas']  = floatval($row['ventas']);
@@ -1123,7 +1147,7 @@ $r = $conexion->query("
     SELECT COALESCE(SUM(p.monto), 0) AS cobrado
     FROM pagos_recibidos p
     INNER JOIN ventas v ON v.id = p.venta_id
-    WHERE p.deleted_at IS NULL
+    WHERE p.deleted_at IS NULL {$sql_m_va}
 ");
 $kpi_por_cliente['total_cobrado'] = floatval($r->fetch_assoc()['cobrado']);
 
@@ -1131,7 +1155,7 @@ $rSin = $conexion->query("
     SELECT COALESCE(SUM(p.monto), 0) AS sin_folio
     FROM pagos_recibidos p
     LEFT JOIN ventas v ON v.id = p.venta_id
-    WHERE p.deleted_at IS NULL AND (p.venta_id IS NULL OR p.venta_id = 0 OR v.id IS NULL)
+    WHERE p.deleted_at IS NULL {$sql_m_pa} AND (p.venta_id IS NULL OR p.venta_id = 0 OR v.id IS NULL)
 ");
 $kpi_por_cliente['pagos_sin_folio'] = floatval($rSin->fetch_assoc()['sin_folio']);
 
@@ -1141,6 +1165,7 @@ $rSal = $conexion->query("
         SELECT GREATEST(0, v.precio_de_venta - COALESCE(SUM(p.monto), 0)) AS saldo_folio
         FROM ventas v
         LEFT JOIN pagos_recibidos p ON p.venta_id = v.id AND p.deleted_at IS NULL
+        WHERE 1=1 {$sql_m_va}
         GROUP BY v.id, v.precio_de_venta
     ) t
 ");
@@ -1163,6 +1188,7 @@ $rAg = $conexion->query("
         (v.precio_de_venta - COALESCE(SUM(pr.monto), 0)) AS saldo_folio
     FROM ventas v
     LEFT JOIN pagos_recibidos pr ON pr.venta_id = v.id AND pr.deleted_at IS NULL
+    WHERE 1=1 {$sql_m_va}
     GROUP BY v.id, v.precio_de_venta, v.fecha_venta
     HAVING saldo_folio > 0.01
 ");
@@ -1224,7 +1250,7 @@ $stmt = $conexion->prepare("
         ) sf
         GROUP BY cliente_id
     ) s_agg ON s_agg.cliente_id = c.id
-    WHERE c.deleted_at IS NULL
+    WHERE c.deleted_at IS NULL {$sql_m_c}
     ORDER BY total_ventas DESC, c.nombre_negocio ASC
 ");
 $stmt->execute();
@@ -1274,7 +1300,7 @@ $grafico_gasto_categorias = json_encode([
 ], JSON_UNESCAPED_UNICODE);
 
 // ─── Sección activa (tabs) ──────────────────────────────────
-$seccion = $_GET['seccion'] ?? 'ventas';
+$seccion = $_GET['seccion'] ?? 'resumen';
 if (!in_array($seccion, ['resumen', 'ventas', 'pedidos', 'inventario', 'compras', 'produccion', 'ingresos', 'finanzas', 'por_cliente', 'gastos', 'armadores'], true)) $seccion = 'ventas';
 // ─── KPIs de PRODUCCIÓN ─────────────────────────────────────
 $kpi_produccion = ['piezas' => 0, 'tareas' => 0, 'armadores' => 0, 'promedio' => 0];
@@ -1433,6 +1459,7 @@ $stmt->close();
     <input type="hidden" name="modulo" value="reportes">
     <input type="hidden" name="seccion" value="<?= htmlspecialchars($seccion) ?>">
     <input type="hidden" name="rango" id="filtro-rango" value="<?= htmlspecialchars($rango) ?>">
+    <input type="hidden" name="mercado" id="filtro-mercado" value="<?= htmlspecialchars($mercado) ?>">
 
     <div class="flex flex-wrap items-center gap-2 mb-3">
         <?php
@@ -1451,6 +1478,29 @@ $stmt->close();
                     onclick="document.getElementById('filtro-rango').value='<?= $val ?>'; this.form.submit();"
                     class="px-3 py-1.5 rounded-lg text-xs font-bold transition <?= $activo ? $c[2] : $c[3] ?>">
                 <?= $lbl ?>
+            </button>
+        <?php endforeach; ?>
+
+        <span class="hidden sm:inline-block w-px h-5 bg-slate-200 mx-1"></span>
+
+        <?php
+        $chips_mercado = [
+            ['todos',       'Todos',            'bg-slate-800 text-white',   'bg-slate-100 text-slate-600 hover:bg-slate-200'],
+            ['nacional',    'Solo Nacional',    'text-white',                'bg-cyan-50 text-cyan-800 hover:bg-cyan-100'],
+            ['exportacion', 'Solo Exportación', 'text-white',                'bg-fuchsia-50 text-fuchsia-800 hover:bg-fuchsia-100'],
+        ];
+        foreach ($chips_mercado as $cm):
+            $mVal = $cm[0]; $mLbl = $cm[1];
+            $mAct = ($mercado === $mVal);
+            $mStyle = '';
+            if ($mAct && $mVal === 'nacional')    $mStyle = 'style="background-color:#09cddb;"';
+            if ($mAct && $mVal === 'exportacion') $mStyle = 'style="background-color:#6a0973;"';
+        ?>
+            <button type="button"
+                    <?= $mStyle ?>
+                    onclick="document.getElementById('filtro-mercado').value='<?= $mVal ?>'; this.form.submit();"
+                    class="px-3 py-1.5 rounded-lg text-xs font-bold transition <?= $mAct ? $cm[2] : $cm[3] ?>">
+                <?= $mLbl ?>
             </button>
         <?php endforeach; ?>
     </div>
@@ -1481,58 +1531,58 @@ $stmt->close();
 <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 mb-5">
     <div id="tabs-scroll" class="flex flex-wrap items-center gap-2 bg-white p-2 rounded-2xl shadow-sm border border-slate-200 flex-1 min-w-0">
         <?php $_act = ($seccion === 'resumen'); ?>
-        <a data-activo="<?= $_act ? '1' : '0' ?>" href="index.php?modulo=reportes&seccion=resumen&rango=<?= urlencode($rango) ?><?= $rango === 'custom' ? '&desde=' . urlencode($fecha_inicio) . '&hasta=' . urlencode($fecha_fin) : '' ?>"
+        <a data-activo="<?= $_act ? '1' : '0' ?>" href="index.php?modulo=reportes&seccion=resumen&rango=<?= urlencode($rango) ?><?= $mercado_qs ?><?= $rango === 'custom' ? '&desde=' . urlencode($fecha_inicio) . '&hasta=' . urlencode($fecha_fin) : '' ?>"
            class="px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition <?= $_act ? 'text-white' : 'text-slate-600 hover:bg-slate-100' ?> whitespace-nowrap"
            <?= $_act ? 'style="background-color:#d90d98;"' : '' ?>>
             <i class="fa-solid fa-gauge-high"></i> Resumen
         </a>
         <?php $_act = ($seccion === 'ventas'); ?>
-        <a data-activo="<?= $_act ? '1' : '0' ?>" href="index.php?modulo=reportes&seccion=ventas&rango=<?= urlencode($rango) ?><?= $rango === 'custom' ? '&desde=' . urlencode($fecha_inicio) . '&hasta=' . urlencode($fecha_fin) : '' ?>"
+        <a data-activo="<?= $_act ? '1' : '0' ?>" href="index.php?modulo=reportes&seccion=ventas&rango=<?= urlencode($rango) ?><?= $mercado_qs ?><?= $rango === 'custom' ? '&desde=' . urlencode($fecha_inicio) . '&hasta=' . urlencode($fecha_fin) : '' ?>"
            class="px-3 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap <?= $_act ? 'bg-pink-600 text-white' : 'text-slate-600 hover:bg-slate-100' ?>">
             <i class="fa-solid fa-cart-shopping mr-1"></i> Ventas
         </a>
         <?php $_act = ($seccion === 'pedidos'); ?>
-        <a data-activo="<?= $_act ? '1' : '0' ?>" href="index.php?modulo=reportes&seccion=pedidos&rango=<?= urlencode($rango) ?><?= $rango === 'custom' ? '&desde=' . urlencode($fecha_inicio) . '&hasta=' . urlencode($fecha_fin) : '' ?>"
+        <a data-activo="<?= $_act ? '1' : '0' ?>" href="index.php?modulo=reportes&seccion=pedidos&rango=<?= urlencode($rango) ?><?= $mercado_qs ?><?= $rango === 'custom' ? '&desde=' . urlencode($fecha_inicio) . '&hasta=' . urlencode($fecha_fin) : '' ?>"
            class="px-3 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap <?= $_act ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-100' ?>">
             <i class="fa-solid fa-clipboard-list mr-1"></i> Pedidos
         </a>
         <?php $_act = ($seccion === 'inventario'); ?>
-        <a data-activo="<?= $_act ? '1' : '0' ?>" href="index.php?modulo=reportes&seccion=inventario&rango=<?= urlencode($rango) ?><?= $rango === 'custom' ? '&desde=' . urlencode($fecha_inicio) . '&hasta=' . urlencode($fecha_fin) : '' ?>"
+        <a data-activo="<?= $_act ? '1' : '0' ?>" href="index.php?modulo=reportes&seccion=inventario&rango=<?= urlencode($rango) ?><?= $mercado_qs ?><?= $rango === 'custom' ? '&desde=' . urlencode($fecha_inicio) . '&hasta=' . urlencode($fecha_fin) : '' ?>"
            class="px-3 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap <?= $_act ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-100' ?>">
             <i class="fa-solid fa-boxes-stacked mr-1"></i> Inventario
         </a>
         <?php $_act = ($seccion === 'compras'); ?>
-        <a data-activo="<?= $_act ? '1' : '0' ?>" href="index.php?modulo=reportes&seccion=compras&rango=<?= urlencode($rango) ?><?= $rango === 'custom' ? '&desde=' . urlencode($fecha_inicio) . '&hasta=' . urlencode($fecha_fin) : '' ?>"
+        <a data-activo="<?= $_act ? '1' : '0' ?>" href="index.php?modulo=reportes&seccion=compras&rango=<?= urlencode($rango) ?><?= $mercado_qs ?><?= $rango === 'custom' ? '&desde=' . urlencode($fecha_inicio) . '&hasta=' . urlencode($fecha_fin) : '' ?>"
            class="px-3 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap <?= $_act ? 'bg-emerald-600 text-white' : 'text-slate-600 hover:bg-slate-100' ?>">
             <i class="fa-solid fa-money-bill-wave mr-1"></i> Compras
         </a>
         <?php $_act = ($seccion === 'produccion'); ?>
-        <a data-activo="<?= $_act ? '1' : '0' ?>" href="index.php?modulo=reportes&seccion=produccion&rango=<?= urlencode($rango) ?><?= $rango === 'custom' ? '&desde=' . urlencode($fecha_inicio) . '&hasta=' . urlencode($fecha_fin) : '' ?>"
+        <a data-activo="<?= $_act ? '1' : '0' ?>" href="index.php?modulo=reportes&seccion=produccion&rango=<?= urlencode($rango) ?><?= $mercado_qs ?><?= $rango === 'custom' ? '&desde=' . urlencode($fecha_inicio) . '&hasta=' . urlencode($fecha_fin) : '' ?>"
            class="px-3 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap <?= $_act ? 'bg-purple-600 text-white' : 'text-slate-600 hover:bg-slate-100' ?>">
             <i class="fa-solid fa-industry mr-1"></i> Producción
         </a>
         <?php $_act = ($seccion === 'ingresos'); ?>
-        <a data-activo="<?= $_act ? '1' : '0' ?>" href="index.php?modulo=reportes&seccion=ingresos&rango=<?= urlencode($rango) ?><?= $rango === 'custom' ? '&desde=' . urlencode($fecha_inicio) . '&hasta=' . urlencode($fecha_fin) : '' ?>"
+        <a data-activo="<?= $_act ? '1' : '0' ?>" href="index.php?modulo=reportes&seccion=ingresos&rango=<?= urlencode($rango) ?><?= $mercado_qs ?><?= $rango === 'custom' ? '&desde=' . urlencode($fecha_inicio) . '&hasta=' . urlencode($fecha_fin) : '' ?>"
            class="px-3 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap <?= $_act ? 'bg-amber-600 text-white' : 'text-slate-600 hover:bg-slate-100' ?>">
             <i class="fa-solid fa-hand-holding-dollar mr-1"></i> Ingresos
         </a>
         <?php $_act = ($seccion === 'finanzas'); ?>
-        <a data-activo="<?= $_act ? '1' : '0' ?>" href="index.php?modulo=reportes&seccion=finanzas&rango=<?= urlencode($rango) ?><?= $rango === 'custom' ? '&desde=' . urlencode($fecha_inicio) . '&hasta=' . urlencode($fecha_fin) : '' ?>"
+        <a data-activo="<?= $_act ? '1' : '0' ?>" href="index.php?modulo=reportes&seccion=finanzas&rango=<?= urlencode($rango) ?><?= $mercado_qs ?><?= $rango === 'custom' ? '&desde=' . urlencode($fecha_inicio) . '&hasta=' . urlencode($fecha_fin) : '' ?>"
            class="px-3 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap <?= $_act ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100' ?>">
             <i class="fa-solid fa-scale-balanced mr-1"></i> Finanzas
         </a>
         <?php $_act = ($seccion === 'por_cliente'); ?>
-        <a data-activo="<?= $_act ? '1' : '0' ?>" href="index.php?modulo=reportes&seccion=por_cliente&rango=<?= urlencode($rango) ?><?= $rango === 'custom' ? '&desde=' . urlencode($fecha_inicio) . '&hasta=' . urlencode($fecha_fin) : '' ?>"
+        <a data-activo="<?= $_act ? '1' : '0' ?>" href="index.php?modulo=reportes&seccion=por_cliente&rango=<?= urlencode($rango) ?><?= $mercado_qs ?><?= $rango === 'custom' ? '&desde=' . urlencode($fecha_inicio) . '&hasta=' . urlencode($fecha_fin) : '' ?>"
            class="px-3 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap <?= $_act ? 'bg-slate-800 text-white' : 'text-slate-600 hover:bg-slate-100' ?>">
             <i class="fa-solid fa-users-between-lines mr-1"></i> Por Cliente
         </a>
         <?php $_act = ($seccion === 'gastos'); ?>
-        <a data-activo="<?= $_act ? '1' : '0' ?>" href="index.php?modulo=reportes&seccion=gastos&rango=<?= urlencode($rango) ?><?= $rango === 'custom' ? '&desde=' . urlencode($fecha_inicio) . '&hasta=' . urlencode($fecha_fin) : '' ?>"
+        <a data-activo="<?= $_act ? '1' : '0' ?>" href="index.php?modulo=reportes&seccion=gastos&rango=<?= urlencode($rango) ?><?= $mercado_qs ?><?= $rango === 'custom' ? '&desde=' . urlencode($fecha_inicio) . '&hasta=' . urlencode($fecha_fin) : '' ?>"
            class="px-3 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap <?= $_act ? 'bg-rose-500 text-white' : 'text-slate-600 hover:bg-slate-100' ?>">
             <i class="fa-solid fa-money-bill-trend-up mr-1"></i> Gastos
         </a>
         <?php $_act = ($seccion === 'armadores'); ?>
-        <a data-activo="<?= $_act ? '1' : '0' ?>" href="index.php?modulo=reportes&seccion=armadores&rango=<?= urlencode($rango) ?><?= $rango === 'custom' ? '&desde=' . urlencode($fecha_inicio) . '&hasta=' . urlencode($fecha_fin) : '' ?>"
+        <a data-activo="<?= $_act ? '1' : '0' ?>" href="index.php?modulo=reportes&seccion=armadores&rango=<?= urlencode($rango) ?><?= $mercado_qs ?><?= $rango === 'custom' ? '&desde=' . urlencode($fecha_inicio) . '&hasta=' . urlencode($fecha_fin) : '' ?>"
            class="px-3 py-2 rounded-xl text-xs font-bold transition whitespace-nowrap <?= $_act ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-100' ?>">
             <i class="fa-solid fa-hammer mr-1"></i> Armadores
         </a>
