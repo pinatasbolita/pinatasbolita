@@ -1619,20 +1619,20 @@ $stmt->close();
 
         <div class="bg-white p-5 rounded-2xl border border-slate-200 flex flex-col justify-between">
             <div>
-                <h3 class="font-black text-slate-900 text-sm mb-2">Punto de equilibrio</h3>
-                <p class="text-xs text-slate-500 mb-4">Piñatas necesarias al precio promedio actual (<strong>$<?= formatoMoneda($precio_prom_pz) ?></strong>) para cubrir los gastos totales del período.</p>
-                <div class="flex items-baseline justify-between mb-1.5">
-                    <span class="text-2xl font-black text-slate-900 tabular-nums"><?= number_format($v_pzs) ?></span>
-                    <span class="text-xs font-bold text-slate-500 tabular-nums">Meta: <?= number_format($pzs_equilibrio) ?> pz</span>
+                <h3 class="font-black text-base mb-2" style="color:#d90d98;">Punto de equilibrio</h3>
+                <p class="text-[13px] text-slate-600 mb-4 leading-snug">Piñatas necesarias al precio promedio actual (<strong class="text-slate-900">$<?= formatoMoneda($precio_prom_pz) ?></strong>) para cubrir los gastos totales del período.</p>
+                <div class="flex items-baseline justify-between mb-2">
+                    <span class="text-3xl font-black tabular-nums" style="color:#d90d98;"><?= number_format($v_pzs) ?></span>
+                    <span class="text-[13px] font-bold text-slate-600 tabular-nums">Meta: <?= number_format($pzs_equilibrio) ?> pz</span>
                 </div>
-                <div class="w-full h-3 bg-slate-100 rounded-full overflow-hidden">
-                    <div class="h-full rounded-full" style="width:<?= $avance_eq_pct ?>%; background-color:<?= $avance_eq_pct >= 100 ? '#09cddb' : '#d90d98' ?>;"></div>
+                <div class="w-full h-3.5 bg-slate-100 rounded-full overflow-hidden">
+                    <div class="h-full rounded-full" style="width:<?= $avance_eq_pct ?>%; background-color:#d90d98;"></div>
                 </div>
-                <div class="text-[11px] font-bold mt-2" style="color:<?= $avance_eq_pct >= 100 ? '#0891b2' : '#6a0973' ?>;">
+                <div class="text-xs font-extrabold mt-2.5" style="color:#d90d98;">
                     <?= $avance_eq_pct >= 100 ? 'Punto de equilibrio superado (' . number_format($v_pzs - $pzs_equilibrio) . ' pz arriba)' : 'Avance del ' . $avance_eq_pct . '% (faltan ' . number_format(max(0, $pzs_equilibrio - $v_pzs)) . ' pz)' ?>
                 </div>
             </div>
-            <div class="mt-4 pt-3 border-t border-slate-100 text-[10px] text-slate-400">
+            <div class="mt-4 pt-3 border-t border-slate-100 text-[11px] text-slate-500">
                 Costo directo: Nómina ordinaria + Compras / Piezas producidas.
             </div>
         </div>
