@@ -390,6 +390,7 @@ $dias_es = [
 #seccion-salarios { background-color: #ffffff; border-color: #e2e8f0 !important; }
 #seccion-salarios > .cursor-pointer { background-color: #ffffff !important; color: inherit; }
 #seccion-salarios > .cursor-pointer h3,
+#seccion-salarios > .cursor-pointer h3.pb-text-morado,
 #seccion-salarios > .cursor-pointer h3 i { color: #d90d98 !important; }
 #seccion-salarios > .cursor-pointer p { color: #64748b !important; opacity: 1; }
 #btn-toggle-salarios { background-color: #6a0973 !important; color: #ffffff !important; border: none !important; }
