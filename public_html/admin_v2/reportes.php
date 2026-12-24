@@ -801,19 +801,31 @@ $kpi_gastos = [
     'num_total'   => 0,
 ];
 
-// Nómina (empleado_pagos)
+// Control de inclusión de aguinaldos en Gastos (1 = incluir, 0 = excluir)
+$incluir_aguinaldos = (($_GET['aguinaldos'] ?? '1') !== '0');
+$kpi_gastos['aguinaldo'] = ['num' => 0, 'total' => 0];
+
+// Nómina ordinaria y Aguinaldos separados (empleado_pagos.tipo_pago)
 $stmt = $conexion->prepare("
-    SELECT COUNT(*) AS num, COALESCE(SUM(monto_neto), 0) AS total
+    SELECT tipo_pago, COUNT(*) AS num, COALESCE(SUM(monto_neto), 0) AS total
     FROM empleado_pagos
     WHERE deleted_at IS NULL
       AND fecha_pago BETWEEN ? AND ?
+    GROUP BY tipo_pago
 ");
 $stmt->bind_param('ss', $fecha_inicio, $fecha_fin);
 $stmt->execute();
-$row = $stmt->get_result()->fetch_assoc();
+$resNom = $stmt->get_result();
+while ($row = $resNom->fetch_assoc()) {
+    if (($row['tipo_pago'] ?? 'nomina') === 'aguinaldo') {
+        $kpi_gastos['aguinaldo']['num']   = intval($row['num']);
+        $kpi_gastos['aguinaldo']['total'] = floatval($row['total']);
+    } else {
+        $kpi_gastos['nomina']['num']   = intval($row['num']);
+        $kpi_gastos['nomina']['total'] = floatval($row['total']);
+    }
+}
 $stmt->close();
-$kpi_gastos['nomina']['num']   = intval($row['num']);
-$kpi_gastos['nomina']['total'] = floatval($row['total']);
 
 // Compras (solo materiales de producción — excluye categorías 14-19)
 $stmt = $conexion->prepare("
@@ -845,9 +857,18 @@ $stmt->close();
 $kpi_gastos['operativos']['num']   = intval($row['num']);
 $kpi_gastos['operativos']['total'] = floatval($row['total']);
 
-// Totales
-$kpi_gastos['total']     = $kpi_gastos['nomina']['total'] + $kpi_gastos['compras']['total'] + $kpi_gastos['operativos']['total'];
-$kpi_gastos['num_total'] = $kpi_gastos['nomina']['num'] + $kpi_gastos['compras']['num'] + $kpi_gastos['operativos']['num'];
+// Totales exactos al peso (evita diferencia de $1 por redondeo individual)
+$ag_total_efectivo = $incluir_aguinaldos ? round($kpi_gastos['aguinaldo']['total']) : 0;
+$ag_num_efectivo   = $incluir_aguinaldos ? $kpi_gastos['aguinaldo']['num'] : 0;
+
+$kpi_gastos['total'] = round($kpi_gastos['nomina']['total'])
+                     + $ag_total_efectivo
+                     + round($kpi_gastos['compras']['total'])
+                     + round($kpi_gastos['operativos']['total']);
+$kpi_gastos['num_total'] = $kpi_gastos['nomina']['num']
+                         + $ag_num_efectivo
+                         + $kpi_gastos['compras']['num']
+                         + $kpi_gastos['operativos']['num'];
 
 // ─── Gastos operativos por categoría (para tabla) ───────────
 $gastos_op_por_cat = [];
@@ -884,6 +905,7 @@ $stmt = $conexion->prepare("
     INNER JOIN empleados e ON e.id = ep.empleado_id
     WHERE ep.deleted_at IS NULL
       AND ep.fecha_pago BETWEEN ? AND ?
+      " . ($incluir_aguinaldos ? '' : "AND ep.tipo_pago = 'nomina'") . "
     GROUP BY e.id, e.nombre, e.apellido_paterno
     ORDER BY total DESC
     LIMIT 15
@@ -930,20 +952,26 @@ $stmt->close();
 // ─── Serie diaria de gastos ─────────────────────────────────
 $gastos_serie = [];
 
-// Nómina por día
+// Nómina y Aguinaldos por día
 $stmt = $conexion->prepare("
-    SELECT fecha_pago AS dia, COALESCE(SUM(monto_neto), 0) AS total
+    SELECT fecha_pago AS dia, tipo_pago, COALESCE(SUM(monto_neto), 0) AS total
     FROM empleado_pagos
     WHERE deleted_at IS NULL AND fecha_pago BETWEEN ? AND ?
-    GROUP BY fecha_pago
+    GROUP BY fecha_pago, tipo_pago
 ");
 $stmt->bind_param('ss', $fecha_inicio, $fecha_fin);
 $stmt->execute();
 $res = $stmt->get_result();
 while ($row = $res->fetch_assoc()) {
     $d = $row['dia'];
-    if (!isset($gastos_serie[$d])) $gastos_serie[$d] = ['nomina' => 0, 'compras' => 0, 'operativos' => 0];
-    $gastos_serie[$d]['nomina'] += floatval($row['total']);
+    if (!isset($gastos_serie[$d])) $gastos_serie[$d] = ['nomina' => 0, 'aguinaldo' => 0, 'compras' => 0, 'operativos' => 0];
+    if (($row['tipo_pago'] ?? 'nomina') === 'aguinaldo') {
+        if ($incluir_aguinaldos) {
+            $gastos_serie[$d]['aguinaldo'] += floatval($row['total']);
+        }
+    } else {
+        $gastos_serie[$d]['nomina'] += floatval($row['total']);
+    }
 }
 $stmt->close();
 
@@ -962,7 +990,7 @@ $stmt->execute();
 $res = $stmt->get_result();
 while ($row = $res->fetch_assoc()) {
     $d = $row['dia'];
-    if (!isset($gastos_serie[$d])) $gastos_serie[$d] = ['nomina' => 0, 'compras' => 0, 'operativos' => 0];
+    if (!isset($gastos_serie[$d])) $gastos_serie[$d] = ['nomina' => 0, 'aguinaldo' => 0, 'compras' => 0, 'operativos' => 0];
     $gastos_serie[$d]['compras'] += floatval($row['total']);
 }
 $stmt->close();
@@ -979,7 +1007,7 @@ $stmt->execute();
 $res = $stmt->get_result();
 while ($row = $res->fetch_assoc()) {
     $d = $row['dia'];
-    if (!isset($gastos_serie[$d])) $gastos_serie[$d] = ['nomina' => 0, 'compras' => 0, 'operativos' => 0];
+    if (!isset($gastos_serie[$d])) $gastos_serie[$d] = ['nomina' => 0, 'aguinaldo' => 0, 'compras' => 0, 'operativos' => 0];
     $gastos_serie[$d]['operativos'] += floatval($row['total']);
 }
 $stmt->close();
@@ -989,6 +1017,7 @@ ksort($gastos_serie);
 $grafico_gastos = json_encode([
     'labels'     => array_keys($gastos_serie),
     'nomina'     => array_column($gastos_serie, 'nomina'),
+    'aguinaldo'  => array_column($gastos_serie, 'aguinaldo'),
     'compras'    => array_column($gastos_serie, 'compras'),
     'operativos' => array_column($gastos_serie, 'operativos'),
 ], JSON_UNESCAPED_UNICODE);
@@ -2324,38 +2353,76 @@ $stmt->close();
 
 <?php if ($seccion === 'gastos'): ?>
 
+    <!-- Barra de control Gastos (Switch Aguinaldos) -->
+    <?php
+        $baseUrlGastos = 'index.php?modulo=reportes&seccion=gastos&rango=' . urlencode($rango)
+            . ($rango === 'custom' ? '&desde=' . urlencode($fecha_inicio) . '&hasta=' . urlencode($fecha_fin) : '');
+        $totG = max(1, floatval($kpi_gastos['total']));
+        $pctNom = round((round($kpi_gastos['nomina']['total']) / $totG) * 100, 1);
+        $pctAg  = $incluir_aguinaldos ? round((round($kpi_gastos['aguinaldo']['total']) / $totG) * 100, 1) : 0;
+        $pctCom = round((round($kpi_gastos['compras']['total']) / $totG) * 100, 1);
+        $pctOp  = round((round($kpi_gastos['operativos']['total']) / $totG) * 100, 1);
+    ?>
+    <div class="bg-white px-4 py-3 rounded-2xl border border-slate-200 mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2 text-xs text-slate-600">
+            <i class="fa-solid fa-sliders" style="color:#6a0973;"></i>
+            <span class="font-bold text-slate-800">Desglose de egresos:</span>
+            <span>Nómina ordinaria separada de aguinaldos para medir el gasto operativo real.</span>
+        </div>
+        <div class="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl">
+            <a href="<?= $baseUrlGastos ?>&aguinaldos=1"
+               class="px-3 py-1.5 rounded-lg text-xs font-bold transition <?= $incluir_aguinaldos ? 'text-white' : 'text-slate-600 hover:text-slate-900' ?>"
+               <?= $incluir_aguinaldos ? 'style="background-color:#d90d98;"' : '' ?>>
+                Con aguinaldos
+            </a>
+            <a href="<?= $baseUrlGastos ?>&aguinaldos=0"
+               class="px-3 py-1.5 rounded-lg text-xs font-bold transition <?= !$incluir_aguinaldos ? 'text-white' : 'text-slate-600 hover:text-slate-900' ?>"
+               <?= !$incluir_aguinaldos ? 'style="background-color:#6a0973;"' : '' ?>>
+                Sin aguinaldos
+            </a>
+        </div>
+    </div>
+
     <!-- KPIs Gastos -->
-    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
-        <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
-            <div class="flex items-center justify-between mb-2">
-                <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Nómina</span>
-                <i class="fa-solid fa-users text-purple-500"></i>
+    <div class="grid grid-cols-2 lg:grid-cols-5 gap-4 mb-5">
+        <div class="bg-white p-4 rounded-2xl border border-slate-200">
+            <div class="flex items-center justify-between mb-1.5">
+                <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Nómina ordinaria</span>
+                <span class="text-[10px] font-black px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 tabular-nums"><?= $pctNom ?>%</span>
             </div>
-            <div class="text-2xl font-black text-purple-600 num">$<?= formatoMoneda($kpi_gastos['nomina']['total']) ?></div>
+            <div class="text-xl font-black tabular-nums" style="color:#6a0973;">$<?= formatoMoneda($kpi_gastos['nomina']['total']) ?></div>
             <div class="text-[10px] text-slate-400 mt-1"><?= number_format($kpi_gastos['nomina']['num']) ?> pago<?= $kpi_gastos['nomina']['num'] === 1 ? '' : 's' ?></div>
         </div>
-        <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
-            <div class="flex items-center justify-between mb-2">
-                <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Compras</span>
-                <i class="fa-solid fa-cart-shopping text-emerald-500"></i>
+        <div class="bg-white p-4 rounded-2xl border border-slate-200 <?= !$incluir_aguinaldos ? 'opacity-50' : '' ?>">
+            <div class="flex items-center justify-between mb-1.5">
+                <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Aguinaldos</span>
+                <span class="text-[10px] font-black px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 tabular-nums"><?= $incluir_aguinaldos ? $pctAg . '%' : 'Excluido' ?></span>
             </div>
-            <div class="text-2xl font-black text-emerald-600 num">$<?= formatoMoneda($kpi_gastos['compras']['total']) ?></div>
+            <div class="text-xl font-black tabular-nums" style="color:#c7990f;">$<?= formatoMoneda($kpi_gastos['aguinaldo']['total']) ?></div>
+            <div class="text-[10px] text-slate-400 mt-1"><?= number_format($kpi_gastos['aguinaldo']['num']) ?> pago<?= $kpi_gastos['aguinaldo']['num'] === 1 ? '' : 's' ?></div>
+        </div>
+        <div class="bg-white p-4 rounded-2xl border border-slate-200">
+            <div class="flex items-center justify-between mb-1.5">
+                <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Compras insumos</span>
+                <span class="text-[10px] font-black px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 tabular-nums"><?= $pctCom ?>%</span>
+            </div>
+            <div class="text-xl font-black tabular-nums" style="color:#0891b2;">$<?= formatoMoneda($kpi_gastos['compras']['total']) ?></div>
             <div class="text-[10px] text-slate-400 mt-1"><?= number_format($kpi_gastos['compras']['num']) ?> compra<?= $kpi_gastos['compras']['num'] === 1 ? '' : 's' ?></div>
         </div>
-        <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
-            <div class="flex items-center justify-between mb-2">
+        <div class="bg-white p-4 rounded-2xl border border-slate-200">
+            <div class="flex items-center justify-between mb-1.5">
                 <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Gastos operativos</span>
-                <i class="fa-solid fa-receipt text-rose-500"></i>
+                <span class="text-[10px] font-black px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 tabular-nums"><?= $pctOp ?>%</span>
             </div>
-            <div class="text-2xl font-black text-rose-600 num">$<?= formatoMoneda($kpi_gastos['operativos']['total']) ?></div>
+            <div class="text-xl font-black tabular-nums" style="color:#d90d98;">$<?= formatoMoneda($kpi_gastos['operativos']['total']) ?></div>
             <div class="text-[10px] text-slate-400 mt-1"><?= number_format($kpi_gastos['operativos']['num']) ?> movimiento<?= $kpi_gastos['operativos']['num'] === 1 ? '' : 's' ?></div>
         </div>
-        <div class="bg-white p-5 rounded-2xl shadow-sm border-2 border-slate-900">
-            <div class="flex items-center justify-between mb-2">
-                <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">TOTAL GASTOS</span>
-                <i class="fa-solid fa-money-bill-trend-up text-slate-900"></i>
+        <div class="bg-white p-4 rounded-2xl border-2 border-slate-900 col-span-2 lg:col-span-1">
+            <div class="flex items-center justify-between mb-1.5">
+                <span class="text-[10px] font-bold text-slate-500 uppercase tracking-wider">TOTAL GASTOS</span>
+                <i class="fa-solid fa-money-bill-trend-up text-slate-900 text-xs"></i>
             </div>
-            <div class="text-2xl font-black text-slate-900 num">$<?= formatoMoneda($kpi_gastos['total']) ?></div>
+            <div class="text-xl font-black text-slate-900 tabular-nums">$<?= formatoMoneda($kpi_gastos['total']) ?></div>
             <div class="text-[10px] text-slate-400 mt-1"><?= number_format($kpi_gastos['num_total']) ?> movimientos</div>
         </div>
     </div>
@@ -2805,9 +2872,10 @@ $stmt->close();
                 data: {
                     labels: dataGastos.labels,
                     datasets: [
-                        { label: 'Nómina',     data: dataGastos.nomina,     backgroundColor: '#a855f7', borderRadius: 4 },
-                        { label: 'Compras',    data: dataGastos.compras,    backgroundColor: '#10b981', borderRadius: 4 },
-                        { label: 'Operativos', data: dataGastos.operativos, backgroundColor: '#f43f5e', borderRadius: 4 }
+                        { label: 'Nómina ordinaria', data: dataGastos.nomina,            backgroundColor: '#6a0973', borderRadius: 3 },
+                        { label: 'Aguinaldos',       data: dataGastos.aguinaldo || [],   backgroundColor: '#c7990f', borderRadius: 3 },
+                        { label: 'Compras insumos',  data: dataGastos.compras,           backgroundColor: '#09cddb', borderRadius: 3 },
+                        { label: 'Gastos operativos',data: dataGastos.operativos,        backgroundColor: '#d90d98', borderRadius: 3 }
                     ]
                 },
                 options: {
@@ -2815,21 +2883,28 @@ $stmt->close();
                     maintainAspectRatio: false,
                     plugins: {
                         legend: {
-                            position: 'bottom',
-                            labels: { padding: 12, boxWidth: 12, boxHeight: 12, font: { size: 10, weight: '600' } }
+                            position: 'top',
+                            align: 'end',
+                            labels: { padding: 14, boxWidth: 12, boxHeight: 12, font: { size: 11, weight: '600' } }
                         },
                         tooltip: {
                             mode: 'index',
+                            intersect: false,
                             callbacks: {
-                                label: (ctx) => ctx.dataset.label + ': $' + Number(ctx.parsed.y).toLocaleString('es-MX')
+                                label: (ctx) => ctx.dataset.label + ': $' + Math.round(Number(ctx.parsed.y)).toLocaleString('es-MX'),
+                                footer: (items) => {
+                                    const sum = items.reduce((a, b) => a + Number(b.parsed.y || 0), 0);
+                                    return 'Total del día: $' + Math.round(sum).toLocaleString('es-MX');
+                                }
                             }
                         }
                     },
                     scales: {
-                        x: { stacked: true },
+                        x: { stacked: true, grid: { display: false } },
                         y: {
                             stacked: true,
                             beginAtZero: true,
+                            grace: '15%',
                             ticks: { callback: (v) => '$' + Number(v).toLocaleString('es-MX') }
                         }
                     }
