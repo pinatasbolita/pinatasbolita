@@ -324,6 +324,9 @@ if (!function_exists('formatoMoneda')) {
                             <td class="px-4 py-3 text-slate-600 text-xs"><?= htmlspecialchars($g['proveedor'] ?? '—') ?></td>
                             <td class="px-4 py-3 text-slate-500 text-xs max-w-xs truncate" title="<?= htmlspecialchars($g['nota'] ?? '') ?>"><?= htmlspecialchars($g['nota'] ?? '') ?></td>
                             <td class="px-4 py-3 text-center">
+                                <button onclick='abrirModalRepetir(<?= json_encode($g, JSON_HEX_APOS | JSON_HEX_QUOT) ?>)' class="text-slate-400 hover:text-emerald-600 transition mr-2" title="Repetir gasto con fecha de hoy">
+                                    <i class="fa-solid fa-copy"></i>
+                                </button>
                                 <button onclick='abrirModalEditar(<?= json_encode($g, JSON_HEX_APOS | JSON_HEX_QUOT) ?>)' class="text-slate-400 hover:text-indigo-600 transition mr-2" title="Editar">
                                     <i class="fa-solid fa-pen"></i>
                                 </button>
@@ -355,6 +358,16 @@ if (!function_exists('formatoMoneda')) {
 <?php endif; ?>
 
 <!-- ─── Modal Registrar Gasto ──────────────────────────────── -->
+<?php
+$proveedores_sugeridos = [];
+$rp = $conexion->query("SELECT DISTINCT TRIM(proveedor) AS proveedor FROM gastos_operativos WHERE deleted_at IS NULL AND proveedor IS NOT NULL AND TRIM(proveedor) <> '' ORDER BY proveedor ASC");
+if ($rp) { while ($row_p = $rp->fetch_assoc()) $proveedores_sugeridos[] = $row_p['proveedor']; }
+?>
+<datalist id="lista-proveedores-gastos">
+    <?php foreach ($proveedores_sugeridos as $prov_sug): ?>
+        <option value="<?= htmlspecialchars($prov_sug) ?>"></option>
+    <?php endforeach; ?>
+</datalist>
 <div id="modal-registrar" class="hidden fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
         <form method="POST" action="index.php?modulo=gastos_operativos" class="p-6">
@@ -390,7 +403,7 @@ if (!function_exists('formatoMoneda')) {
                 </div>
                 <div class="md:col-span-2">
                     <label class="block text-xs font-bold text-slate-600 mb-1">Proveedor (opcional)</label>
-                    <input type="text" name="proveedor" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-rose-500 text-sm">
+                    <input type="text" name="proveedor" list="lista-proveedores-gastos" autocomplete="off" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-rose-500 text-sm">
                 </div>
                 <div class="md:col-span-2">
                     <label class="block text-xs font-bold text-slate-600 mb-1">Referencia (opcional)</label>
@@ -445,7 +458,7 @@ if (!function_exists('formatoMoneda')) {
                 </div>
                 <div class="md:col-span-2">
                     <label class="block text-xs font-bold text-slate-600 mb-1">Proveedor</label>
-                    <input type="text" name="proveedor" id="edit-proveedor" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-rose-500 text-sm">
+                    <input type="text" name="proveedor" id="edit-proveedor" list="lista-proveedores-gastos" autocomplete="off" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-rose-500 text-sm">
                 </div>
                 <div class="md:col-span-2">
                     <label class="block text-xs font-bold text-slate-600 mb-1">Referencia</label>
@@ -497,6 +510,30 @@ if (!function_exists('formatoMoneda')) {
 </div>
 <script>
 function abrirModalRegistrar() {
+    var form = document.querySelector('#modal-registrar form');
+    if (form) {
+        form.reset();
+        var f = form.querySelector('[name="fecha"]');
+        if (f) f.value = '<?= date('Y-m-d') ?>';
+    }
+    document.getElementById('modal-registrar').classList.remove('hidden');
+}
+function abrirModalRepetir(gasto) {
+    var form = document.querySelector('#modal-registrar form');
+    if (form) {
+        form.reset();
+        var setVal = function(name, val) {
+            var el = form.querySelector('[name="' + name + '"]');
+            if (el) el.value = (val !== null && val !== undefined) ? val : '';
+        };
+        setVal('categoria_id', gasto.categoria_id);
+        setVal('concepto', gasto.concepto);
+        setVal('monto', gasto.monto);
+        setVal('fecha', '<?= date('Y-m-d') ?>');
+        setVal('proveedor', gasto.proveedor || '');
+        setVal('referencia', '');
+        setVal('nota', gasto.nota || '');
+    }
     document.getElementById('modal-registrar').classList.remove('hidden');
 }
 function cerrarModal(id) {
