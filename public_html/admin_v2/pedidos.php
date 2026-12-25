@@ -1738,8 +1738,20 @@ function verDetallePedido(id) {
                     </div>
                 </div>
             `;
+            const ventasAsociadas = Array.isArray(data.ventas) ? data.ventas : [];
+            if (ventasAsociadas.length > 0) {
+                const badgesVentas = ventasAsociadas.map(v => {
+                    const f = v.fecha_venta ? String(v.fecha_venta).slice(0, 16).replace('T', ' ') : '';
+                    return `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-emerald-200 text-emerald-900 font-semibold">` +
+                           `<span>${escapeHtml(v.folio_venta || ('#' + v.id))}</span>` +
+                           `<span class="text-emerald-600 font-bold">· ${parseInt(v.piezas || 0, 10)} pzas</span>` +
+                           (f ? `<span class="text-slate-400 font-normal">(${escapeHtml(f)})</span>` : '') +
+                           `</span>`;
+                }).join('');
+                html += `<div class="mb-4 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900"><strong class="block mb-1.5">Folios de venta asociados (${ventasAsociadas.length}):</strong><div class="flex flex-wrap gap-1.5">${badgesVentas}</div></div>`;
+            }
             if (p.notas) {
-                html += `<div class="mb-4 p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900"><strong>Notas:</strong> ${escapeHtml(p.notas)}</div>`;
+                html += `<div class="mb-4 p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 whitespace-pre-line"><strong>Notas:</strong> ${escapeHtml(p.notas)}</div>`;
             }
 
                         const theadHtml = `
@@ -1904,7 +1916,7 @@ function imprimirPedidoPDF(id) {
                 <div class="noprint" style="margin-bottom:16px;"><button onclick="window.print()" style="padding:8px 16px;background:#6A0973;color:#fff;border:0;border-radius:8px;font-weight:bold;cursor:pointer;">Imprimir / Guardar como PDF</button></div>
                 <h1>Pedido ${escapeHtml(p.folio_pedido)}</h1>
                 <div class="meta"><strong>Cliente:</strong> ${escapeHtml(p.nombre_negocio || 'Sin cliente')} &nbsp;|&nbsp; <strong>Estado:</strong> ${escapeHtml(String(p.estado || '').toUpperCase())} &nbsp;|&nbsp; <strong>Avance:</strong> ${p.total_entregadas} / ${p.total_piezas} pzas (${p.total_pendientes} pend.)</div>
-                ${p.notas ? `<div style="background:#fffbeb;border:1px solid #fde68a;padding:10px 12px;border-radius:8px;margin-bottom:16px;font-size:12px;"><strong>Notas:</strong> ${escapeHtml(p.notas)}</div>` : ''}
+                ${p.notas ? `<div style="background:#fffbeb;border:1px solid #fde68a;padding:10px 12px;border-radius:8px;margin-bottom:16px;font-size:12px;white-space:pre-line;"><strong>Notas:</strong> ${escapeHtml(p.notas)}</div>` : ''}
                 <table><thead><tr><th>Modelo</th><th style="text-align:center;">Pedido</th><th style="text-align:center;">Entregado</th><th style="text-align:center;">Pendiente</th></tr></thead><tbody>${filas}</tbody></table>
                 </body></html>`);
             w.document.close();
@@ -2027,7 +2039,7 @@ function imprimirPedidoTicket(id) {
                     <div class="meta"><strong>Impresión:</strong> ${fechaImp}</div>
                     <div class="sep"></div>
                     <div class="meta"><strong>Cliente:</strong><br>${escapeHtml(p.nombre_negocio || 'Sin cliente')}</div>
-                    ${p.notas ? `<div class="notas"><strong>Notas:</strong> ${escapeHtml(p.notas)}</div>` : ''}
+                    ${p.notas ? `<div class="notas" style="white-space:pre-line;"><strong>Notas:</strong> ${escapeHtml(p.notas)}</div>` : ''}
                     <div class="sep"></div>
                     <table>
                         <thead><tr><th class="col-cant">Cant</th><th class="col-mod">Producto</th></tr></thead>

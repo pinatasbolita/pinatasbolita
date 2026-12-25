@@ -138,6 +138,24 @@ try {
         WHERE id = {$pedido_id}
     ");
 
+    // Registrar folio de venta en las notas del pedido
+    $pzas_entregadas_hoy = 0;
+    foreach ($detalles_a_insertar as $it_nota) {
+        $pzas_entregadas_hoy += (int)$it_nota['cantidad'];
+    }
+    $res_est = $conexion->query("SELECT estado FROM pedidos WHERE id = {$pedido_id} LIMIT 1");
+    $row_est = $res_est ? $res_est->fetch_assoc() : null;
+    $etiqueta_ent = (($row_est['estado'] ?? '') === 'completado') ? 'ENTREGA COMPLETA' : 'ENTREGA PARCIAL';
+    $linea_nota = "[{$etiqueta_ent} → Venta {$folio_venta} | {$pzas_entregadas_hoy} pzas | " . date('d/m/Y H:i') . "]";
+    $stmt_nota = $conexion->prepare("
+        UPDATE pedidos
+        SET notas = CONCAT_WS('\n', NULLIF(TRIM(COALESCE(notas, '')), ''), ?)
+        WHERE id = ?
+    ");
+    $stmt_nota->bind_param("si", $linea_nota, $pedido_id);
+    $stmt_nota->execute();
+    $stmt_nota->close();
+
     $conexion->commit();
     
     echo json_encode(['ok' => true, 'folio' => $folio_venta, 'venta_id' => $venta_id]);

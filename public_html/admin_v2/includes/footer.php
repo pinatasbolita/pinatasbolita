@@ -290,5 +290,40 @@ document.addEventListener('submit', function() {
   console.log('[CMDK] listo');
 })();
 </script>
+
+<script id="pbGlobalEscModalHandler">
+document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    if (document.querySelector('.swal2-container')) return;
+
+    const candidatos = Array.from(document.querySelectorAll(
+        '[role="dialog"], [id*="modal" i], .fixed.inset-0'
+    )).filter(el => {
+        if (el.id === 'cmdk-overlay' || el.classList.contains('hidden')) return false;
+        const st = window.getComputedStyle(el);
+        if (st.display === 'none' || st.visibility === 'hidden' || parseFloat(st.opacity) === 0) return false;
+        const esOverlay = st.position === 'fixed' && (el.classList.contains('inset-0') || /modal/i.test(el.id) || el.getAttribute('role') === 'dialog');
+        return esOverlay && el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().height > 0;
+    });
+
+    if (!candidatos.length) return;
+
+    candidatos.sort((a, b) => (parseInt(window.getComputedStyle(a).zIndex, 10) || 0) - (parseInt(window.getComputedStyle(b).zIndex, 10) || 0));
+    const topModal = candidatos[candidatos.length - 1];
+
+    const botones = Array.from(topModal.querySelectorAll('button, [role="button"]'));
+    const btnCerrar =
+        botones.find(b => /cerrar|close/i.test(b.getAttribute('onclick') || '')) ||
+        botones.find(b => /^(cerrar|×|✕|x)$/i.test((b.textContent || '').trim())) ||
+        botones.find(b => b.querySelector('.fa-times, .fa-xmark'));
+
+    e.preventDefault();
+    if (btnCerrar) {
+        btnCerrar.click();
+    } else {
+        topModal.classList.add('hidden');
+    }
+}, true);
+</script>
 </body>
 </html>

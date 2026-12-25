@@ -245,7 +245,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && $accion === 'detalle') {
     }
     $stmt_d->close();
 
-    echo json_encode(['ok' => true, 'pedido' => $pedido, 'items' => $items]);
+    $ventas = [];
+    $stmt_v = $conexion->prepare("
+        SELECT v.id, v.folio_venta, v.fecha_venta,
+               COALESCE((SELECT SUM(vd.cantidad) FROM ventas_detalle vd WHERE vd.venta_id = v.id), 0) AS piezas
+        FROM ventas v
+        WHERE v.pedido_id = ?
+        ORDER BY v.fecha_venta ASC, v.id ASC
+    ");
+    if ($stmt_v) {
+        $stmt_v->bind_param("i", $pedido_id);
+        $stmt_v->execute();
+        $res_v = $stmt_v->get_result();
+        while ($rv = $res_v->fetch_assoc()) {
+            $ventas[] = $rv;
+        }
+        $stmt_v->close();
+    }
+
+    echo json_encode(['ok' => true, 'pedido' => $pedido, 'items' => $items, 'ventas' => $ventas]);
     exit();
 }
 
