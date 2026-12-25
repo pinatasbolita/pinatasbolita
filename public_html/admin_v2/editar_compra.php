@@ -44,6 +44,7 @@ if ($proveedor_id > 0) {
 }
 $nota            = trim($_POST['nota'] ?? '');
 $fecha_compra    = trim($_POST['fecha_compra'] ?? '');
+if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $fecha_compra)) $fecha_compra .= ' 00:00:00';
 $tipo_documento    = trim($_POST['tipo_documento'] ?? 'ninguno');
 $folio_documento   = trim($_POST['folio_documento'] ?? '');
 $fecha_documento   = trim($_POST['fecha_documento'] ?? '');
@@ -97,7 +98,7 @@ try {
         WHERE id = ?
     ");
     $stmt->bind_param(
-        'dsdssssssssii',
+        'dsdsssssssssi',
         $cantidad, $unidad, $precio_unitario, $subtotal,
         $proveedor, $proveedor_id, $nota,
         $tipo_documento, $folio_documento, $fecha_documento, $monto_documento,

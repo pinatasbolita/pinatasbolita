@@ -55,6 +55,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $venta_id    = intval($_POST['venta_id'] ?? 0);
         $monto       = round(floatval(str_replace(',', '', $_POST['monto'] ?? '0')), 2);
         $fecha_pago  = trim($_POST['fecha_pago'] ?? '');
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $fecha_pago)) $fecha_pago .= ' 00:00:00';
         $metodo_pago = trim($_POST['metodo_pago'] ?? 'efectivo');
         $referencia  = trim($_POST['referencia'] ?? '');
         $nota        = trim($_POST['nota'] ?? '');
@@ -536,7 +537,7 @@ if (!function_exists('formatoMoneda')) {
                 </div>
                 <div>
                     <label class="block text-xs font-bold text-slate-600 mb-1">Fecha del pago *</label>
-                    <input type="datetime-local" name="fecha_pago" required value="<?= date('Y-m-d\TH:i') ?>" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-500 text-sm">
+                    <input type="date" name="fecha_pago" required value="<?= date('Y-m-d') ?>" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-500 text-sm">
                 </div>
                 <div>
                     <label class="block text-xs font-bold text-slate-600 mb-1">Método de pago *</label>
@@ -1219,7 +1220,7 @@ if ($res_cob) {
                 </div>
                 <div>
                     <label class="block text-xs font-bold text-slate-600 mb-1">Fecha *</label>
-                    <input type="datetime-local" name="fecha_pago" id="edit-fecha" required class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-500 text-sm">
+                    <input type="date" name="fecha_pago" id="edit-fecha" required class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-500 text-sm">
                 </div>
                 <div>
                     <label class="block text-xs font-bold text-slate-600 mb-1">Método *</label>
@@ -1296,7 +1297,7 @@ function abrirModalEditar(pago) {
     document.getElementById('edit-id').value          = pago.id;
     document.getElementById('edit-cliente').value     = pago.cliente_id;
     document.getElementById('edit-monto').value       = pago.monto;
-    document.getElementById('edit-fecha').value       = pago.fecha_pago.replace(' ', 'T').substring(0, 16);
+    var fpRaw = String(pago.fecha_pago || '').trim(); var fpMatch = fpRaw.match(/^(\d{4}-\d{2}-\d{2})/); document.getElementById('edit-fecha').value = (fpMatch && fpMatch[1] !== '0000-00-00') ? fpMatch[1] : '';
     document.getElementById('edit-metodo').value      = pago.metodo_pago;
     document.getElementById('edit-venta').value       = pago.venta_id || 0;
     document.getElementById('edit-referencia').value  = pago.referencia || '';

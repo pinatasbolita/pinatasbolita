@@ -545,7 +545,7 @@ $exito = $_GET['exito'] ?? '';
                 </div>
                 <div>
                     <label class="block text-xs font-bold text-slate-600 mb-1">Fecha de compra *</label>
-                    <input type="datetime-local" id="edit-fecha-compra" required class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-500 text-sm">
+                    <input type="date" id="edit-fecha-compra" required class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-500 text-sm">
                 </div>
                 <div>
                     <label class="block text-xs font-bold text-slate-600 mb-1">Proveedor</label>
@@ -618,9 +618,9 @@ function abrirModalEditarCompra(data) {
     document.getElementById('edit-folio').value           = data.folio_documento || '';
     document.getElementById('edit-nota').value            = data.nota || '';
     // Prellenar fecha (convertir 'YYYY-MM-DD HH:MM:SS' a 'YYYY-MM-DDTHH:MM')
-    if (data.fecha_compra) {
-        document.getElementById('edit-fecha-compra').value = data.fecha_compra.replace(' ', 'T').substring(0, 16);
-    }
+    var fcRaw = String(data.fecha_compra || '').trim();
+    var fcMatch = fcRaw.match(/^(\d{4}-\d{2}-\d{2})/);
+    document.getElementById('edit-fecha-compra').value = (fcMatch && fcMatch[1] !== '0000-00-00') ? fcMatch[1] : '';
     document.getElementById('edit-mensaje').classList.add('hidden');
     document.getElementById('modal-editar-compra').classList.remove('hidden');
 }
@@ -633,7 +633,8 @@ document.getElementById('form-editar-compra').addEventListener('submit', async f
     fd.append('csrf_token', '<?= $csrf_token ?>');
     fd.append('compra_id', document.getElementById('edit-compra-id').value);
     fd.append('cantidad', document.getElementById('edit-cantidad').value);
-    fd.append('fecha_compra', document.getElementById('edit-fecha-compra').value.replace('T', ' ') + ':00');
+    var fcVal = document.getElementById('edit-fecha-compra').value;
+    fd.append('fecha_compra', fcVal ? (fcVal + ' 00:00:00') : '');
     fd.append('unidad', document.getElementById('edit-unidad').value);
     fd.append('precio_unitario', document.getElementById('edit-precio').value);
     fd.append('proveedor_id', document.getElementById('edit-proveedor').value);
