@@ -387,7 +387,7 @@ if ($rp) { while ($row_p = $rp->fetch_assoc()) $proveedores_sugeridos[] = $row_p
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div class="sm:col-span-2">
                         <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Categoría *</label>
-                        <select name="categoria_id" required class="w-full px-3.5 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-pink-500 text-base sm:text-sm">
+                        <select name="categoria_id" required class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-pink-500 text-base sm:text-sm">
                             <option value="">Seleccionar...</option>
                             <?php foreach ($lista_categorias as $cat): ?>
                                 <option value="<?= $cat['id'] ?>"><?= htmlspecialchars($cat['nombre']) ?></option>
@@ -397,14 +397,14 @@ if ($rp) { while ($row_p = $rp->fetch_assoc()) $proveedores_sugeridos[] = $row_p
 
                     <div class="sm:col-span-2">
                         <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Concepto *</label>
-                        <input type="text" name="concepto" required placeholder="Ej: Gasolina, Renta, Luz..." class="w-full px-3.5 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-pink-500 text-base sm:text-sm">
+                        <input type="text" name="concepto" required placeholder="Ej: Gasolina, Renta, Luz..." class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-pink-500 text-base sm:text-sm">
                     </div>
 
                     <div>
                         <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Monto *</label>
-                        <div class="relative">
-                            <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-black text-base">$</span>
-                            <input type="number" name="monto" step="0.01" min="0.01" inputmode="decimal" required placeholder="0.00" class="w-full pl-8 pr-3.5 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-pink-500 text-lg font-black text-slate-900">
+                        <div class="flex items-center bg-slate-50 border border-slate-200 rounded-xl px-3 focus-within:border-pink-500">
+                            <span class="text-slate-400 font-black text-sm mr-2 select-none">$</span>
+                            <input type="number" name="monto" step="0.01" min="0.01" inputmode="decimal" required placeholder="0.00" class="w-full py-2.5 bg-transparent border-0 focus:outline-none text-base font-black text-slate-900">
                         </div>
                     </div>
 
@@ -416,13 +416,13 @@ if ($rp) { while ($row_p = $rp->fetch_assoc()) $proveedores_sugeridos[] = $row_p
                                 <button type="button" onclick="setFechaGasto(-1)" class="px-2 py-0.5 text-[11px] font-bold rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 transition">Ayer</button>
                             </div>
                         </div>
-                        <input type="date" name="fecha" id="reg-fecha-gasto" required value="<?= date('Y-m-d') ?>" class="w-full px-3.5 py-3 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-pink-500 text-base sm:text-sm">
+                        <input type="date" name="fecha" id="reg-fecha-gasto" required value="<?= date('Y-m-d') ?>" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-pink-500 text-base sm:text-sm">
                     </div>
                 </div>
 
                 <!-- Toggle para campos opcionales -->
                 <div class="pt-1">
-                    <button type="button" id="btn-toggle-opcionales" onclick="toggleOpcionalesGasto()" class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs font-bold text-slate-600 transition">
+                    <button type="button" id="btn-toggle-opcionales" onclick="toggleOpcionalesGasto()" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-xs font-bold text-slate-600 transition">
                         <span><i class="fa-solid fa-sliders mr-1.5 text-slate-400"></i> Proveedor, referencia o nota (opcional)</span>
                         <i id="icono-toggle-opcionales" class="fa-solid fa-chevron-down text-slate-400 transition-transform"></i>
                     </button>
@@ -431,15 +431,15 @@ if ($rp) { while ($row_p = $rp->fetch_assoc()) $proveedores_sugeridos[] = $row_p
                 <div id="bloque-opcionales-gasto" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
                     <div class="sm:col-span-2">
                         <label class="block text-xs font-bold text-slate-600 mb-1">Proveedor</label>
-                        <input type="text" name="proveedor" list="lista-proveedores-gastos" autocomplete="off" placeholder="Escribe o elige de la lista..." class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-pink-500 text-base sm:text-sm">
+                        <input type="text" name="proveedor" list="lista-proveedores-gastos" autocomplete="off" placeholder="Escribe o elige de la lista..." class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-pink-500 text-base sm:text-sm">
                     </div>
                     <div class="sm:col-span-2">
                         <label class="block text-xs font-bold text-slate-600 mb-1">Referencia</label>
-                        <input type="text" name="referencia" placeholder="# factura, # ticket, etc." class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-pink-500 text-base sm:text-sm">
+                        <input type="text" name="referencia" placeholder="# factura, # ticket, etc." class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-pink-500 text-base sm:text-sm">
                     </div>
                     <div class="sm:col-span-2">
                         <label class="block text-xs font-bold text-slate-600 mb-1">Nota</label>
-                        <textarea name="nota" rows="2" placeholder="Observaciones..." class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-pink-500 text-base sm:text-sm"></textarea>
+                        <textarea name="nota" rows="2" placeholder="Observaciones..." class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:border-pink-500 text-base sm:text-sm"></textarea>
                     </div>
                 </div>
             </div>
@@ -447,7 +447,7 @@ if ($rp) { while ($row_p = $rp->fetch_assoc()) $proveedores_sugeridos[] = $row_p
             <!-- Pie fijo siempre visible -->
             <div class="flex items-center justify-end gap-2 px-5 py-4 border-t border-slate-100 bg-white shrink-0">
                 <button type="button" onclick="cerrarModal('modal-registrar')" class="px-4 py-3 text-sm font-bold text-slate-600 hover:bg-slate-100 rounded-xl transition">Cancelar</button>
-                <button type="submit" id="btn-guardar-gasto" class="flex-1 sm:flex-none px-6 py-3 text-white font-bold rounded-xl text-sm transition hover:opacity-90" style="background-color:#d90d98;">Guardar gasto</button>
+                <button type="submit" id="btn-guardar-gasto" class="px-6 py-2.5 text-white font-bold rounded-xl text-sm transition hover:opacity-90" style="background-color:#d90d98;">Guardar gasto</button>
             </div>
         </form>
     </div>
