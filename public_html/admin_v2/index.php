@@ -184,6 +184,8 @@ include __DIR__ . '/includes/header.php';
     <?php include __DIR__ . '/balance_inventario.php'; ?>
 <?php elseif ($modulo === 'ventas'): ?>
     <?php include __DIR__ . '/ventas.php'; ?>
+<?php elseif ($modulo === 'objetivos'): ?>
+    <?php include __DIR__ . '/ventas_objetivos.php'; ?>
 <?php elseif ($modulo === 'distribuidores'): ?>
     <?php include __DIR__ . '/distribuidores.php'; ?>
 <?php elseif ($modulo === 'pedidos'): ?>

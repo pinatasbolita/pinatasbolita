@@ -345,7 +345,8 @@ $error = $_GET['error'] ?? '';
         </p>
     </div>
     <div class="flex gap-2">
-        <a href="exportar_ventas_csv.php?<?= htmlspecialchars(http_build_query($query_base)) ?>"
+        <a href="index.php?modulo=objetivos" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-[#6a0973] text-[#6a0973] bg-white hover:bg-slate-100 text-sm font-semibold transition"><i class="fa-solid fa-bullseye"></i><span>Objetivos</span></a>
+            <a href="exportar_ventas_csv.php?<?= htmlspecialchars(http_build_query($query_base)) ?>"
            class="inline-flex items-center justify-center gap-2 px-4 py-3 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold text-sm rounded-xl shadow-sm transition">
             <i class="fa-solid fa-file-csv text-emerald-600"></i>
             Exportar CSV

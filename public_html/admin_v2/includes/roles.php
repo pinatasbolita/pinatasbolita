@@ -7,6 +7,7 @@
 return [
     'inicio'        => ['superadmin', 'admin', 'inventario', 'armador'],
     'ventas'        => ['superadmin', 'admin'],
+    'objetivos'        => ['superadmin', 'admin'],
     'pedidos'       => ['superadmin', 'admin'],
     'inventario'    => ['superadmin', 'admin', 'inventario'],
     'balance_inventario' => ['superadmin', 'admin', 'inventario'],

@@ -110,6 +110,7 @@ $menu_items = [
 ];
 
 $menu_analisis = [
+    ['objetivos',     'Objetivos',     'fa-bullseye',      $roles_map['objetivos']],
     ['reportes',      'Reportes',      'fa-chart-line',     $roles_map['reportes']],
     ['compras',       'Compras',       'fa-money-bill-wave', $roles_map['compras']],
     ['gastos_operativos','Gastos Op.','fa-receipt',        $roles_map['gastos_operativos']],
@@ -157,7 +158,7 @@ $menu_analisis = [
                     <i class="fa-solid fa-bars"></i>
                 </button>
                 <h1 class="text-base lg:text-lg font-bold pb-title capitalize">
-                    <?= htmlspecialchars(['inicio' => 'Panel de control', 'pedidos' => 'Pedidos', 'ventas' => 'Ventas', 'inventario' => 'Inventario', 'balance_inventario' => 'Balance Diario de Inventario', 'materiales' => 'Materiales', 'produccion' => 'Producción', 'clientes' => 'Clientes', 'pagos_clientes' => 'Ingresos', 'empleados' => 'Empleados', 'reportes' => 'Reportes', 'compras' => 'Compras', 'gastos_operativos' => 'Gastos Operativos', 'auditoria' => 'Auditoría', 'configuracion' => 'Configuración', 'distribuidores' => 'Distribuidores'][$modulo] ?? ucfirst($modulo)) ?>
+                    <?= htmlspecialchars(['inicio' => 'Panel de control', 'pedidos' => 'Pedidos', 'ventas' => 'Ventas', 'objetivos' => 'Objetivos de Venta', 'inventario' => 'Inventario', 'balance_inventario' => 'Balance Diario de Inventario', 'materiales' => 'Materiales', 'produccion' => 'Producción', 'clientes' => 'Clientes', 'pagos_clientes' => 'Ingresos', 'empleados' => 'Empleados', 'reportes' => 'Reportes', 'compras' => 'Compras', 'gastos_operativos' => 'Gastos Operativos', 'auditoria' => 'Auditoría', 'configuracion' => 'Configuración', 'distribuidores' => 'Distribuidores'][$modulo] ?? ucfirst($modulo)) ?>
                 </h1>
             </div>
 
