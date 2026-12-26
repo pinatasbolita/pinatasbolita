@@ -141,6 +141,10 @@ $menu_analisis = [
             <?php if (in_array($rol_usuario, ['superadmin', 'admin', 'inventario'], true)): ?>
                 <div class="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider px-3 pt-4 pb-1">Análisis</div>
                 <?php pintarMenu($menu_analisis, $modulo, $rol_usuario); ?>
+                <a href="catalogo_pdf.php" target="_blank" class="flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-semibold text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition">
+                    <i class="fa-solid fa-file-pdf w-5 text-center text-pink-600"></i>
+                    <span>Catálogo PDF</span>
+                </a>
             <?php endif; ?>
 
         </nav>
