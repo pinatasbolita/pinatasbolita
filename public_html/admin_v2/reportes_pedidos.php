@@ -1,4 +1,6 @@
 <?php
+$modulo = 'reportes';
+require_once __DIR__ . '/includes/guard.php';
 // Módulo de reporte: Pedidos (cruce de demanda pendiente vs inventario)
 $ped_kpi = ['activos' => 0, 'cancelados' => 0, 'pedidas' => 0, 'entregadas' => 0, 'pendientes' => 0, 'monto_total' => 0.0, 'monto_pendiente' => 0.0];
 $ped_por_estado = [];

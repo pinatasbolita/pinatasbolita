@@ -1,4 +1,6 @@
 <?php
+$modulo = 'reportes';
+require_once __DIR__ . '/includes/guard.php';
 /**
  * Reporte ABC — Versión imprimible / PDF
  * Sesión 24, 23 oct 2026

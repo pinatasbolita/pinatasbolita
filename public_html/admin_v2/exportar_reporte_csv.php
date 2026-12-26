@@ -1,4 +1,6 @@
 <?php
+$modulo = 'reportes';
+require_once __DIR__ . '/includes/guard.php';
 if (session_status() === PHP_SESSION_NONE) {
     require_once __DIR__ . '/includes/session_init.php';
 }

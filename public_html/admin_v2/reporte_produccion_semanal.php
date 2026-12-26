@@ -8,7 +8,7 @@ if (!isset($_SESSION['admin_logueado']) || $_SESSION['admin_logueado'] !== true)
 }
 
 $rol_usuario = $_SESSION['admin_rol'] ?? $_SESSION['rol'] ?? '';
-if (!in_array($rol_usuario, ['superadmin', 'admin'], true)) {
+if (!in_array($rol_usuario, ['superadmin'], true)) {
     http_response_code(403);
     exit('Sin permiso para ver este reporte.');
 }

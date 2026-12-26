@@ -1,4 +1,6 @@
 <?php
+$modulo = 'reportes';
+require_once __DIR__ . '/includes/guard.php';
 require_once __DIR__ . '/includes/session_init.php';
 require_once "../conexion.php";
 $fecha_inicio = !empty($_GET["desde"]) ? $_GET["desde"] : "2026-09-03";

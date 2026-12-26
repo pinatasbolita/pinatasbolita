@@ -16,7 +16,7 @@ return [
     'clientes'      => ['superadmin', 'admin'],
     'pagos_clientes' => ['superadmin'],
     'empleados'     => ['superadmin'],
-    'reportes'      => ['superadmin', 'admin', 'inventario'],
+    'reportes'      => ['superadmin'],
     'compras'       => ['superadmin', 'admin'],
     'gastos_operativos' => ['superadmin', 'admin'],
     'auditoria'     => ['superadmin'],

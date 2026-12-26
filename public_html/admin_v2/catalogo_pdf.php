@@ -504,7 +504,7 @@ function h($s) {
 
 <div class="toolbar">
     <form method="GET" class="toolbar-form">
-        <a href="index.php?modulo=inventario" class="btn btn-volver">← Volver</a>
+        <button type="button" class="btn btn-volver" onclick="cerrarCatalogo()">✕ Cerrar</button>
 
         <div class="field">
             <label>Título de portada</label>
@@ -677,5 +677,14 @@ function h($s) {
     <?php endif; ?>
 </div>
 
+
+<script>
+function cerrarCatalogo() {
+    window.close();
+    setTimeout(function() {
+        if (!window.closed) { window.location.href = 'index.php?modulo=inventario'; }
+    }, 120);
+}
+</script>
 </body>
 </html>
