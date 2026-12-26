@@ -158,18 +158,32 @@ $sug_stock0    = [];
 $sug_resurtido = [];
 $productos_cat = [];
 
+$sug_mercado = trim($_GET['sug_mercado'] ?? 'local');
+if (!in_array($sug_mercado, ['local', 'todos', 'foraneo'], true)) {
+    $sug_mercado = 'local';
+}
+$filtro_mercado_sql = '';
+if ($sug_mercado === 'local') {
+    $filtro_mercado_sql = " AND COALESCE(c.tipo_demanda, 'local') = 'local'";
+} elseif ($sug_mercado === 'foraneo') {
+    $filtro_mercado_sql = " AND COALESCE(c.tipo_demanda, 'local') = 'foraneo'";
+}
+
 if ($puede_editar) {
     $rp = $conexion->query("SELECT id, nombre, cantidad_disponible FROM productos WHERE deleted_at IS NULL ORDER BY nombre ASC");
     if ($rp) while ($row = $rp->fetch_assoc()) $productos_cat[] = $row;
 
-    // 7a. Por demanda (Pedidos activos con déficit)
+    // 7a. Por demanda (Pedidos activos con déficit, filtrados por mercado)
     $r1 = $conexion->query("
         SELECT pr.id, pr.nombre, pr.cantidad_disponible AS stock,
                SUM(pd.cantidad_pendiente) AS demanda,
+               SUM(CASE WHEN COALESCE(c.tipo_demanda, 'local') = 'local' THEN pd.cantidad_pendiente ELSE 0 END) AS dem_local,
+               SUM(CASE WHEN COALESCE(c.tipo_demanda, 'local') = 'foraneo' THEN pd.cantidad_pendiente ELSE 0 END) AS dem_foraneo,
                COALESCE(pa.en_prod, 0) AS en_prod,
                GREATEST(SUM(pd.cantidad_pendiente) - pr.cantidad_disponible - COALESCE(pa.en_prod, 0), 0) AS sugerido
         FROM pedido_detalle pd
         INNER JOIN pedidos p ON p.id = pd.pedido_id AND p.deleted_at IS NULL AND p.estado IN ('pendiente','parcial')
+        LEFT JOIN clientes c ON c.id = p.cliente_id
         INNER JOIN productos pr ON pr.id = pd.producto_id AND pr.deleted_at IS NULL
         LEFT JOIN (
             SELECT producto_id, SUM(cantidad) AS en_prod
@@ -177,7 +191,7 @@ if ($puede_editar) {
             WHERE deleted_at IS NULL AND estatus IN ('Pendiente','En Proceso')
             GROUP BY producto_id
         ) pa ON pa.producto_id = pr.id
-        WHERE pd.cantidad_pendiente > 0
+        WHERE pd.cantidad_pendiente > 0 {$filtro_mercado_sql}
         GROUP BY pr.id, pr.nombre, pr.cantidad_disponible, pa.en_prod
         HAVING sugerido > 0
         ORDER BY sugerido DESC, demanda DESC
@@ -185,7 +199,7 @@ if ($puede_editar) {
     ");
     if ($r1) while ($row = $r1->fetch_assoc()) $sug_demanda[] = $row;
 
-    // 7b. Stock 0 con buena rotación (últimos 90 días >= 5 pzas vendidas)
+    // 7b. Stock 0 con buena rotación (últimos 90 días >= 5 pzas vendidas, filtrado por mercado)
     $r2 = $conexion->query("
         SELECT pr.id, pr.nombre, pr.cantidad_disponible AS stock,
                COALESCE(v90.vendido, 0) AS vendido_90d,
@@ -195,7 +209,8 @@ if ($puede_editar) {
             SELECT vd.producto_id, SUM(vd.cantidad) AS vendido
             FROM ventas_detalle vd
             INNER JOIN ventas v ON v.id = vd.venta_id
-            WHERE v.fecha_venta >= DATE_SUB(CURDATE(), INTERVAL 90 DAY)
+            LEFT JOIN clientes c ON c.id = v.cliente_id
+            WHERE v.fecha_venta >= DATE_SUB(CURDATE(), INTERVAL 90 DAY) {$filtro_mercado_sql}
             GROUP BY vd.producto_id
             HAVING SUM(vd.cantidad) >= 5
         ) v90 ON v90.producto_id = pr.id
@@ -211,7 +226,7 @@ if ($puede_editar) {
     ");
     if ($r2) while ($row = $r2->fetch_assoc()) $sug_stock0[] = $row;
 
-    // 7c. Resurtido general (stock 1-2 piezas)
+    // 7c. Resurtido general (stock 1-2 piezas, rotación 90d filtrada por mercado)
     $r3 = $conexion->query("
         SELECT pr.id, pr.nombre, pr.cantidad_disponible AS stock,
                COALESCE(v90.vendido, 0) AS vendido_90d,
@@ -221,7 +236,8 @@ if ($puede_editar) {
             SELECT vd.producto_id, SUM(vd.cantidad) AS vendido
             FROM ventas_detalle vd
             INNER JOIN ventas v ON v.id = vd.venta_id
-            WHERE v.fecha_venta >= DATE_SUB(CURDATE(), INTERVAL 90 DAY)
+            LEFT JOIN clientes c ON c.id = v.cliente_id
+            WHERE v.fecha_venta >= DATE_SUB(CURDATE(), INTERVAL 90 DAY) {$filtro_mercado_sql}
             GROUP BY vd.producto_id
         ) v90 ON v90.producto_id = pr.id
         LEFT JOIN (
@@ -597,9 +613,36 @@ $motivo_cfg = [
 <?php if ($puede_editar): ?>
 <!-- ═══ MOTOR DE SUGERENCIA INTELIGENTE (DEMANDA + ROTACIÓN 90 DÍAS) ═══ -->
 <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
-    <div class="mb-4">
-        <h3 class="text-base font-black text-slate-900">Sugerencias de Producción (Demanda y Rotación 90 días)</h3>
-        <p class="text-xs text-slate-500">Asigna en 1 clic priorizando pedidos reales y modelos con buena rotación para evitar stock estancado</p>
+    <div class="mb-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+        <div>
+            <h3 class="text-base font-black text-slate-900">Sugerencias de Producción (Demanda y Rotación 90 días)</h3>
+            <p class="text-xs text-slate-500">Asigna en 1 clic priorizando pedidos reales y modelos con buena rotación para evitar stock estancado</p>
+        </div>
+        <?php
+            $qs_base = $_GET;
+            $url_mercado = function($m) use ($qs_base) {
+                $qs = $qs_base;
+                $qs['sug_mercado'] = $m;
+                return 'index.php?' . htmlspecialchars(http_build_query($qs));
+            };
+        ?>
+        <div class="inline-flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl shrink-0">
+            <a href="<?= $url_mercado('local') ?>"
+               class="px-3 py-1.5 rounded-lg text-xs font-bold transition <?= $sug_mercado === 'local' ? 'text-white shadow-sm' : 'text-slate-600 hover:bg-white' ?>"
+               <?= $sug_mercado === 'local' ? 'style="background-color:#6a0973;"' : '' ?>>
+                Solo Local
+            </a>
+            <a href="<?= $url_mercado('todos') ?>"
+               class="px-3 py-1.5 rounded-lg text-xs font-bold transition <?= $sug_mercado === 'todos' ? 'text-white shadow-sm' : 'text-slate-600 hover:bg-white' ?>"
+               <?= $sug_mercado === 'todos' ? 'style="background-color:#D90D98;"' : '' ?>>
+                Todo (Local + Foráneo)
+            </a>
+            <a href="<?= $url_mercado('foraneo') ?>"
+               class="px-3 py-1.5 rounded-lg text-xs font-bold transition <?= $sug_mercado === 'foraneo' ? 'text-white shadow-sm' : 'text-slate-600 hover:bg-white' ?>"
+               <?= $sug_mercado === 'foraneo' ? 'style="background-color:#09cddb;"' : '' ?>>
+                Solo Foráneo
+            </a>
+        </div>
     </div>
 
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
@@ -616,7 +659,7 @@ $motivo_cfg = [
                     <div class="px-3.5 py-2 flex items-center justify-between gap-2 text-xs">
                         <div class="min-w-0">
                             <div class="font-bold text-slate-800 truncate"><?= htmlspecialchars($s['nombre']) ?></div>
-                            <div class="text-[11px] text-slate-400">Stock: <?= intval($s['stock']) ?> · Ped: <?= intval($s['demanda']) ?> · Prod: <?= intval($s['en_prod']) ?></div>
+                            <div class="text-[11px] text-slate-400"><span class="font-semibold <?= intval($s['stock']) === 0 ? 'text-rose-600' : 'text-slate-600' ?>">Stock: <?= intval($s['stock']) ?></span> · <span class="font-bold" style="color:#6a0973;">Ped: <?= intval($s['demanda']) ?></span><?php if ($sug_mercado === 'todos'): ?> (Loc: <?= intval($s['dem_local']) ?> / For: <?= intval($s['dem_foraneo']) ?>)<?php endif; ?> · <?php if (intval($s['en_prod']) > 0): ?><span class="px-1.5 py-0.5 rounded font-black" style="background:#fce7f3;color:#D90D98;">Prod: <?= intval($s['en_prod']) ?></span><?php else: ?><span class="text-slate-400">Prod: 0</span><?php endif; ?></div>
                         </div>
                         <button type="button"
                                 onclick="abrirModalPlan('', '<?= $hoy_ymd >= $semana_inicio && $hoy_ymd <= $semana_dom ? $hoy_ymd : $semana_inicio ?>', <?= intval($s['id']) ?>, <?= intval($s['sugerido']) ?>, 'demanda')"
@@ -644,7 +687,7 @@ $motivo_cfg = [
                     <div class="px-3.5 py-2 flex items-center justify-between gap-2 text-xs">
                         <div class="min-w-0">
                             <div class="font-bold text-slate-800 truncate"><?= htmlspecialchars($s['nombre']) ?></div>
-                            <div class="text-[11px] text-slate-400">Vendidos 90d: <strong class="text-slate-700"><?= intval($s['vendido_90d']) ?></strong> · Prod: <?= intval($s['en_prod']) ?></div>
+                            <div class="text-[11px] text-slate-400"><span class="font-bold" style="color:#0e7490;">Vendidos <span class="font-bold" style="color:#0e7490;">90d: <?= intval($s['vendido_90d']) ?></span> · <?php if (intval($s['en_prod']) > 0): ?><span class="px-1.5 py-0.5 rounded font-black" style="background:#fce7f3;color:#D90D98;">Prod: <?= intval($s['en_prod']) ?></span><?php else: ?><span class="text-slate-400">Prod: 0</span><?php endif; ?></div>
                         </div>
                         <button type="button"
                                 onclick="abrirModalPlan('', '<?= $hoy_ymd >= $semana_inicio && $hoy_ymd <= $semana_dom ? $hoy_ymd : $semana_inicio ?>', <?= intval($s['id']) ?>, <?= $sug_c ?>, 'stock_cero_rotacion')"
@@ -670,7 +713,7 @@ $motivo_cfg = [
                     <div class="px-3.5 py-2 flex items-center justify-between gap-2 text-xs">
                         <div class="min-w-0">
                             <div class="font-bold text-slate-800 truncate"><?= htmlspecialchars($s['nombre']) ?></div>
-                            <div class="text-[11px] text-slate-400">Stock: <?= intval($s['stock']) ?> · 90d: <?= intval($s['vendido_90d']) ?> · Prod: <?= intval($s['en_prod']) ?></div>
+                            <div class="text-[11px] text-slate-400"><span class="font-semibold <?= intval($s['stock']) === 0 ? 'text-rose-600' : 'text-slate-600' ?>">Stock: <?= intval($s['stock']) ?></span> · <span class="font-bold" style="color:#0e7490;">90d: <?= intval($s['vendido_90d']) ?></span>· <?php if (intval($s['en_prod']) > 0): ?><span class="px-1.5 py-0.5 rounded font-black" style="background:#fce7f3;color:#D90D98;">Prod: <?= intval($s['en_prod']) ?></span><?php else: ?><span class="text-slate-400">Prod: 0</span><?php endif; ?></div>
                         </div>
                         <button type="button"
                                 onclick="abrirModalPlan('', '<?= $hoy_ymd >= $semana_inicio && $hoy_ymd <= $semana_dom ? $hoy_ymd : $semana_inicio ?>', <?= intval($s['id']) ?>, 5, 'resurtido')"
