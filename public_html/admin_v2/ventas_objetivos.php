@@ -16,7 +16,7 @@ if (!isset($modulo)) {
         </a>
         <h2 class="text-lg font-bold text-[#6a0973]">Avance Semanal de Objetivos</h2>
       </div>
-      <p class="text-xs text-slate-500 mt-1">Lunes a Domingo · Objetivo Mínimo (base) vs. Meta Objetivo (+30%)</p>
+      <p class="text-xs text-slate-500 mt-1">Lunes a Domingo · Objetivo Mínimo (base) vs. Meta Objetivo</p>
     </div>
 
     <div class="flex flex-wrap items-center gap-2">
@@ -46,7 +46,7 @@ if (!isset($modulo)) {
   <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
     <div class="bg-white border border-slate-200 rounded-xl p-4">
       <div class="flex items-center justify-between">
-        <span class="text-xs font-semibold uppercase text-slate-500">Meta Objetivo (+30%)</span>
+        <span class="text-xs font-semibold uppercase text-slate-500">Meta Objetivo</span>
         <span id="badgeTipoMesObj" class="text-xs font-bold px-2 py-0.5 rounded bg-slate-200 text-slate-700">-</span>
       </div>
       <div class="mt-2 flex items-baseline gap-2">
@@ -102,7 +102,7 @@ if (!isset($modulo)) {
     <div class="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
       <h3 class="font-bold text-slate-800">Desglose Semanal (Lunes a Domingo)</h3>
       <div class="flex items-center gap-3 text-xs text-slate-500">
-        <span><span class="inline-block w-2.5 h-2.5 rounded bg-emerald-600 mr-1"></span>Meta Obj. (+30%)</span>
+        <span><span class="inline-block w-2.5 h-2.5 rounded bg-emerald-600 mr-1"></span>Meta Obj.</span>
         <span><span class="inline-block w-2.5 h-2.5 rounded bg-[#c7990f] mr-1"></span>Obj. Mínimo</span>
       </div>
     </div>
@@ -112,7 +112,7 @@ if (!isset($modulo)) {
           <tr>
             <th class="px-4 py-3">Semana (Lun–Dom)</th>
             <th class="px-3 py-3 text-right">Obj. Mínimo</th>
-            <th class="px-3 py-3 text-right text-[#6a0973]">Meta Obj. (+30%)</th>
+            <th class="px-3 py-3 text-right text-[#6a0973]">Meta Obj.</th>
             <th class="px-3 py-3 text-right">Local</th>
             <th class="px-3 py-3 text-right">Foráneo</th>
             <th class="px-3 py-3 text-right">Total Pzas</th>
@@ -135,7 +135,7 @@ if (!isset($modulo)) {
     <div class="px-5 py-4 border-b border-slate-200 flex justify-between items-center">
       <div>
         <h3 id="tituloModalMetasObj" class="text-lg font-bold text-[#6a0973]">Configurar Objetivos Mínimos 2027</h3>
-        <p class="text-xs text-slate-500">La Meta Objetivo (+30%) se calcula automáticamente sobre estos valores.</p>
+        <p class="text-xs text-slate-500">Meta semanal fija: 253 piñatas (Obj. Mínimo) y 315 piñatas (Meta Objetivo).</p>
       </div>
       <button id="btnCerrarModalObj" type="button" class="text-slate-500 hover:text-slate-800 text-xl font-bold">&times;</button>
     </div>
@@ -212,7 +212,7 @@ if (!isset($modulo)) {
       document.getElementById('kpiFoliosObj').textContent  = `${fmtNum(r.folios)} folios registrados`;
 
       document.getElementById('kpiMontoObj').textContent     = fmtMxn(r.monto_total);
-      document.getElementById('kpiMetaMontoObj').textContent = `Meta Obj. (+30%): ${fmtMxn(obj.meta_obj_monto)} (${r.avance_mto_obj_pct}%)`;
+      document.getElementById('kpiMetaMontoObj').textContent = `Meta Obj.: ${fmtMxn(obj.meta_obj_monto)} (${r.avance_mto_obj_pct}%)`;
       document.getElementById('kpiMetaMontoMin').textContent = `Obj. Mínimo: ${fmtMxn(obj.meta_min_monto)}`;
 
       const elProm = document.getElementById('kpiPrecioPromObj');

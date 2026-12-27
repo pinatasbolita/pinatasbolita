@@ -8,7 +8,9 @@ $db->query("SET time_zone = '-06:00'");
 
 header('Content-Type: application/json; charset=utf-8');
 
-const FACTOR_META_OBJETIVO = 1.30; // +30% sobre el Objetivo Mínimo
+const META_MIN_SEMANAL = 253;
+const META_OBJ_SEMANAL = 315;
+const FACTOR_META_OBJETIVO = META_OBJ_SEMANAL / META_MIN_SEMANAL;
 
 $accion = $_GET['accion'] ?? $_POST['accion'] ?? 'resumen';
 
@@ -112,6 +114,12 @@ $inicioMes = new DateTime(sprintf('%04d-%02d-01', $anio,$mes));
 $finMes    = (clone$inicioMes)->modify('last day of this month');
 if ($anio === 2027 &&$mes === 1) {
     $inicioMes = new DateTime('2027-01-04'); }$diasMes = (int)$inicioMes->diff($finMes)->days + 1;
+$metaMinTotal   = (int)round(META_MIN_SEMANAL * ($diasMes / 7));
+$metaObjTotal   = (int)round(META_OBJ_SEMANAL * ($diasMes / 7));
+$metaMinLocal   = $metaMinTotal;
+$metaMinForaneo = 0;
+$metaMinMonto   = round($metaMinTotal * 322, 2);
+$metaObjMonto   = round($metaObjTotal * 322, 2);
 
 $bloques = [];
 $cursor  = clone$inicioMes;
