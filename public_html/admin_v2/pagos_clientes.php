@@ -501,684 +501,115 @@ if (!function_exists('formatoMoneda')) {
 <?php endif; ?>
 
 <!-- ─── Modal Registrar Pago ──────────────────────────────── -->
-<div id="modal-registrar" class="hidden fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden">
-        <form method="POST" action="index.php?modulo=pagos_clientes" class="p-6">
+<div id="modal-registrar" class="hidden fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-2 sm:p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-3xl" style="max-height:85vh;max-height:85dvh;display:flex;flex-direction:column;overflow:hidden;">
+        <form method="POST" action="index.php?modulo=pagos_clientes" style="display:flex;flex-direction:column;flex:1 1 auto;min-height:0;max-height:85vh;max-height:85dvh;overflow:hidden;">
             <input type="hidden" name="volver" id="pb-volver-post" value="<?= htmlspecialchars($_GET['volver'] ?? '') ?>">
             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf_token) ?>">
             <input type="hidden" name="accion" value="guardar">
-            <input type="hidden" name="volver" value="<?= htmlspecialchars($_GET['volver'] ?? '') ?>">
-            <div class="flex items-center justify-between mb-5">
+
+            <!-- Encabezado fijo -->
+            <div class="flex items-center justify-between px-5 py-4 border-b border-slate-100 shrink-0">
                 <h3 class="text-lg font-black text-slate-900">Registrar pago recibido</h3>
-                <button type="button" onclick="cerrarModal('modal-registrar')" class="text-slate-400 hover:text-slate-700">
+                <button type="button" onclick="cerrarModal('modal-registrar')" class="p-1 text-slate-400 hover:text-slate-700">
                     <i class="fa-solid fa-xmark text-lg"></i>
                 </button>
             </div>
-            <div class="bg-amber-50 border border-amber-200 rounded-xl p-3 mb-4 text-xs flex items-start gap-2">
-                <i class="fa-solid fa-circle-info text-amber-600 mt-0.5"></i>
-                <div class="text-amber-800">
-                    <strong>Esto registra un NUEVO pago.</strong> El folio acumula pagos parciales.
-                    Si necesitas corregir un pago existente, cierra este modal y usa el <i class="fa-solid fa-pen"></i> en la lista.
+
+            <!-- Cuerpo con scroll interno -->
+            <div class="p-5 space-y-4" style="overflow-y:auto;-webkit-overflow-scrolling:touch;flex:1 1 auto;min-height:0;">
+                <div class="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs flex items-start gap-2">
+                    <i class="fa-solid fa-circle-info text-amber-600 mt-0.5"></i>
+                    <div class="text-amber-800">
+                        <strong>Esto registra un NUEVO pago.</strong> El folio acumula pagos parciales.
+                        Si necesitas corregir un pago existente, cierra este modal y usa el <i class="fa-solid fa-pen"></i> en la lista.
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="md:col-span-2">
+                        <label class="block text-xs font-bold text-slate-600 mb-1">Cliente *</label>
+                        <select name="cliente_id" required class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-500 text-sm">
+                            <option value="">Seleccionar...</option>
+                            <?php foreach ($lista_clientes as $cl): ?>
+                                <option value="<?= $cl['id'] ?>"><?= htmlspecialchars($cl['nombre_negocio']) ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 mb-1">Monto *</label>
+                        <input type="number" name="monto" step="0.01" min="0.01" required class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-500 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 mb-1">Fecha del pago *</label>
+                        <input type="date" name="fecha_pago" required value="<?= date('Y-m-d') ?>" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-500 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 mb-1">Método de pago *</label>
+                        <select name="metodo_pago" required class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-500 text-sm">
+                            <option value="efectivo">Efectivo</option>
+                            <option value="transferencia">Transferencia</option>
+                            <option value="cheque">Cheque</option>
+                            <option value="tarjeta">Tarjeta</option>
+                            <option value="otro">Otro</option>
+                        </select>
+                    </div>
+
+                    <div class="md:col-span-2 space-y-2.5">
+                        <?php
+                        $cobrado_por_venta = [];
+                        $res_cob = $conexion->query("SELECT venta_id, COALESCE(SUM(monto), 0) AS cobrado FROM pagos_recibidos WHERE venta_id IS NOT NULL AND deleted_at IS NULL GROUP BY venta_id");
+                        if ($res_cob) {
+                            while ($rc = $res_cob->fetch_assoc()) {
+                                $cobrado_por_venta[intval($rc['venta_id'])] = round(floatval($rc['cobrado']), 2);
+                            }
+                        }
+                        ?>
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <label class="block text-xs font-bold text-slate-600">Venta asociada (opcional)</label>
+                            <button type="button" id="pb-btn-liquidar-saldo" onclick="pbLiquidarSaldoFolio()" class="hidden px-3 py-1 rounded-lg text-xs font-bold text-white transition" style="background-color:#6a0973;">Liquidar saldo</button>
+                        </div>
+                        <select name="venta_id" class="w-full px-3 py-2.5 bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#d90d98] text-sm tabular-nums">
+                            <option value="0">— Sin folio —</option>
+                            <?php foreach ($lista_ventas as $v): ?>
+                                <?php $vt = round(floatval($v['precio_de_venta'] ?? 0), 2); $vp = $cobrado_por_venta[intval($v['id'])] ?? 0.0; $vs = max(0, round($vt - $vp, 2)); ?>
+                                <option value="<?= $v['id'] ?>" data-total="<?= $vt ?>" data-pagado="<?= $vp ?>" data-saldo="<?= $vs ?>"><?= htmlspecialchars($v['folio_venta']) ?> · <?= htmlspecialchars($v['nombre_negocio'] ?? '—') ?> (Saldo: $<?= formatoMoneda($vs) ?>)</option>
+                            <?php endforeach; ?>
+                        </select>
+                        <div id="pb-resumen-folio-pago" class="hidden p-3 rounded-xl bg-slate-50 border border-slate-200">
+                            <div class="grid grid-cols-3 gap-2">
+                                <div class="px-2.5 py-2 rounded-lg bg-white border border-slate-200">
+                                    <div class="text-[11px] font-semibold text-slate-500">Total folio</div>
+                                    <div id="pb-folio-total" class="text-sm font-black text-slate-900 tabular-nums">$0.00</div>
+                                </div>
+                                <div class="px-2.5 py-2 rounded-lg bg-white border border-slate-200">
+                                    <div class="text-[11px] font-semibold text-slate-500">Pagado</div>
+                                    <div id="pb-folio-pagado" class="text-sm font-black tabular-nums" style="color:#0694a2;">$0.00</div>
+                                </div>
+                                <div class="px-2.5 py-2 rounded-lg bg-white border border-slate-200">
+                                    <div class="text-[11px] font-semibold text-slate-500">Saldo</div>
+                                    <div id="pb-folio-saldo" class="text-sm font-black tabular-nums" style="color:#d90d98;">$0.00</div>
+                                </div>
+                            </div>
+                            <p id="pb-folio-alerta" class="hidden mt-2 text-xs font-semibold text-rose-600"></p>
+                        </div>
+                    </div>
+
+                    <div class="md:col-span-2">
+                        <label class="block text-xs font-bold text-slate-600 mb-1">Referencia (opcional)</label>
+                        <input type="text" name="referencia" placeholder="# transferencia, # cheque, etc." class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-500 text-sm">
+                    </div>
+                    <div class="md:col-span-2">
+                        <label class="block text-xs font-bold text-slate-600 mb-1">Nota (opcional)</label>
+                        <textarea name="nota" rows="2" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-500 text-sm"></textarea>
+                    </div>
                 </div>
             </div>
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div class="md:col-span-2">
-                    <label class="block text-xs font-bold text-slate-600 mb-1">Cliente *</label>
-                    <select name="cliente_id" required class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-500 text-sm">
-                        <option value="">Seleccionar...</option>
-                        <?php foreach ($lista_clientes as $cl): ?>
-                            <option value="<?= $cl['id'] ?>"><?= htmlspecialchars($cl['nombre_negocio']) ?></option>
-                        <?php endforeach; ?>
-                    </select>
-                </div>
-                <div>
-                    <label class="block text-xs font-bold text-slate-600 mb-1">Monto *</label>
-                    <input type="number" name="monto" step="0.01" min="0.01" required class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-500 text-sm">
-                </div>
-                <div>
-                    <label class="block text-xs font-bold text-slate-600 mb-1">Fecha del pago *</label>
-                    <input type="date" name="fecha_pago" required value="<?= date('Y-m-d') ?>" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-500 text-sm">
-                </div>
-                <div>
-                    <label class="block text-xs font-bold text-slate-600 mb-1">Método de pago *</label>
-                    <select name="metodo_pago" required class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-500 text-sm">
-                        <option value="efectivo">Efectivo</option>
-                        <option value="transferencia">Transferencia</option>
-                        <option value="cheque">Cheque</option>
-                        <option value="tarjeta">Tarjeta</option>
-                        <option value="otro">Otro</option>
-                    </select>
-                </div>
-                <div class="md:col-span-2 space-y-2.5">
-    <div class="flex flex-wrap items-center justify-between gap-2">
-        <label class="block text-xs font-bold text-slate-600">Venta asociada (opcional)</label>
-        <button type="button" id="pb-btn-liquidar-saldo" onclick="pbLiquidarSaldoFolio()" class="hidden px-3 py-1 rounded-lg text-xs font-bold text-white transition" style="background-color:#6a0973;">Liquidar saldo</button>
-    </div>
-    <select name="venta_id" class="w-full px-3 py-2.5 bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#d90d98] text-sm tabular-nums">
-        <option value="0">— Sin folio —</option>
-        <?php foreach ($lista_ventas as $v): ?>
-            <?php $vt = round(floatval($v['precio_de_venta'] ?? 0), 2); $vp = $cobrado_por_venta[intval($v['id'])] ?? 0.0; $vs = max(0, round($vt - $vp, 2)); ?>
-            <option value="<?= $v['id'] ?>" data-total="<?= $vt ?>" data-pagado="<?= $vp ?>" data-saldo="<?= $vs ?>"><?= htmlspecialchars($v['folio_venta']) ?> · <?= htmlspecialchars($v['nombre_negocio'] ?? '—') ?> (Saldo: $<?= formatoMoneda($vs) ?>)</option>
-        <?php endforeach; ?>
-    </select>
-    <div id="pb-resumen-folio-pago" class="hidden p-3 rounded-xl bg-slate-50 border border-slate-200">
-        <div class="grid grid-cols-3 gap-3">
-            <div class="px-3 py-2 rounded-lg bg-white border border-slate-200">
-                <div class="text-[11px] font-semibold text-slate-500">Total folio</div>
-                <div id="pb-folio-total" class="text-sm font-black text-slate-900 tabular-nums"><div class="md:col-span-2">
-                    <label class="block text-xs font-bold text-slate-600 mb-1">Venta asociada (opcional)</label>
-                    <?php
-$cobrado_por_venta = [];
-$res_cob = $conexion->query("SELECT venta_id, COALESCE(SUM(monto), 0) AS cobrado FROM pagos_recibidos WHERE venta_id IS NOT NULL AND deleted_at IS NULL GROUP BY venta_id");
-if ($res_cob) {
-    while ($rc = $res_cob->fetch_assoc()) {
-        $cobrado_por_venta[intval($rc['venta_id'])] = round(floatval($rc['cobrado']), 2);
-    }
-}
-?>
-                    <div id="pb-resumen-folio-pago" class="hidden mb-3 p-3 rounded-xl bg-slate-50 border border-slate-200">
-    <div class="grid grid-cols-3 gap-2.5">
-        <div class="p-2.5 rounded-lg bg-white border border-slate-200">
-            <div class="text-[11px] font-semibold text-slate-500">Total folio</div>
-            <div id="pb-folio-total" class="text-sm font-black text-slate-900 tabular-nums"><div id="pb-resumen-folio-pago" class="hidden md:col-span-2 mb-1 p-3.5 rounded-xl bg-white border border-slate-200">
-    <div class="grid grid-cols-3 gap-3 items-center">
-        <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200/80">
-            <div class="text-[11px] font-semibold text-slate-500">Total folio</div>
-            <div id="pb-folio-total" class="text-sm font-black text-slate-900 tabular-nums"><div id="pb-resumen-folio-pago" class="hidden mb-4 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
-    <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="flex flex-wrap items-center gap-4">
-            <span>Total folio: <strong id="pb-folio-total" class="text-slate-900">$0.00</strong></span>
-            <span>Pagado: <strong id="pb-folio-pagado" class="text-teal-700">$0.00</strong></span>
-            <span>Saldo pendiente: <strong id="pb-folio-saldo" class="text-pink-600">$0.00</strong></span>
-        </div>
-        <button type="button" id="pb-btn-liquidar-saldo" onclick="pbLiquidarSaldoFolio()" class="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-bold hover:bg-slate-800 transition">Liquidar saldo</button>
-    </div>
-    <p id="pb-folio-alerta" class="hidden mt-2 text-rose-600 font-semibold"></p>
-</div>
-                    .00</div>
-        </div>
-        <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200/80">
-            <div class="text-[11px] font-semibold text-slate-500">Pagado</div>
-            <div id="pb-folio-pagado" class="text-sm font-black tabular-nums" style="color:#0694a2;"><div id="pb-resumen-folio-pago" class="hidden mb-4 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
-    <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="flex flex-wrap items-center gap-4">
-            <span>Total folio: <strong id="pb-folio-total" class="text-slate-900">$0.00</strong></span>
-            <span>Pagado: <strong id="pb-folio-pagado" class="text-teal-700">$0.00</strong></span>
-            <span>Saldo pendiente: <strong id="pb-folio-saldo" class="text-pink-600">$0.00</strong></span>
-        </div>
-        <button type="button" id="pb-btn-liquidar-saldo" onclick="pbLiquidarSaldoFolio()" class="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-bold hover:bg-slate-800 transition">Liquidar saldo</button>
-    </div>
-    <p id="pb-folio-alerta" class="hidden mt-2 text-rose-600 font-semibold"></p>
-</div>
-                    .00</div>
-        </div>
-        <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-2">
-            <div>
-                <div class="text-[11px] font-semibold text-slate-500">Saldo pendiente</div>
-                <div id="pb-folio-saldo" class="text-sm font-black tabular-nums" style="color:#d90d98;"><div id="pb-resumen-folio-pago" class="hidden mb-4 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
-    <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="flex flex-wrap items-center gap-4">
-            <span>Total folio: <strong id="pb-folio-total" class="text-slate-900">$0.00</strong></span>
-            <span>Pagado: <strong id="pb-folio-pagado" class="text-teal-700">$0.00</strong></span>
-            <span>Saldo pendiente: <strong id="pb-folio-saldo" class="text-pink-600">$0.00</strong></span>
-        </div>
-        <button type="button" id="pb-btn-liquidar-saldo" onclick="pbLiquidarSaldoFolio()" class="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-bold hover:bg-slate-800 transition">Liquidar saldo</button>
-    </div>
-    <p id="pb-folio-alerta" class="hidden mt-2 text-rose-600 font-semibold"></p>
-</div>
-                    .00</div>
-            </div>
-            <button type="button" id="pb-btn-liquidar-saldo" onclick="pbLiquidarSaldoFolio()" class="shrink-0 px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-white transition" style="background-color:#6a0973;">Liquidar</button>
-        </div>
-    </div>
-    <p id="pb-folio-alerta" class="hidden mt-2 text-xs font-semibold text-rose-600"></p>
-</div>
-                    .00</div>
-        </div>
-        <div class="p-2.5 rounded-lg bg-white border border-slate-200">
-            <div class="text-[11px] font-semibold text-slate-500">Pagado</div>
-            <div id="pb-folio-pagado" class="text-sm font-black tabular-nums" style="color:#0694a2;"><div id="pb-resumen-folio-pago" class="hidden md:col-span-2 mb-1 p-3.5 rounded-xl bg-white border border-slate-200">
-    <div class="grid grid-cols-3 gap-3 items-center">
-        <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200/80">
-            <div class="text-[11px] font-semibold text-slate-500">Total folio</div>
-            <div id="pb-folio-total" class="text-sm font-black text-slate-900 tabular-nums"><div id="pb-resumen-folio-pago" class="hidden mb-4 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
-    <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="flex flex-wrap items-center gap-4">
-            <span>Total folio: <strong id="pb-folio-total" class="text-slate-900">$0.00</strong></span>
-            <span>Pagado: <strong id="pb-folio-pagado" class="text-teal-700">$0.00</strong></span>
-            <span>Saldo pendiente: <strong id="pb-folio-saldo" class="text-pink-600">$0.00</strong></span>
-        </div>
-        <button type="button" id="pb-btn-liquidar-saldo" onclick="pbLiquidarSaldoFolio()" class="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-bold hover:bg-slate-800 transition">Liquidar saldo</button>
-    </div>
-    <p id="pb-folio-alerta" class="hidden mt-2 text-rose-600 font-semibold"></p>
-</div>
-                    .00</div>
-        </div>
-        <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200/80">
-            <div class="text-[11px] font-semibold text-slate-500">Pagado</div>
-            <div id="pb-folio-pagado" class="text-sm font-black tabular-nums" style="color:#0694a2;"><div id="pb-resumen-folio-pago" class="hidden mb-4 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
-    <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="flex flex-wrap items-center gap-4">
-            <span>Total folio: <strong id="pb-folio-total" class="text-slate-900">$0.00</strong></span>
-            <span>Pagado: <strong id="pb-folio-pagado" class="text-teal-700">$0.00</strong></span>
-            <span>Saldo pendiente: <strong id="pb-folio-saldo" class="text-pink-600">$0.00</strong></span>
-        </div>
-        <button type="button" id="pb-btn-liquidar-saldo" onclick="pbLiquidarSaldoFolio()" class="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-bold hover:bg-slate-800 transition">Liquidar saldo</button>
-    </div>
-    <p id="pb-folio-alerta" class="hidden mt-2 text-rose-600 font-semibold"></p>
-</div>
-                    .00</div>
-        </div>
-        <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-2">
-            <div>
-                <div class="text-[11px] font-semibold text-slate-500">Saldo pendiente</div>
-                <div id="pb-folio-saldo" class="text-sm font-black tabular-nums" style="color:#d90d98;"><div id="pb-resumen-folio-pago" class="hidden mb-4 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
-    <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="flex flex-wrap items-center gap-4">
-            <span>Total folio: <strong id="pb-folio-total" class="text-slate-900">$0.00</strong></span>
-            <span>Pagado: <strong id="pb-folio-pagado" class="text-teal-700">$0.00</strong></span>
-            <span>Saldo pendiente: <strong id="pb-folio-saldo" class="text-pink-600">$0.00</strong></span>
-        </div>
-        <button type="button" id="pb-btn-liquidar-saldo" onclick="pbLiquidarSaldoFolio()" class="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-bold hover:bg-slate-800 transition">Liquidar saldo</button>
-    </div>
-    <p id="pb-folio-alerta" class="hidden mt-2 text-rose-600 font-semibold"></p>
-</div>
-                    .00</div>
-            </div>
-            <button type="button" id="pb-btn-liquidar-saldo" onclick="pbLiquidarSaldoFolio()" class="shrink-0 px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-white transition" style="background-color:#6a0973;">Liquidar</button>
-        </div>
-    </div>
-    <p id="pb-folio-alerta" class="hidden mt-2 text-xs font-semibold text-rose-600"></p>
-</div>
-                    .00</div>
-        </div>
-        <div class="p-2.5 rounded-lg bg-white border border-slate-200">
-            <div class="text-[11px] font-semibold text-slate-500">Saldo pendiente</div>
-            <div id="pb-folio-saldo" class="text-sm font-black tabular-nums" style="color:#d90d98;"><div id="pb-resumen-folio-pago" class="hidden md:col-span-2 mb-1 p-3.5 rounded-xl bg-white border border-slate-200">
-    <div class="grid grid-cols-3 gap-3 items-center">
-        <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200/80">
-            <div class="text-[11px] font-semibold text-slate-500">Total folio</div>
-            <div id="pb-folio-total" class="text-sm font-black text-slate-900 tabular-nums"><div id="pb-resumen-folio-pago" class="hidden mb-4 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
-    <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="flex flex-wrap items-center gap-4">
-            <span>Total folio: <strong id="pb-folio-total" class="text-slate-900">$0.00</strong></span>
-            <span>Pagado: <strong id="pb-folio-pagado" class="text-teal-700">$0.00</strong></span>
-            <span>Saldo pendiente: <strong id="pb-folio-saldo" class="text-pink-600">$0.00</strong></span>
-        </div>
-        <button type="button" id="pb-btn-liquidar-saldo" onclick="pbLiquidarSaldoFolio()" class="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-bold hover:bg-slate-800 transition">Liquidar saldo</button>
-    </div>
-    <p id="pb-folio-alerta" class="hidden mt-2 text-rose-600 font-semibold"></p>
-</div>
-                    .00</div>
-        </div>
-        <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200/80">
-            <div class="text-[11px] font-semibold text-slate-500">Pagado</div>
-            <div id="pb-folio-pagado" class="text-sm font-black tabular-nums" style="color:#0694a2;"><div id="pb-resumen-folio-pago" class="hidden mb-4 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
-    <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="flex flex-wrap items-center gap-4">
-            <span>Total folio: <strong id="pb-folio-total" class="text-slate-900">$0.00</strong></span>
-            <span>Pagado: <strong id="pb-folio-pagado" class="text-teal-700">$0.00</strong></span>
-            <span>Saldo pendiente: <strong id="pb-folio-saldo" class="text-pink-600">$0.00</strong></span>
-        </div>
-        <button type="button" id="pb-btn-liquidar-saldo" onclick="pbLiquidarSaldoFolio()" class="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-bold hover:bg-slate-800 transition">Liquidar saldo</button>
-    </div>
-    <p id="pb-folio-alerta" class="hidden mt-2 text-rose-600 font-semibold"></p>
-</div>
-                    .00</div>
-        </div>
-        <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-2">
-            <div>
-                <div class="text-[11px] font-semibold text-slate-500">Saldo pendiente</div>
-                <div id="pb-folio-saldo" class="text-sm font-black tabular-nums" style="color:#d90d98;"><div id="pb-resumen-folio-pago" class="hidden mb-4 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
-    <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="flex flex-wrap items-center gap-4">
-            <span>Total folio: <strong id="pb-folio-total" class="text-slate-900">$0.00</strong></span>
-            <span>Pagado: <strong id="pb-folio-pagado" class="text-teal-700">$0.00</strong></span>
-            <span>Saldo pendiente: <strong id="pb-folio-saldo" class="text-pink-600">$0.00</strong></span>
-        </div>
-        <button type="button" id="pb-btn-liquidar-saldo" onclick="pbLiquidarSaldoFolio()" class="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-bold hover:bg-slate-800 transition">Liquidar saldo</button>
-    </div>
-    <p id="pb-folio-alerta" class="hidden mt-2 text-rose-600 font-semibold"></p>
-</div>
-                    .00</div>
-            </div>
-            <button type="button" id="pb-btn-liquidar-saldo" onclick="pbLiquidarSaldoFolio()" class="shrink-0 px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-white transition" style="background-color:#6a0973;">Liquidar</button>
-        </div>
-    </div>
-    <p id="pb-folio-alerta" class="hidden mt-2 text-xs font-semibold text-rose-600"></p>
-</div>
-                    .00</div>
-        </div>
-    </div>
-    <div class="mt-2.5 flex items-center justify-between gap-3">
-        <p id="pb-folio-alerta" class="hidden text-xs font-semibold text-rose-600"></p>
-        <button type="button" id="pb-btn-liquidar-saldo" onclick="pbLiquidarSaldoFolio()" class="ml-auto shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold text-white transition" style="background-color:#6a0973;">Liquidar saldo</button>
-    </div>
-</div>
-                    <select name="venta_id" class="w-full px-3 py-2.5 bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#d90d98] text-sm tabular-nums">
-                        <option value="0">— Sin folio —</option>
-                        <?php foreach ($lista_ventas as $v): ?>
-                            <?php $vt = round(floatval($v['precio_de_venta'] ?? 0), 2); $vp = $cobrado_por_venta[intval($v['id'])] ?? 0.0; $vs = max(0, round($vt - $vp, 2)); ?><option value="<?= $v['id'] ?>" data-total="<?= $vt ?>" data-pagado="<?= $vp ?>" data-saldo="<?= $vs ?>"><?= htmlspecialchars($v['folio_venta']) ?> · <?= htmlspecialchars($v['nombre_negocio'] ?? '—') ?> (Saldo: $<?= formatoMoneda($vs) ?>)</option>
-                        <?php endforeach; ?>
-                    </select>
-                </div>.00</div>
-            </div>
-            <div class="px-3 py-2 rounded-lg bg-white border border-slate-200">
-                <div class="text-[11px] font-semibold text-slate-500">Pagado</div>
-                <div id="pb-folio-pagado" class="text-sm font-black tabular-nums" style="color:#0694a2;"><div class="md:col-span-2">
-                    <label class="block text-xs font-bold text-slate-600 mb-1">Venta asociada (opcional)</label>
-                    <?php
-$cobrado_por_venta = [];
-$res_cob = $conexion->query("SELECT venta_id, COALESCE(SUM(monto), 0) AS cobrado FROM pagos_recibidos WHERE venta_id IS NOT NULL AND deleted_at IS NULL GROUP BY venta_id");
-if ($res_cob) {
-    while ($rc = $res_cob->fetch_assoc()) {
-        $cobrado_por_venta[intval($rc['venta_id'])] = round(floatval($rc['cobrado']), 2);
-    }
-}
-?>
-                    <div id="pb-resumen-folio-pago" class="hidden mb-3 p-3 rounded-xl bg-slate-50 border border-slate-200">
-    <div class="grid grid-cols-3 gap-2.5">
-        <div class="p-2.5 rounded-lg bg-white border border-slate-200">
-            <div class="text-[11px] font-semibold text-slate-500">Total folio</div>
-            <div id="pb-folio-total" class="text-sm font-black text-slate-900 tabular-nums"><div id="pb-resumen-folio-pago" class="hidden md:col-span-2 mb-1 p-3.5 rounded-xl bg-white border border-slate-200">
-    <div class="grid grid-cols-3 gap-3 items-center">
-        <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200/80">
-            <div class="text-[11px] font-semibold text-slate-500">Total folio</div>
-            <div id="pb-folio-total" class="text-sm font-black text-slate-900 tabular-nums"><div id="pb-resumen-folio-pago" class="hidden mb-4 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
-    <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="flex flex-wrap items-center gap-4">
-            <span>Total folio: <strong id="pb-folio-total" class="text-slate-900">$0.00</strong></span>
-            <span>Pagado: <strong id="pb-folio-pagado" class="text-teal-700">$0.00</strong></span>
-            <span>Saldo pendiente: <strong id="pb-folio-saldo" class="text-pink-600">$0.00</strong></span>
-        </div>
-        <button type="button" id="pb-btn-liquidar-saldo" onclick="pbLiquidarSaldoFolio()" class="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-bold hover:bg-slate-800 transition">Liquidar saldo</button>
-    </div>
-    <p id="pb-folio-alerta" class="hidden mt-2 text-rose-600 font-semibold"></p>
-</div>
-                    .00</div>
-        </div>
-        <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200/80">
-            <div class="text-[11px] font-semibold text-slate-500">Pagado</div>
-            <div id="pb-folio-pagado" class="text-sm font-black tabular-nums" style="color:#0694a2;"><div id="pb-resumen-folio-pago" class="hidden mb-4 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
-    <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="flex flex-wrap items-center gap-4">
-            <span>Total folio: <strong id="pb-folio-total" class="text-slate-900">$0.00</strong></span>
-            <span>Pagado: <strong id="pb-folio-pagado" class="text-teal-700">$0.00</strong></span>
-            <span>Saldo pendiente: <strong id="pb-folio-saldo" class="text-pink-600">$0.00</strong></span>
-        </div>
-        <button type="button" id="pb-btn-liquidar-saldo" onclick="pbLiquidarSaldoFolio()" class="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-bold hover:bg-slate-800 transition">Liquidar saldo</button>
-    </div>
-    <p id="pb-folio-alerta" class="hidden mt-2 text-rose-600 font-semibold"></p>
-</div>
-                    .00</div>
-        </div>
-        <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-2">
-            <div>
-                <div class="text-[11px] font-semibold text-slate-500">Saldo pendiente</div>
-                <div id="pb-folio-saldo" class="text-sm font-black tabular-nums" style="color:#d90d98;"><div id="pb-resumen-folio-pago" class="hidden mb-4 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
-    <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="flex flex-wrap items-center gap-4">
-            <span>Total folio: <strong id="pb-folio-total" class="text-slate-900">$0.00</strong></span>
-            <span>Pagado: <strong id="pb-folio-pagado" class="text-teal-700">$0.00</strong></span>
-            <span>Saldo pendiente: <strong id="pb-folio-saldo" class="text-pink-600">$0.00</strong></span>
-        </div>
-        <button type="button" id="pb-btn-liquidar-saldo" onclick="pbLiquidarSaldoFolio()" class="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-bold hover:bg-slate-800 transition">Liquidar saldo</button>
-    </div>
-    <p id="pb-folio-alerta" class="hidden mt-2 text-rose-600 font-semibold"></p>
-</div>
-                    .00</div>
-            </div>
-            <button type="button" id="pb-btn-liquidar-saldo" onclick="pbLiquidarSaldoFolio()" class="shrink-0 px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-white transition" style="background-color:#6a0973;">Liquidar</button>
-        </div>
-    </div>
-    <p id="pb-folio-alerta" class="hidden mt-2 text-xs font-semibold text-rose-600"></p>
-</div>
-                    .00</div>
-        </div>
-        <div class="p-2.5 rounded-lg bg-white border border-slate-200">
-            <div class="text-[11px] font-semibold text-slate-500">Pagado</div>
-            <div id="pb-folio-pagado" class="text-sm font-black tabular-nums" style="color:#0694a2;"><div id="pb-resumen-folio-pago" class="hidden md:col-span-2 mb-1 p-3.5 rounded-xl bg-white border border-slate-200">
-    <div class="grid grid-cols-3 gap-3 items-center">
-        <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200/80">
-            <div class="text-[11px] font-semibold text-slate-500">Total folio</div>
-            <div id="pb-folio-total" class="text-sm font-black text-slate-900 tabular-nums"><div id="pb-resumen-folio-pago" class="hidden mb-4 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
-    <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="flex flex-wrap items-center gap-4">
-            <span>Total folio: <strong id="pb-folio-total" class="text-slate-900">$0.00</strong></span>
-            <span>Pagado: <strong id="pb-folio-pagado" class="text-teal-700">$0.00</strong></span>
-            <span>Saldo pendiente: <strong id="pb-folio-saldo" class="text-pink-600">$0.00</strong></span>
-        </div>
-        <button type="button" id="pb-btn-liquidar-saldo" onclick="pbLiquidarSaldoFolio()" class="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-bold hover:bg-slate-800 transition">Liquidar saldo</button>
-    </div>
-    <p id="pb-folio-alerta" class="hidden mt-2 text-rose-600 font-semibold"></p>
-</div>
-                    .00</div>
-        </div>
-        <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200/80">
-            <div class="text-[11px] font-semibold text-slate-500">Pagado</div>
-            <div id="pb-folio-pagado" class="text-sm font-black tabular-nums" style="color:#0694a2;"><div id="pb-resumen-folio-pago" class="hidden mb-4 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
-    <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="flex flex-wrap items-center gap-4">
-            <span>Total folio: <strong id="pb-folio-total" class="text-slate-900">$0.00</strong></span>
-            <span>Pagado: <strong id="pb-folio-pagado" class="text-teal-700">$0.00</strong></span>
-            <span>Saldo pendiente: <strong id="pb-folio-saldo" class="text-pink-600">$0.00</strong></span>
-        </div>
-        <button type="button" id="pb-btn-liquidar-saldo" onclick="pbLiquidarSaldoFolio()" class="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-bold hover:bg-slate-800 transition">Liquidar saldo</button>
-    </div>
-    <p id="pb-folio-alerta" class="hidden mt-2 text-rose-600 font-semibold"></p>
-</div>
-                    .00</div>
-        </div>
-        <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-2">
-            <div>
-                <div class="text-[11px] font-semibold text-slate-500">Saldo pendiente</div>
-                <div id="pb-folio-saldo" class="text-sm font-black tabular-nums" style="color:#d90d98;"><div id="pb-resumen-folio-pago" class="hidden mb-4 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
-    <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="flex flex-wrap items-center gap-4">
-            <span>Total folio: <strong id="pb-folio-total" class="text-slate-900">$0.00</strong></span>
-            <span>Pagado: <strong id="pb-folio-pagado" class="text-teal-700">$0.00</strong></span>
-            <span>Saldo pendiente: <strong id="pb-folio-saldo" class="text-pink-600">$0.00</strong></span>
-        </div>
-        <button type="button" id="pb-btn-liquidar-saldo" onclick="pbLiquidarSaldoFolio()" class="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-bold hover:bg-slate-800 transition">Liquidar saldo</button>
-    </div>
-    <p id="pb-folio-alerta" class="hidden mt-2 text-rose-600 font-semibold"></p>
-</div>
-                    .00</div>
-            </div>
-            <button type="button" id="pb-btn-liquidar-saldo" onclick="pbLiquidarSaldoFolio()" class="shrink-0 px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-white transition" style="background-color:#6a0973;">Liquidar</button>
-        </div>
-    </div>
-    <p id="pb-folio-alerta" class="hidden mt-2 text-xs font-semibold text-rose-600"></p>
-</div>
-                    .00</div>
-        </div>
-        <div class="p-2.5 rounded-lg bg-white border border-slate-200">
-            <div class="text-[11px] font-semibold text-slate-500">Saldo pendiente</div>
-            <div id="pb-folio-saldo" class="text-sm font-black tabular-nums" style="color:#d90d98;"><div id="pb-resumen-folio-pago" class="hidden md:col-span-2 mb-1 p-3.5 rounded-xl bg-white border border-slate-200">
-    <div class="grid grid-cols-3 gap-3 items-center">
-        <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200/80">
-            <div class="text-[11px] font-semibold text-slate-500">Total folio</div>
-            <div id="pb-folio-total" class="text-sm font-black text-slate-900 tabular-nums"><div id="pb-resumen-folio-pago" class="hidden mb-4 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
-    <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="flex flex-wrap items-center gap-4">
-            <span>Total folio: <strong id="pb-folio-total" class="text-slate-900">$0.00</strong></span>
-            <span>Pagado: <strong id="pb-folio-pagado" class="text-teal-700">$0.00</strong></span>
-            <span>Saldo pendiente: <strong id="pb-folio-saldo" class="text-pink-600">$0.00</strong></span>
-        </div>
-        <button type="button" id="pb-btn-liquidar-saldo" onclick="pbLiquidarSaldoFolio()" class="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-bold hover:bg-slate-800 transition">Liquidar saldo</button>
-    </div>
-    <p id="pb-folio-alerta" class="hidden mt-2 text-rose-600 font-semibold"></p>
-</div>
-                    .00</div>
-        </div>
-        <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200/80">
-            <div class="text-[11px] font-semibold text-slate-500">Pagado</div>
-            <div id="pb-folio-pagado" class="text-sm font-black tabular-nums" style="color:#0694a2;"><div id="pb-resumen-folio-pago" class="hidden mb-4 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
-    <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="flex flex-wrap items-center gap-4">
-            <span>Total folio: <strong id="pb-folio-total" class="text-slate-900">$0.00</strong></span>
-            <span>Pagado: <strong id="pb-folio-pagado" class="text-teal-700">$0.00</strong></span>
-            <span>Saldo pendiente: <strong id="pb-folio-saldo" class="text-pink-600">$0.00</strong></span>
-        </div>
-        <button type="button" id="pb-btn-liquidar-saldo" onclick="pbLiquidarSaldoFolio()" class="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-bold hover:bg-slate-800 transition">Liquidar saldo</button>
-    </div>
-    <p id="pb-folio-alerta" class="hidden mt-2 text-rose-600 font-semibold"></p>
-</div>
-                    .00</div>
-        </div>
-        <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-2">
-            <div>
-                <div class="text-[11px] font-semibold text-slate-500">Saldo pendiente</div>
-                <div id="pb-folio-saldo" class="text-sm font-black tabular-nums" style="color:#d90d98;"><div id="pb-resumen-folio-pago" class="hidden mb-4 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
-    <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="flex flex-wrap items-center gap-4">
-            <span>Total folio: <strong id="pb-folio-total" class="text-slate-900">$0.00</strong></span>
-            <span>Pagado: <strong id="pb-folio-pagado" class="text-teal-700">$0.00</strong></span>
-            <span>Saldo pendiente: <strong id="pb-folio-saldo" class="text-pink-600">$0.00</strong></span>
-        </div>
-        <button type="button" id="pb-btn-liquidar-saldo" onclick="pbLiquidarSaldoFolio()" class="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-bold hover:bg-slate-800 transition">Liquidar saldo</button>
-    </div>
-    <p id="pb-folio-alerta" class="hidden mt-2 text-rose-600 font-semibold"></p>
-</div>
-                    .00</div>
-            </div>
-            <button type="button" id="pb-btn-liquidar-saldo" onclick="pbLiquidarSaldoFolio()" class="shrink-0 px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-white transition" style="background-color:#6a0973;">Liquidar</button>
-        </div>
-    </div>
-    <p id="pb-folio-alerta" class="hidden mt-2 text-xs font-semibold text-rose-600"></p>
-</div>
-                    .00</div>
-        </div>
-    </div>
-    <div class="mt-2.5 flex items-center justify-between gap-3">
-        <p id="pb-folio-alerta" class="hidden text-xs font-semibold text-rose-600"></p>
-        <button type="button" id="pb-btn-liquidar-saldo" onclick="pbLiquidarSaldoFolio()" class="ml-auto shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold text-white transition" style="background-color:#6a0973;">Liquidar saldo</button>
-    </div>
-</div>
-                    <select name="venta_id" class="w-full px-3 py-2.5 bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#d90d98] text-sm tabular-nums">
-                        <option value="0">— Sin folio —</option>
-                        <?php foreach ($lista_ventas as $v): ?>
-                            <?php $vt = round(floatval($v['precio_de_venta'] ?? 0), 2); $vp = $cobrado_por_venta[intval($v['id'])] ?? 0.0; $vs = max(0, round($vt - $vp, 2)); ?><option value="<?= $v['id'] ?>" data-total="<?= $vt ?>" data-pagado="<?= $vp ?>" data-saldo="<?= $vs ?>"><?= htmlspecialchars($v['folio_venta']) ?> · <?= htmlspecialchars($v['nombre_negocio'] ?? '—') ?> (Saldo: $<?= formatoMoneda($vs) ?>)</option>
-                        <?php endforeach; ?>
-                    </select>
-                </div>.00</div>
-            </div>
-            <div class="px-3 py-2 rounded-lg bg-white border border-slate-200">
-                <div class="text-[11px] font-semibold text-slate-500">Saldo pendiente</div>
-                <div id="pb-folio-saldo" class="text-sm font-black tabular-nums" style="color:#d90d98;"><div class="md:col-span-2">
-                    <label class="block text-xs font-bold text-slate-600 mb-1">Venta asociada (opcional)</label>
-                    <?php
-$cobrado_por_venta = [];
-$res_cob = $conexion->query("SELECT venta_id, COALESCE(SUM(monto), 0) AS cobrado FROM pagos_recibidos WHERE venta_id IS NOT NULL AND deleted_at IS NULL GROUP BY venta_id");
-if ($res_cob) {
-    while ($rc = $res_cob->fetch_assoc()) {
-        $cobrado_por_venta[intval($rc['venta_id'])] = round(floatval($rc['cobrado']), 2);
-    }
-}
-?>
-                    <div id="pb-resumen-folio-pago" class="hidden mb-3 p-3 rounded-xl bg-slate-50 border border-slate-200">
-    <div class="grid grid-cols-3 gap-2.5">
-        <div class="p-2.5 rounded-lg bg-white border border-slate-200">
-            <div class="text-[11px] font-semibold text-slate-500">Total folio</div>
-            <div id="pb-folio-total" class="text-sm font-black text-slate-900 tabular-nums"><div id="pb-resumen-folio-pago" class="hidden md:col-span-2 mb-1 p-3.5 rounded-xl bg-white border border-slate-200">
-    <div class="grid grid-cols-3 gap-3 items-center">
-        <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200/80">
-            <div class="text-[11px] font-semibold text-slate-500">Total folio</div>
-            <div id="pb-folio-total" class="text-sm font-black text-slate-900 tabular-nums"><div id="pb-resumen-folio-pago" class="hidden mb-4 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
-    <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="flex flex-wrap items-center gap-4">
-            <span>Total folio: <strong id="pb-folio-total" class="text-slate-900">$0.00</strong></span>
-            <span>Pagado: <strong id="pb-folio-pagado" class="text-teal-700">$0.00</strong></span>
-            <span>Saldo pendiente: <strong id="pb-folio-saldo" class="text-pink-600">$0.00</strong></span>
-        </div>
-        <button type="button" id="pb-btn-liquidar-saldo" onclick="pbLiquidarSaldoFolio()" class="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-bold hover:bg-slate-800 transition">Liquidar saldo</button>
-    </div>
-    <p id="pb-folio-alerta" class="hidden mt-2 text-rose-600 font-semibold"></p>
-</div>
-                    .00</div>
-        </div>
-        <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200/80">
-            <div class="text-[11px] font-semibold text-slate-500">Pagado</div>
-            <div id="pb-folio-pagado" class="text-sm font-black tabular-nums" style="color:#0694a2;"><div id="pb-resumen-folio-pago" class="hidden mb-4 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
-    <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="flex flex-wrap items-center gap-4">
-            <span>Total folio: <strong id="pb-folio-total" class="text-slate-900">$0.00</strong></span>
-            <span>Pagado: <strong id="pb-folio-pagado" class="text-teal-700">$0.00</strong></span>
-            <span>Saldo pendiente: <strong id="pb-folio-saldo" class="text-pink-600">$0.00</strong></span>
-        </div>
-        <button type="button" id="pb-btn-liquidar-saldo" onclick="pbLiquidarSaldoFolio()" class="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-bold hover:bg-slate-800 transition">Liquidar saldo</button>
-    </div>
-    <p id="pb-folio-alerta" class="hidden mt-2 text-rose-600 font-semibold"></p>
-</div>
-                    .00</div>
-        </div>
-        <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-2">
-            <div>
-                <div class="text-[11px] font-semibold text-slate-500">Saldo pendiente</div>
-                <div id="pb-folio-saldo" class="text-sm font-black tabular-nums" style="color:#d90d98;"><div id="pb-resumen-folio-pago" class="hidden mb-4 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
-    <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="flex flex-wrap items-center gap-4">
-            <span>Total folio: <strong id="pb-folio-total" class="text-slate-900">$0.00</strong></span>
-            <span>Pagado: <strong id="pb-folio-pagado" class="text-teal-700">$0.00</strong></span>
-            <span>Saldo pendiente: <strong id="pb-folio-saldo" class="text-pink-600">$0.00</strong></span>
-        </div>
-        <button type="button" id="pb-btn-liquidar-saldo" onclick="pbLiquidarSaldoFolio()" class="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-bold hover:bg-slate-800 transition">Liquidar saldo</button>
-    </div>
-    <p id="pb-folio-alerta" class="hidden mt-2 text-rose-600 font-semibold"></p>
-</div>
-                    .00</div>
-            </div>
-            <button type="button" id="pb-btn-liquidar-saldo" onclick="pbLiquidarSaldoFolio()" class="shrink-0 px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-white transition" style="background-color:#6a0973;">Liquidar</button>
-        </div>
-    </div>
-    <p id="pb-folio-alerta" class="hidden mt-2 text-xs font-semibold text-rose-600"></p>
-</div>
-                    .00</div>
-        </div>
-        <div class="p-2.5 rounded-lg bg-white border border-slate-200">
-            <div class="text-[11px] font-semibold text-slate-500">Pagado</div>
-            <div id="pb-folio-pagado" class="text-sm font-black tabular-nums" style="color:#0694a2;"><div id="pb-resumen-folio-pago" class="hidden md:col-span-2 mb-1 p-3.5 rounded-xl bg-white border border-slate-200">
-    <div class="grid grid-cols-3 gap-3 items-center">
-        <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200/80">
-            <div class="text-[11px] font-semibold text-slate-500">Total folio</div>
-            <div id="pb-folio-total" class="text-sm font-black text-slate-900 tabular-nums"><div id="pb-resumen-folio-pago" class="hidden mb-4 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
-    <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="flex flex-wrap items-center gap-4">
-            <span>Total folio: <strong id="pb-folio-total" class="text-slate-900">$0.00</strong></span>
-            <span>Pagado: <strong id="pb-folio-pagado" class="text-teal-700">$0.00</strong></span>
-            <span>Saldo pendiente: <strong id="pb-folio-saldo" class="text-pink-600">$0.00</strong></span>
-        </div>
-        <button type="button" id="pb-btn-liquidar-saldo" onclick="pbLiquidarSaldoFolio()" class="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-bold hover:bg-slate-800 transition">Liquidar saldo</button>
-    </div>
-    <p id="pb-folio-alerta" class="hidden mt-2 text-rose-600 font-semibold"></p>
-</div>
-                    .00</div>
-        </div>
-        <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200/80">
-            <div class="text-[11px] font-semibold text-slate-500">Pagado</div>
-            <div id="pb-folio-pagado" class="text-sm font-black tabular-nums" style="color:#0694a2;"><div id="pb-resumen-folio-pago" class="hidden mb-4 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
-    <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="flex flex-wrap items-center gap-4">
-            <span>Total folio: <strong id="pb-folio-total" class="text-slate-900">$0.00</strong></span>
-            <span>Pagado: <strong id="pb-folio-pagado" class="text-teal-700">$0.00</strong></span>
-            <span>Saldo pendiente: <strong id="pb-folio-saldo" class="text-pink-600">$0.00</strong></span>
-        </div>
-        <button type="button" id="pb-btn-liquidar-saldo" onclick="pbLiquidarSaldoFolio()" class="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-bold hover:bg-slate-800 transition">Liquidar saldo</button>
-    </div>
-    <p id="pb-folio-alerta" class="hidden mt-2 text-rose-600 font-semibold"></p>
-</div>
-                    .00</div>
-        </div>
-        <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-2">
-            <div>
-                <div class="text-[11px] font-semibold text-slate-500">Saldo pendiente</div>
-                <div id="pb-folio-saldo" class="text-sm font-black tabular-nums" style="color:#d90d98;"><div id="pb-resumen-folio-pago" class="hidden mb-4 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
-    <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="flex flex-wrap items-center gap-4">
-            <span>Total folio: <strong id="pb-folio-total" class="text-slate-900">$0.00</strong></span>
-            <span>Pagado: <strong id="pb-folio-pagado" class="text-teal-700">$0.00</strong></span>
-            <span>Saldo pendiente: <strong id="pb-folio-saldo" class="text-pink-600">$0.00</strong></span>
-        </div>
-        <button type="button" id="pb-btn-liquidar-saldo" onclick="pbLiquidarSaldoFolio()" class="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-bold hover:bg-slate-800 transition">Liquidar saldo</button>
-    </div>
-    <p id="pb-folio-alerta" class="hidden mt-2 text-rose-600 font-semibold"></p>
-</div>
-                    .00</div>
-            </div>
-            <button type="button" id="pb-btn-liquidar-saldo" onclick="pbLiquidarSaldoFolio()" class="shrink-0 px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-white transition" style="background-color:#6a0973;">Liquidar</button>
-        </div>
-    </div>
-    <p id="pb-folio-alerta" class="hidden mt-2 text-xs font-semibold text-rose-600"></p>
-</div>
-                    .00</div>
-        </div>
-        <div class="p-2.5 rounded-lg bg-white border border-slate-200">
-            <div class="text-[11px] font-semibold text-slate-500">Saldo pendiente</div>
-            <div id="pb-folio-saldo" class="text-sm font-black tabular-nums" style="color:#d90d98;"><div id="pb-resumen-folio-pago" class="hidden md:col-span-2 mb-1 p-3.5 rounded-xl bg-white border border-slate-200">
-    <div class="grid grid-cols-3 gap-3 items-center">
-        <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200/80">
-            <div class="text-[11px] font-semibold text-slate-500">Total folio</div>
-            <div id="pb-folio-total" class="text-sm font-black text-slate-900 tabular-nums"><div id="pb-resumen-folio-pago" class="hidden mb-4 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
-    <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="flex flex-wrap items-center gap-4">
-            <span>Total folio: <strong id="pb-folio-total" class="text-slate-900">$0.00</strong></span>
-            <span>Pagado: <strong id="pb-folio-pagado" class="text-teal-700">$0.00</strong></span>
-            <span>Saldo pendiente: <strong id="pb-folio-saldo" class="text-pink-600">$0.00</strong></span>
-        </div>
-        <button type="button" id="pb-btn-liquidar-saldo" onclick="pbLiquidarSaldoFolio()" class="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-bold hover:bg-slate-800 transition">Liquidar saldo</button>
-    </div>
-    <p id="pb-folio-alerta" class="hidden mt-2 text-rose-600 font-semibold"></p>
-</div>
-                    .00</div>
-        </div>
-        <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200/80">
-            <div class="text-[11px] font-semibold text-slate-500">Pagado</div>
-            <div id="pb-folio-pagado" class="text-sm font-black tabular-nums" style="color:#0694a2;"><div id="pb-resumen-folio-pago" class="hidden mb-4 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
-    <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="flex flex-wrap items-center gap-4">
-            <span>Total folio: <strong id="pb-folio-total" class="text-slate-900">$0.00</strong></span>
-            <span>Pagado: <strong id="pb-folio-pagado" class="text-teal-700">$0.00</strong></span>
-            <span>Saldo pendiente: <strong id="pb-folio-saldo" class="text-pink-600">$0.00</strong></span>
-        </div>
-        <button type="button" id="pb-btn-liquidar-saldo" onclick="pbLiquidarSaldoFolio()" class="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-bold hover:bg-slate-800 transition">Liquidar saldo</button>
-    </div>
-    <p id="pb-folio-alerta" class="hidden mt-2 text-rose-600 font-semibold"></p>
-</div>
-                    .00</div>
-        </div>
-        <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-2">
-            <div>
-                <div class="text-[11px] font-semibold text-slate-500">Saldo pendiente</div>
-                <div id="pb-folio-saldo" class="text-sm font-black tabular-nums" style="color:#d90d98;"><div id="pb-resumen-folio-pago" class="hidden mb-4 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
-    <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="flex flex-wrap items-center gap-4">
-            <span>Total folio: <strong id="pb-folio-total" class="text-slate-900">$0.00</strong></span>
-            <span>Pagado: <strong id="pb-folio-pagado" class="text-teal-700">$0.00</strong></span>
-            <span>Saldo pendiente: <strong id="pb-folio-saldo" class="text-pink-600">$0.00</strong></span>
-        </div>
-        <button type="button" id="pb-btn-liquidar-saldo" onclick="pbLiquidarSaldoFolio()" class="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-bold hover:bg-slate-800 transition">Liquidar saldo</button>
-    </div>
-    <p id="pb-folio-alerta" class="hidden mt-2 text-rose-600 font-semibold"></p>
-</div>
-                    .00</div>
-            </div>
-            <button type="button" id="pb-btn-liquidar-saldo" onclick="pbLiquidarSaldoFolio()" class="shrink-0 px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-white transition" style="background-color:#6a0973;">Liquidar</button>
-        </div>
-    </div>
-    <p id="pb-folio-alerta" class="hidden mt-2 text-xs font-semibold text-rose-600"></p>
-</div>
-                    .00</div>
-        </div>
-    </div>
-    <div class="mt-2.5 flex items-center justify-between gap-3">
-        <p id="pb-folio-alerta" class="hidden text-xs font-semibold text-rose-600"></p>
-        <button type="button" id="pb-btn-liquidar-saldo" onclick="pbLiquidarSaldoFolio()" class="ml-auto shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold text-white transition" style="background-color:#6a0973;">Liquidar saldo</button>
-    </div>
-</div>
-                    <select name="venta_id" class="w-full px-3 py-2.5 bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#d90d98] text-sm tabular-nums">
-                        <option value="0">— Sin folio —</option>
-                        <?php foreach ($lista_ventas as $v): ?>
-                            <?php $vt = round(floatval($v['precio_de_venta'] ?? 0), 2); $vp = $cobrado_por_venta[intval($v['id'])] ?? 0.0; $vs = max(0, round($vt - $vp, 2)); ?><option value="<?= $v['id'] ?>" data-total="<?= $vt ?>" data-pagado="<?= $vp ?>" data-saldo="<?= $vs ?>"><?= htmlspecialchars($v['folio_venta']) ?> · <?= htmlspecialchars($v['nombre_negocio'] ?? '—') ?> (Saldo: $<?= formatoMoneda($vs) ?>)</option>
-                        <?php endforeach; ?>
-                    </select>
-                </div>.00</div>
-            </div>
-        </div>
-        <p id="pb-folio-alerta" class="hidden mt-2 text-xs font-semibold text-rose-600"></p>
-    </div>
-</div>
-                <div class="md:col-span-2">
-                    <label class="block text-xs font-bold text-slate-600 mb-1">Referencia (opcional)</label>
-                    <input type="text" name="referencia" placeholder="# transferencia, # cheque, etc." class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-500 text-sm">
-                </div>
-                <div class="md:col-span-2">
-                    <label class="block text-xs font-bold text-slate-600 mb-1">Nota (opcional)</label>
-                    <textarea name="nota" rows="2" class="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-500 text-sm"></textarea>
-                </div>
-            </div>
-            <div class="flex justify-end gap-2 mt-6">
+
+            <!-- Pie fijo con botones siempre visibles -->
+            <div class="flex items-center justify-end gap-2 px-5 py-3.5 border-t border-slate-100 bg-slate-50/80" style="flex-shrink:0;">
                 <button type="button" onclick="cerrarModal('modal-registrar')" class="px-4 py-2 text-sm font-bold text-slate-600 hover:text-slate-800 transition">Cancelar</button>
-                <button type="submit" class="px-5 py-2.5 text-white font-bold rounded-xl text-sm transition" style="background-color:#d90d98;" onmouseover="this.style.backgroundColor='#6a0973'" onmouseout="this.style.backgroundColor='#d90d98'"">Guardar pago</button>
+                <button type="submit" class="px-5 py-2.5 text-white font-bold rounded-xl text-sm transition" style="background-color:#d90d98;" onmouseover="this.style.backgroundColor='#6a0973'" onmouseout="this.style.backgroundColor='#d90d98'">Guardar pago</button>
             </div>
         </form>
     </div>
