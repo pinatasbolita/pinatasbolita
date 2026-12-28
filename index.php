@@ -181,6 +181,34 @@ $conexion->close();
     <link rel="icon" href="/favicon.ico" sizes="any">
     <link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192">
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<style id="pb-mobile-pedidos-fix">
+@media (max-width: 640px) {
+    .fila-modelo-pedido {
+        flex-direction: column !important;
+        align-items: stretch !important;
+        gap: 0.65rem !important;
+        padding: 0.75rem !important;
+    }
+    .fila-modelo-pedido > div:first-child {
+        width: 100% !important;
+    }
+    .fila-modelo-pedido h4 {
+        white-space: normal !important;
+        overflow: visible !important;
+        text-overflow: clip !important;
+        font-size: 0.95rem !important;
+    }
+    .fila-modelo-pedido > div:last-child {
+        width: 100% !important;
+        justify-content: flex-end !important;
+        padding-top: 0.5rem;
+        border-top: 1px solid #f1f5f9;
+    }
+    .fila-modelo-pedido .input-cantidad-pedido {
+        width: 4.5rem !important;
+    }
+}
+</style>
 </head>
 <body class="text-slate-800">
 
