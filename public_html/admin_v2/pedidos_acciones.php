@@ -563,7 +563,7 @@ if ($accion === 'generar_venta_pedido') {
         $stmt_v->close();
 
         $vd_tabla = null;
-        $r_vt = $conexion->query("SHOW TABLES LIKE '%venta%detalle%'");
+        $r_vt = $conexion->query("SHOW TABLES LIKE 'ventas_detalle'");
         if ($r_vt && $r_vt->num_rows > 0) {
             $row_vt = $r_vt->fetch_array();
             $vd_tabla = $row_vt[0] ?? null;
