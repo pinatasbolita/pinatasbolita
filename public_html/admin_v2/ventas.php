@@ -588,12 +588,14 @@ $error = $_GET['error'] ?? '';
                                         <i class="fa-solid fa-rotate-left text-xs"></i>
                                     </button>
                                     <?php endif; ?>
+                                    <?php if (intval($v['pedido_id'] ?? 0) === 0): ?>
                                     <button type="button"
                                             onclick='eliminarFolioDesdeTabla(<?= intval($v["id"]) ?>, <?= htmlspecialchars(json_encode($v["folio_venta"]), ENT_QUOTES) ?>)'
                                             class="inline-flex w-9 h-9 items-center justify-center rounded-lg bg-slate-100 hover:bg-red-100 text-slate-600 hover:text-red-600 transition shrink-0"
                                             title="Eliminar folio">
                                         <i class="fa-solid fa-trash text-xs"></i>
                                     </button>
+                                    <?php endif; ?>
                                 </div>
                             </td>
                         </tr>
@@ -1377,10 +1379,18 @@ $error = $_GET['error'] ?? '';
         const fd = new FormData();
         fd.append('csrf_token', '<?= htmlspecialchars($csrf_token) ?>');
         fd.append('volver', 'admin_v2');
+        fd.append('ajax', '1');
         fd.append('folio', folio);
 
         fetch('../eliminar_folio.php', { method: 'POST', body: fd })
-            .then(() => recargarManteniendoEstado('exito=folio_eliminado'))
+            .then(r => r.json())
+            .then(data => {
+                if (data.ok) {
+                    recargarManteniendoEstado('exito=folio_eliminado');
+                } else {
+                    alert('⚠️ ' + (data.error || 'No se pudo eliminar el folio.'));
+                }
+            })
             .catch(() => alert('Error de red'));
     }
 
@@ -1389,10 +1399,18 @@ $error = $_GET['error'] ?? '';
         const fd = new FormData();
         fd.append('csrf_token', '<?= htmlspecialchars($csrf_token) ?>');
         fd.append('volver', 'admin_v2');
+        fd.append('ajax', '1');
         fd.append('folio', _folioActual);
 
         fetch('../eliminar_folio.php', { method: 'POST', body: fd })
-            .then(() => recargarManteniendoEstado('exito=folio_eliminado'))
+            .then(r => r.json())
+            .then(data => {
+                if (data.ok) {
+                    recargarManteniendoEstado('exito=folio_eliminado');
+                } else {
+                    alert('⚠️ ' + (data.error || 'No se pudo eliminar el folio.'));
+                }
+            })
             .catch(() => alert('Error de red'));
     }
 

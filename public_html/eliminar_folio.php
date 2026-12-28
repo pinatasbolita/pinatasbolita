@@ -1,7 +1,7 @@
 <?php
 require_once __DIR__ . '/admin_v2/includes/session_init.php';
 
-if (!isset($_SESSION['admin_logueado']) || $_SESSION['admin_logueado'] !== true 
+if (!isset($_SESSION['admin_logueado']) || $_SESSION['admin_logueado'] !== true
     || ($_SESSION['admin_rol'] ?? '') !== 'superadmin') {
     header("Location: login_admin.php");
     exit();
@@ -21,6 +21,7 @@ require_once 'auditoria.php';
 
 // admin_v2 puede pedir volver al nuevo panel
 $volver_v2 = (($_POST['volver'] ?? '') === 'admin_v2');
+$es_ajax = (($_POST['ajax'] ?? '') === '1');
 $redir_base = $volver_v2 ? '/admin_v2/?modulo=ventas' : '/admin_inventario.php';
 $sep = $volver_v2 ? '&' : '?';
 
@@ -38,10 +39,10 @@ $conexion->begin_transaction();
 try {
     // 1. Leer datos de la venta
     $stmt_info = $conexion->prepare("
-        SELECT v.id, v.folio_venta, v.cliente_id, v.total_piezas, 
-               v.precio_de_venta, v.fecha_venta, c.nombre_negocio 
-        FROM ventas v 
-        LEFT JOIN clientes c ON v.cliente_id = c.id 
+        SELECT v.id, v.folio_venta, v.cliente_id, v.pedido_id, v.total_piezas,
+               v.precio_de_venta, v.fecha_venta, c.nombre_negocio
+        FROM ventas v
+        LEFT JOIN clientes c ON v.cliente_id = c.id
         WHERE v.folio_venta = ?
         FOR UPDATE
     ");
@@ -55,12 +56,18 @@ try {
     }
 
     $venta_id             = intval($venta['id']);
+    $pedido_id            = intval($venta['pedido_id'] ?? 0);
     $nombre_cliente_audit = $venta['nombre_negocio'] ?? 'Cliente Desconocido';
+
+    // 1.2 Bloquear si el folio proviene de un pedido (debe usarse reversar_folio_pedido.php)
+    if ($pedido_id > 0) {
+        throw new Exception("Este folio pertenece al pedido #{$pedido_id}. Usa 'Reversar a pedido' para devolver el inventario y reabrir el pedido correctamente.");
+    }
 
     // 1.5 Validar que no tenga pagos activos registrados
     $stmt_pagos = $conexion->prepare("
-        SELECT COUNT(*) AS total 
-        FROM pagos_recibidos 
+        SELECT COUNT(*) AS total
+        FROM pagos_recibidos
         WHERE venta_id = ? AND deleted_at IS NULL
     ");
     $stmt_pagos->bind_param("i", $venta_id);
@@ -91,9 +98,9 @@ try {
 
     // 3. Registrar en folios_borrados
     $stmt_audit = $conexion->prepare("
-        INSERT INTO folios_borrados 
-            (folio_venta, cliente_id, usuario_id, nombre_cliente, total_piezas, 
-             precio_de_venta, fecha_venta, fecha_eliminacion, motivo) 
+        INSERT INTO folios_borrados
+            (folio_venta, cliente_id, usuario_id, nombre_cliente, total_piezas,
+             precio_de_venta, fecha_venta, fecha_eliminacion, motivo)
         VALUES (?, ?, ?, ?, ?, ?, ?, NOW(), 'Eliminado por administración')
     ");
     $stmt_audit->bind_param(
@@ -136,6 +143,11 @@ try {
     $conexion->commit();
     $conexion->close();
 
+    if ($es_ajax) {
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['ok' => true]);
+        exit();
+    }
     header("Location: " . $redir_base . $sep . "exito=folio_eliminado");
     exit();
 
@@ -144,6 +156,11 @@ try {
     error_log('Error en eliminar_folio: ' . $e->getMessage());
     $conexion->close();
 
+    if ($es_ajax) {
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['ok' => false, 'error' => $e->getMessage()]);
+        exit();
+    }
     header("Location: " . $redir_base . $sep . "error=" . urlencode($e->getMessage()));
     exit();
 }

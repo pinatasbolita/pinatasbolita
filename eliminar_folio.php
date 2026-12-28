@@ -21,6 +21,7 @@ require_once 'auditoria.php';
 
 // admin_v2 puede pedir volver al nuevo panel
 $volver_v2 = (($_POST['volver'] ?? '') === 'admin_v2');
+$es_ajax = (($_POST['ajax'] ?? '') === '1');
 $redir_base = $volver_v2 ? '/admin_v2/?modulo=ventas' : '/admin_inventario.php';
 $sep = $volver_v2 ? '&' : '?';
 
@@ -142,6 +143,11 @@ try {
     $conexion->commit();
     $conexion->close();
 
+    if ($es_ajax) {
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['ok' => true]);
+        exit();
+    }
     header("Location: " . $redir_base . $sep . "exito=folio_eliminado");
     exit();
 
@@ -150,6 +156,11 @@ try {
     error_log('Error en eliminar_folio: ' . $e->getMessage());
     $conexion->close();
 
+    if ($es_ajax) {
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['ok' => false, 'error' => $e->getMessage()]);
+        exit();
+    }
     header("Location: " . $redir_base . $sep . "error=" . urlencode($e->getMessage()));
     exit();
 }
