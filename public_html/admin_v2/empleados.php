@@ -609,6 +609,7 @@ $dias_es = [
                                             class="text-pink-600 hover:underline text-xs font-bold">
                                         <i class="fa-solid fa-clock-rotate-left"></i> <?= $num_pagos ?> pagos
                                     </button>
+                                        <button type="button" onclick="abrirHistorialSalarios(<?= (int)$e['id'] ?>)" title="Historial salarial y aumentos" class="w-8 h-8 rounded-lg bg-purple-50 hover:bg-[#6a0973] text-[#6a0973] hover:text-white transition inline-flex items-center justify-center"><i class="fa-solid fa-money-bill-trend-up text-xs"></i></button>
                                 <?php endif; ?>
                             </td>
                             <td class="px-4 py-3 text-right">
@@ -1440,6 +1441,61 @@ $total_aguinaldo_saldo  = 0.0;
     </div>
 </div>
 
+<!-- Modal: Historial de salarios -->
+<div id="modal-historial-salarios" class="hidden fixed inset-0" style="z-index: 9999;">
+    <div class="absolute inset-0 bg-slate-900/50" onclick="cerrarHistorialSalarios()"></div>
+    <div class="absolute right-0 top-0 h-full w-full max-w-lg bg-white shadow-2xl flex flex-col">
+        <div class="h-16 px-5 border-b border-slate-200 flex items-center justify-between shrink-0">
+            <div>
+                <h3 class="font-black text-slate-900 text-base">Historial salarial</h3>
+                <p class="text-[10px] text-slate-400 font-bold uppercase tracking-wider" id="hist-sal-nombre">—</p>
+            </div>
+            <button type="button" onclick="cerrarHistorialSalarios()" class="w-9 h-9 rounded-lg bg-slate-100 hover:bg-red-100 text-slate-600 hover:text-red-600 transition">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+
+        <div class="p-5 border-b border-slate-200 bg-slate-50 shrink-0">
+            <p class="text-xs font-black text-[#6a0973] uppercase tracking-wider mb-3">Programar cambio o aumento salarial</p>
+            <form id="form-nuevo-salario" onsubmit="guardarSalarioHistorial(event)" class="space-y-3">
+                <input type="hidden" id="hist-sal-emp-id" value="">
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-600 mb-1">Salario diario base ($)</label>
+                        <input type="number" step="0.01" min="1" id="hist-sal-diario" required oninput="syncSalarioSemanal()" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white focus:outline-none focus:border-[#6a0973]" placeholder="348.12">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-600 mb-1">Equivalente semanal (×7)</label>
+                        <input type="text" id="hist-sal-semanal-preview" readonly class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-slate-100 text-slate-600 font-bold" value="$0.00">
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-600 mb-1">Vigente a partir de</label>
+                        <input type="date" id="hist-sal-fecha" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white focus:outline-none focus:border-[#6a0973]">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-600 mb-1">Motivo</label>
+                        <input type="text" id="hist-sal-motivo" maxlength="120" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white focus:outline-none focus:border-[#6a0973]" placeholder="Ajuste salarial 2027">
+                    </div>
+                </div>
+                <p id="hist-sal-nota-parcial" class="hidden text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-1.5 font-medium"></p>
+                <div class="flex justify-end">
+                    <button type="submit" id="btn-guardar-sal-hist" class="px-4 py-2 rounded-lg text-white text-xs font-bold transition cursor-pointer" style="background-color:#6a0973;" onmouseover="this.style.backgroundColor='#d90d98'" onmouseout="this.style.backgroundColor='#6a0973'">
+                        <i class="fa-solid fa-plus mr-1"></i> Guardar en historial
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        <div id="hist-sal-cuerpo" class="flex-1 overflow-y-auto p-5 space-y-3">
+            <div class="text-center text-slate-400 py-10">
+                <i class="fa-solid fa-spinner fa-spin text-2xl"></i>
+                <p class="mt-2 text-xs">Cargando...</p>
+            </div>
+        </div>
+    </div>
+</div>
 <!-- Modal: Historial de pagos -->
 <div id="modal-historial" class="hidden fixed inset-0 z-50">
     <div class="absolute inset-0 bg-slate-900/50" onclick="cerrarHistorial()"></div>
@@ -1613,7 +1669,7 @@ $total_aguinaldo_saldo  = 0.0;
         document.getElementById('baja-id').value = id;
         document.getElementById('baja-nombre').textContent = nombre;
         document.getElementById('baja-motivo').value = '';
-        document.getElementById('baja-fecha').value = new Date().toISOString().slice(0, 10);
+        document.getElementById('baja-fecha').value = new Date().toLocaleDateString('en-CA');
         document.querySelectorAll('input[name="tipo_baja"]').forEach(r => r.checked = false);
         document.getElementById('modal-dar-baja').classList.remove('hidden');
         document.body.style.overflow = 'hidden';
@@ -2452,4 +2508,143 @@ $total_aguinaldo_saldo  = 0.0;
         init();
     }
 })();
+</script>
+<script>
+let _histSalEmpActual = 0;
+
+function syncSalarioSemanal() {
+    const d = parseFloat(document.getElementById('hist-sal-diario').value) || 0;
+    document.getElementById('hist-sal-semanal-preview').value = '$' + (d * 7).toLocaleString('es-MX', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+}
+
+function abrirHistorialSalarios(empleadoId) {
+    _histSalEmpActual = empleadoId;
+    document.getElementById('hist-sal-emp-id').value = empleadoId;
+    document.getElementById('hist-sal-diario').value = '';
+    document.getElementById('hist-sal-semanal-preview').value = '$0.00';
+    document.getElementById('hist-sal-fecha').value = new Date().toLocaleDateString('en-CA');
+    document.getElementById('hist-sal-motivo').value = '';
+    document.getElementById('modal-historial-salarios').classList.remove('hidden');
+    document.body.style.overflow = 'hidden';
+    cargarHistorialSalarios(empleadoId);
+}
+
+function cerrarHistorialSalarios() {
+    document.getElementById('modal-historial-salarios').classList.add('hidden');
+    document.body.style.overflow = '';
+}
+
+function cargarHistorialSalarios(empleadoId) {
+    const cuerpo = document.getElementById('hist-sal-cuerpo');
+    cuerpo.innerHTML = '<div class="text-center text-slate-400 py-10"><i class="fa-solid fa-spinner fa-spin text-2xl"></i><p class="mt-2 text-xs">Cargando...</p></div>';
+
+    fetch('historial_salarios.php?empleado_id=' + empleadoId)
+        .then(r => r.json())
+        .then(data => {
+            if (!data.ok) {
+                cuerpo.innerHTML = '<div class="text-red-600 text-center py-8 text-xs font-bold">Error: ' + (data.error || 'desconocido') + '</div>';
+                return;
+            }
+            document.getElementById('hist-sal-nombre').textContent = data.empleado.nombre + (data.empleado.es_parcial ? ' · MEDIA JORNADA (50%)' : ' · JORNADA COMPLETA');
+            const notaParcial = document.getElementById('hist-sal-nota-parcial');
+            if (data.empleado.es_parcial) {
+                notaParcial.textContent = 'Este empleado trabaja media jornada: captura el salario diario base y el sistema lo divide automáticamente a la mitad al pagar.';
+                notaParcial.classList.remove('hidden');
+            } else {
+                notaParcial.classList.add('hidden');
+            }
+
+            if (!data.registros.length) {
+                cuerpo.innerHTML = '<div class="text-center text-slate-400 py-8 text-xs">Sin registros en el historial salarial.</div>';
+                return;
+            }
+
+            cuerpo.innerHTML = data.registros.map(r => {
+                const badge = r.estado === 'vigente'
+                    ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-700">VIGENTE</span>'
+                    : (r.estado === 'programado'
+                        ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-700">PROGRAMADO</span>'
+                        : '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-slate-100 text-slate-500">HISTÓRICO</span>');
+                const fin = r.fecha_fin ? r.fecha_fin : 'Actual';
+                const diarioEf = data.empleado.es_parcial
+                    ? `<span class="text-[11px] text-amber-700 font-bold"> (efectivo 50%: $${r.salario_diario_efectivo.toFixed(2)}/día)</span>`
+                    : '';
+                const btnDel = data.registros.length > 1
+                    ? `<button type="button" onclick="eliminarSalarioHistorial(${r.id})" title="Eliminar registro" class="text-slate-400 hover:text-red-600 transition text-xs"><i class="fa-solid fa-trash"></i></button>`
+                    : '';
+                return `
+                    <div class="border border-slate-200 rounded-xl p-3.5 bg-white">
+                        <div class="flex items-center justify-between gap-2 mb-1.5">
+                            <div class="flex items-center gap-2">
+                                <span class="text-xs font-black text-[#6a0973]">${r.anio}</span>
+                                ${badge}
+                            </div>
+                            ${btnDel}
+                        </div>
+                        <div class="text-sm font-black text-slate-900">
+                            $${r.salario_diario.toFixed(2)} / día <span class="text-xs font-semibold text-slate-500">($${r.salario_semanal.toFixed(2)} / sem)</span>${diarioEf}
+                        </div>
+                        <div class="text-[11px] text-slate-500 mt-1">
+                            <i class="fa-regular fa-calendar mr-1"></i> ${r.fecha_inicio} &rarr; ${fin}
+                        </div>
+                        ${r.motivo ? `<div class="text-[11px] text-slate-600 mt-1 font-medium">${r.motivo}</div>` : ''}
+                    </div>
+                `;
+            }).join('');
+        })
+        .catch(() => {
+            cuerpo.innerHTML = '<div class="text-red-600 text-center py-8 text-xs">Error de conexión</div>';
+        });
+}
+
+function guardarSalarioHistorial(e) {
+    e.preventDefault();
+    const btn = document.getElementById('btn-guardar-sal-hist');
+    btn.disabled = true;
+
+    const fd = new FormData();
+    fd.append('csrf_token', '<?= htmlspecialchars($csrf_token) ?>');
+    fd.append('accion', 'agregar');
+    fd.append('empleado_id', _histSalEmpActual);
+    fd.append('salario_diario', document.getElementById('hist-sal-diario').value);
+    fd.append('fecha_inicio', document.getElementById('hist-sal-fecha').value);
+    fd.append('motivo', document.getElementById('hist-sal-motivo').value);
+
+    fetch('historial_salarios.php', { method: 'POST', body: fd })
+        .then(r => r.json())
+        .then(data => {
+            btn.disabled = false;
+            if (!data.ok) {
+                alert(data.error || 'No se pudo guardar');
+                return;
+            }
+            document.getElementById('hist-sal-diario').value = '';
+            document.getElementById('hist-sal-semanal-preview').value = '$0.00';
+            document.getElementById('hist-sal-motivo').value = '';
+            cargarHistorialSalarios(_histSalEmpActual);
+        })
+        .catch(() => {
+            btn.disabled = false;
+            alert('Error de conexión');
+        });
+}
+
+function eliminarSalarioHistorial(regId) {
+    if (!confirm('¿Eliminar este registro del historial salarial?')) return;
+    const fd = new FormData();
+    fd.append('csrf_token', '<?= htmlspecialchars($csrf_token) ?>');
+    fd.append('accion', 'eliminar');
+    fd.append('empleado_id', _histSalEmpActual);
+    fd.append('id', regId);
+
+    fetch('historial_salarios.php', { method: 'POST', body: fd })
+        .then(r => r.json())
+        .then(data => {
+            if (!data.ok) {
+                alert(data.error || 'No se pudo eliminar');
+                return;
+            }
+            cargarHistorialSalarios(_histSalEmpActual);
+        });
+}
 </script>
