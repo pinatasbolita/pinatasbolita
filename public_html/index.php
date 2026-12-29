@@ -181,6 +181,34 @@ $conexion->close();
     <link rel="icon" href="/favicon.ico" sizes="any">
     <link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192">
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<style id="pb-mobile-pedidos-fix">
+@media (max-width: 640px) {
+    .fila-modelo-pedido {
+        flex-direction: column !important;
+        align-items: stretch !important;
+        gap: 0.65rem !important;
+        padding: 0.75rem !important;
+    }
+    .fila-modelo-pedido > div:first-child {
+        width: 100% !important;
+    }
+    .fila-modelo-pedido h4 {
+        white-space: normal !important;
+        overflow: visible !important;
+        text-overflow: clip !important;
+        font-size: 0.95rem !important;
+    }
+    .fila-modelo-pedido > div:last-child {
+        width: 100% !important;
+        justify-content: flex-end !important;
+        padding-top: 0.5rem;
+        border-top: 1px solid #f1f5f9;
+    }
+    .fila-modelo-pedido .input-cantidad-pedido {
+        width: 4.5rem !important;
+    }
+}
+</style>
 </head>
 <body class="text-slate-800">
 
@@ -232,7 +260,7 @@ $conexion->close();
                     <span class="text-transparent bg-clip-text bg-gradient-to-r from-pink-600 via-purple-600 to-amber-500">Piñatas artesanales que dan vida a tus fiestas</span>
                 </h1>
                 <p class="text-lg text-[#6a0973] font-medium max-w-xl mx-auto lg:mx-0">
-                    En <strong class="text-[#D90D98]">Piñatas Bolita</strong>, desde hace más de 20 años, creamos diseños de alta calidad para toda ocasión y momentos inolvidables, como tu cumpleaños, cualquier evento especial y cada temporada del año. <strong class="text-[#D90D98]">Piñatas orgullosamente hechas en México.</strong>
+                    En <strong class="text-[#D90D98]">Piñatas Bolita</strong>, desde hace más de <strong class="text-[#D90D98]">20 años</strong>, creamos diseños de alta calidad para toda ocasión y momentos inolvidables, como tu cumpleaños, cualquier evento especial y cada temporada del año. <strong class="text-[#D90D98]">Piñatas orgullosamente hechas en México.</strong>
                 </p>
                 <div class="flex flex-col sm:flex-row justify-center lg:justify-start gap-4 pt-2">
                     <a href="#catalogo" class="px-8 py-4 bg-pink-500 hover:bg-pink-600 text-white font-semibold rounded-2xl shadow-lg transition text-center transform hover:-translate-y-0.5">
@@ -583,10 +611,30 @@ $conexion->close();
             <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
                 <!-- Lista de productos para solicitar -->
                 <div class="lg:col-span-2 bg-white/80 backdrop-blur-md p-6 sm:p-8 rounded-3xl border border-white/60 shadow-xl space-y-6">
-                    <h3 class="text-xl font-bold text-[#6a0973] flex items-center gap-2">
-                        <i class="fa-solid fa-list-check text-pink-600"></i> Selecciona tus cantidades por modelo
-                    </h3>
-                    <div id="lista-pedido-distribuidor" class="space-y-4 max-h-[500px] overflow-y-auto pr-2">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <h3 class="text-xl font-bold text-[#6a0973] flex items-center gap-2">
+                            <i class="fa-solid fa-list-check text-pink-600"></i> Selecciona tus cantidades por modelo
+                        </h3>
+                        <span id="contador-modelos-visibles" class="text-xs font-semibold text-slate-500"></span>
+                    </div>
+
+                    <!-- Buscador y filtros rápidos -->
+                    <div class="space-y-3">
+                        <div class="relative">
+                            <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+                            <input type="text" id="buscar-modelo-pedido" placeholder="Buscar personaje (ej. Spiderman, Woody, Elsa, Kpop)..."
+                                class="w-full bg-white border border-slate-200 rounded-xl pl-10 pr-10 py-2.5 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-pink-500 shadow-sm">
+                            <button type="button" id="btn-limpiar-busqueda-pedido" title="Limpiar búsqueda"
+                                class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-pink-600 text-sm">
+                                <i class="fa-solid fa-xmark"></i>
+                            </button>
+                        </div>
+                        <div id="filtros-cat-pedido" class="flex flex-wrap gap-1.5">
+                            <!-- Chips generados por JavaScript -->
+                        </div>
+                    </div>
+
+                    <div id="lista-pedido-distribuidor" style="max-height:520px; overflow-y:auto;" class="space-y-3 pr-2">
                         <!-- Se llena dinámicamente con JavaScript -->
                     </div>
                 </div>
@@ -618,6 +666,21 @@ $conexion->close();
                                     ¿Cuánto es <?php echo $d_num1; ?> + <?php echo $d_num2; ?>?
                                 </span>
                                 <input type="number" id="respuesta-captcha-distribuidor" required placeholder="Resultado" class="w-full bg-white border border-slate-200 rounded-xl px-4 py-2.5 text-slate-800 focus:outline-none focus:ring-2 focus:ring-pink-500 text-sm transition shadow-sm">
+                            </div>
+                        </div>
+
+                        <!-- Resumen vivo del pedido -->
+                        <div class="pt-3 border-t border-slate-200 space-y-2">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-bold uppercase tracking-wider text-[#6a0973]">
+                                    <i class="fa-solid fa-cart-shopping text-pink-600 mr-1"></i> Tu selección (<span id="total-modelos-sel">0</span> modelos)
+                                </span>
+                                <button type="button" id="btn-vaciar-pedido" class="hidden text-xs font-semibold text-slate-400 hover:text-pink-600 transition">
+                                    Vaciar todo
+                                </button>
+                            </div>
+                            <div id="resumen-pedido-vivo" style="max-height:180px; overflow-y:auto;" class="bg-slate-50 border border-slate-200/80 rounded-xl p-2.5 space-y-1.5 text-xs">
+                                <p class="text-slate-400 text-center py-2">Aún no seleccionas modelos.</p>
                             </div>
                         </div>
 
@@ -662,7 +725,10 @@ $conexion->close();
                         <div>
                             <h4 class="font-bold text-[#6a0973] text-lg"><?= htmlspecialchars($d['nombre']) ?></h4>
                             <?php
-                                $desc_raw = $d['descripcion'] ?? $d['direccion'] ?? '';
+                                $desc_raw = trim((string)($d['descripcion'] ?? ''));
+                                if ($desc_raw === '') {
+                                    $desc_raw = trim((string)($d['direccion'] ?? ''));
+                                }
                                 $desc_clean = $desc_raw;
                                 $tel = $wa = '';
                                 // WhatsApp primero (evita que el regex de Tel lo absorba)
@@ -675,15 +741,24 @@ $conexion->close();
                                     $tel = trim($m[1], ' .,');
                                     $desc_clean = str_replace($m[0], '', $desc_clean);
                                 }
+                                // Respaldo automático con columnas de la BD si no venían en la descripción
+                                if ($tel === '' && !empty($d['telefono'])) {
+                                    $tel = trim((string)$d['telefono']);
+                                }
+                                if ($wa === '' && !empty($d['whatsapp'])) {
+                                    $wa = trim((string)$d['whatsapp']);
+                                }
                                 // Quitar prefijos narrativos
                                 $desc_clean = preg_replace('/^(La tienda de .+? esta ubicada en:\s*|El representante en USA se ubica en:\s*|El distribuidor esta dentro del Mercado de Jamaica ubicado en:\s*)/i', '', $desc_clean);
                                 $desc_clean = trim($desc_clean, ' .,');
                             ?>
                             <div class="mt-2 space-y-1.5 text-sm text-slate-600">
+                                <?php if ($desc_clean !== ''): ?>
                                 <p class="flex items-start gap-1.5 leading-relaxed">
                                     <i class="fa-solid fa-location-dot text-amber-500 mt-1 shrink-0"></i>
                                     <span class="flex-1"><?= htmlspecialchars($desc_clean) ?></span>
                                 </p>
+                                <?php endif; ?>
                                 <?php if ($tel): ?>
                                 <p class="flex items-start gap-1.5 leading-relaxed text-slate-500">
                                     <i class="fa-solid fa-phone text-amber-500 mt-1 shrink-0"></i>
@@ -980,37 +1055,395 @@ $conexion->close();
             });
         }
 
+        let filtroCatPedido = 'todos';
+
+        function normalizarTextoPedido(txt) {
+            return (txt || '').toString().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        }
+
+        function formatearCatSlug(slug) {
+            const s = (slug || '').toLowerCase().trim();
+            const etiquetas = {
+                'linea': 'Más pedidas',
+                'novedad': 'Novedades',
+                'novedades': 'Novedades',
+                'patrias': 'Fiestas Patrias',
+                'fiestas-patrias': 'Fiestas Patrias',
+                'halloween': 'Halloween',
+                'navidad': 'Navidad'
+            };
+            if (etiquetas[s]) return etiquetas[s];
+            return (slug || '').replace(/[-_]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+        }
+
         function inicializarGeneradorPedidos() {
             const contenedorLista = document.getElementById('lista-pedido-distribuidor');
             if (!contenedorLista) return;
 
-            const productosUnicos = Array.from(new Map(BD_PRODUCTOS.map(item => [`${item.nombre}|${item.img}`, item])).values());
+            // Agrupar productos únicos conservando todas sus categorías
+            const mapaProd = new Map();
+            const categoriasSet = new Set();
+            BD_PRODUCTOS.forEach(item => {
+                const key = `${item.nombre}|${item.img}`;
+                if (!mapaProd.has(key)) {
+                    mapaProd.set(key, { ...item, cats: [] });
+                }
+                if (item.cat) {
+                    const entry = mapaProd.get(key);
+                    if (!entry.cats.includes(item.cat)) entry.cats.push(item.cat);
+                    categoriasSet.add(item.cat);
+                }
+            });
+
+            const productosUnicos = Array.from(mapaProd.values());
             productosUnicos.sort((a, b) => a.nombre.localeCompare(b.nombre, 'es', { sensitivity: 'accent' }));
 
-            contenedorLista.innerHTML = productosUnicos.map(item => `
-                <div class="flex items-center justify-between gap-4 p-3 bg-white rounded-xl border border-slate-100 shadow-sm">
-                    <div class="flex items-center space-x-3 flex-1">
-                        <img src="${item.img}" alt="${escapeHTML(item.nombre)}" width="62" height="62" class="w-[62.4px] h-[62.4px] object-cover rounded-lg" loading="lazy">
-                        <div>
-                            <h4 class="font-bold text-slate-900 text-sm">${escapeHTML(item.nombre)}</h4>
+            contenedorLista.innerHTML = productosUnicos.map((item, idx) => `
+                <div class="fila-modelo-pedido flex items-center justify-between gap-3 p-3 bg-white rounded-xl border border-slate-100 shadow-sm transition"
+                     data-idx="${idx}"
+                     data-nombre-norm="${escapeHTML(normalizarTextoPedido(item.nombre))}"
+                     data-cats="${escapeHTML(item.cats.join(','))}">
+                    <div class="flex items-center space-x-3 flex-1 min-w-0">
+                        <button type="button" onclick="abrirZoomPedido(this)" data-img="${escapeHTML(item.img)}" data-nombre="${escapeHTML(item.nombre)}" class="pb-thumb-btn" aria-label="Ver foto de ${escapeHTML(item.nombre)}"><img src="${item.img}" alt="${escapeHTML(item.nombre)}" width="58" height="58" class="pb-thumb-img" loading="lazy"></button>
+                        <div class="min-w-0">
+                            <h4 class="font-bold text-slate-900 text-sm leading-snug truncate">${escapeHTML(item.nombre)}</h4>
                             <span class="text-[10px] text-pink-600 uppercase font-semibold tracking-wider">Mayoreo</span>
                         </div>
                     </div>
-                    <div class="w-24">
-                        <input type="number" min="0" value="0" data-nombre="${escapeHTML(item.nombre)}" class="input-cantidad-pedido w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-center font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-pink-500 text-sm" onchange="calcularTotalPiezas()" oninput="calcularTotalPiezas()">
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <button type="button" onclick="ajustarCantidadPedido(this, -1)" aria-label="Restar"
+                            class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-pink-100 text-slate-700 hover:text-pink-700 font-bold text-base flex items-center justify-center transition">−</button>
+                        <input type="number" min="0" value="0" data-nombre="${escapeHTML(item.nombre)}" data-idx="${idx}"
+                            class="input-cantidad-pedido w-14 bg-slate-50 border border-slate-200 rounded-lg px-1.5 py-1.5 text-center font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-pink-500 text-sm"
+                            onchange="calcularTotalPiezas()" oninput="calcularTotalPiezas()">
+                        <button type="button" onclick="ajustarCantidadPedido(this, 1)" aria-label="Sumar"
+                            class="w-8 h-8 rounded-lg bg-pink-600 hover:bg-pink-700 text-white font-bold text-base flex items-center justify-center transition">+</button>
                     </div>
                 </div>
             `).join('');
+
+            // Renderizar chips de categoría
+            const contFiltros = document.getElementById('filtros-cat-pedido');
+            if (contFiltros) {
+                const ordenCats = ['linea', 'novedad', 'novedades', 'patrias', 'fiestas-patrias', 'halloween', 'navidad'];
+                const catsOrdenadas = Array.from(categoriasSet).sort((a, b) => {
+                    const ia = ordenCats.indexOf(a.toLowerCase());
+                    const ib = ordenCats.indexOf(b.toLowerCase());
+                    if (ia !== -1 && ib !== -1) return ia - ib;
+                    if (ia !== -1) return -1;
+                    if (ib !== -1) return 1;
+                    return a.localeCompare(b, 'es');
+                });
+                const chipsHtml = [
+                    `<button type="button" data-cat="todos" class="chip-cat-pedido px-3 py-1 rounded-full text-xs font-bold transition bg-pink-600 text-white">Todos</button>`,
+                    `<button type="button" data-cat="__sel__" id="chip-solo-seleccionados" class="chip-cat-pedido px-3 py-1 rounded-full text-xs font-bold transition bg-slate-100 text-slate-700 hover:bg-pink-100">Solo seleccionados (0)</button>`,
+                    ...catsOrdenadas.map(slug =>
+                        `<button type="button" data-cat="${escapeHTML(slug)}" class="chip-cat-pedido px-3 py-1 rounded-full text-xs font-semibold transition bg-slate-100 text-slate-700 hover:bg-pink-100">${escapeHTML(formatearCatSlug(slug))}</button>`
+                    )
+                ].join('');
+                contFiltros.innerHTML = chipsHtml;
+
+                contFiltros.querySelectorAll('.chip-cat-pedido').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        filtroCatPedido = btn.getAttribute('data-cat') || 'todos';
+                        contFiltros.querySelectorAll('.chip-cat-pedido').forEach(b => {
+                            b.classList.remove('bg-pink-600', 'text-white');
+                            b.classList.add('bg-slate-100', 'text-slate-700');
+                        });
+                        btn.classList.remove('bg-slate-100', 'text-slate-700');
+                        btn.classList.add('bg-pink-600', 'text-white');
+                        filtrarListaPedidos();
+                    });
+                });
+            }
+
+            // Buscador instantáneo
+            const inputBuscar = document.getElementById('buscar-modelo-pedido');
+            const btnLimpiar = document.getElementById('btn-limpiar-busqueda-pedido');
+            if (inputBuscar) {
+                inputBuscar.addEventListener('input', () => {
+                    if (btnLimpiar) btnLimpiar.classList.toggle('hidden', inputBuscar.value.trim() === '');
+                    filtrarListaPedidos();
+                });
+            }
+            if (btnLimpiar && inputBuscar) {
+                btnLimpiar.addEventListener('click', () => {
+                    inputBuscar.value = '';
+                    btnLimpiar.classList.add('hidden');
+                    filtrarListaPedidos();
+                    inputBuscar.focus();
+                });
+            }
+
+            // Botón vaciar todo
+            const btnVaciar = document.getElementById('btn-vaciar-pedido');
+            if (btnVaciar) {
+                btnVaciar.addEventListener('click', () => {
+                    document.querySelectorAll('.input-cantidad-pedido').forEach(inp => { inp.value = 0; });
+                    calcularTotalPiezas();
+                });
+            }
+
+            // Recordar datos del distribuidor en localStorage
+            const camposMemoria = [
+                ['pedido-negocio', 'pb_dist_negocio'],
+                ['pedido-responsable', 'pb_dist_responsable'],
+                ['pedido-telefono', 'pb_dist_telefono']
+            ];
+            camposMemoria.forEach(([id, key]) => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                try {
+                    const guardado = localStorage.getItem(key);
+                    if (guardado && !el.value) el.value = guardado;
+                    el.addEventListener('input', () => localStorage.setItem(key, el.value.trim()));
+                } catch (err) {}
+            });
+
+            filtrarListaPedidos();
+            calcularTotalPiezas();
+        }
+
+        function ajustarCantidadPedido(btn, delta) {
+            const input = btn.parentElement.querySelector('.input-cantidad-pedido');
+            if (!input) return;
+            const actual = parseInt(input.value) || 0;
+            input.value = Math.max(0, actual + delta);
+            calcularTotalPiezas();
+        }
+
+        function quitarModeloPedido(idx) {
+            const input = document.querySelector(`.input-cantidad-pedido[data-idx="${idx}"]`);
+            if (!input) return;
+            input.value = 0;
+            calcularTotalPiezas();
+        }
+
+        function inyectarEstilosZoomPedido() {
+            if (document.getElementById('pb-zoom-styles')) return;
+            const style = document.createElement('style');
+            style.id = 'pb-zoom-styles';
+            style.textContent = `
+                .pb-thumb-btn {
+                    position: relative;
+                    display: inline-flex;
+                    padding: 0;
+                    border: 0;
+                    background: transparent;
+                    border-radius: 0.5rem;
+                    flex-shrink: 0;
+                    cursor: zoom-in;
+                    transition: transform 0.18s ease, box-shadow 0.18s ease;
+                    z-index: 1;
+                }
+                .pb-thumb-img {
+                    width: 58px;
+                    height: 58px;
+                    object-fit: cover;
+                    border-radius: 0.5rem;
+                    display: block;
+                }
+                @media (hover: hover) and (pointer: fine) {
+                    .pb-thumb-btn:hover {
+                        transform: scale(1.18);
+                        box-shadow: 0 8px 18px rgba(106, 9, 115, 0.22);
+                        z-index: 30;
+                    }
+                }
+                #modal-zoom-pedido {
+                    position: fixed;
+                    inset: 0;
+                    z-index: 99999;
+                    display: none;
+                    align-items: center;
+                    justify-content: center;
+                    background: rgba(15, 23, 42, 0.72);
+                    padding: 16px;
+                }
+                #modal-zoom-pedido.pb-open {
+                    display: flex;
+                }
+                #modal-zoom-pedido .pb-modal-card {
+                    position: relative;
+                    background: #ffffff;
+                    border-radius: 16px;
+                    width: 100%;
+                    max-width: 340px;
+                    box-shadow: 0 20px 45px rgba(0, 0, 0, 0.35);
+                    overflow: hidden;
+                }
+                #modal-zoom-pedido .pb-modal-close {
+                    position: absolute;
+                    top: 10px;
+                    right: 10px;
+                    width: 34px;
+                    height: 34px;
+                    border-radius: 9999px;
+                    border: 0;
+                    background: rgba(15, 23, 42, 0.65);
+                    color: #ffffff;
+                    font-size: 16px;
+                    cursor: pointer;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                }
+                #modal-zoom-pedido .pb-modal-close:hover {
+                    background: #db2777;
+                }
+                #modal-zoom-pedido .pb-modal-img-wrap {
+                    background: #f8fafc;
+                    padding: 16px;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                }
+                #modal-zoom-pedido .pb-modal-img {
+                    max-width: 100%;
+                    max-height: 280px;
+                    width: auto;
+                    height: auto;
+                    object-fit: contain;
+                    border-radius: 10px;
+                }
+                #modal-zoom-pedido .pb-modal-title {
+                    padding: 12px 16px;
+                    text-align: center;
+                    font-weight: 700;
+                    font-size: 15px;
+                    color: #6a0973;
+                    border-top: 1px solid #f1f5f9;
+                    margin: 0;
+                }
+            `;
+            document.head.appendChild(style);
+        }
+        inyectarEstilosZoomPedido();
+
+        function abrirZoomPedido(btn) {
+            inyectarEstilosZoomPedido();
+            const src = btn.getAttribute('data-img') || '';
+            const nombre = btn.getAttribute('data-nombre') || '';
+            let modal = document.getElementById('modal-zoom-pedido');
+            if (!modal) {
+                modal = document.createElement('div');
+                modal.id = 'modal-zoom-pedido';
+                modal.innerHTML = `
+                    <div class="pb-modal-card" onclick="event.stopPropagation()">
+                        <button type="button" class="pb-modal-close" onclick="cerrarZoomPedido()" aria-label="Cerrar">&times;</button>
+                        <div class="pb-modal-img-wrap">
+                            <img id="modal-zoom-pedido-img" class="pb-modal-img" src="" alt="">
+                        </div>
+                        <h4 id="modal-zoom-pedido-titulo" class="pb-modal-title"></h4>
+                    </div>
+                `;
+                modal.addEventListener('click', cerrarZoomPedido);
+                document.body.appendChild(modal);
+                document.addEventListener('keydown', (ev) => {
+                    if (ev.key === 'Escape') cerrarZoomPedido();
+                });
+            }
+            const img = document.getElementById('modal-zoom-pedido-img');
+            img.src = src;
+            img.alt = nombre;
+            document.getElementById('modal-zoom-pedido-titulo').textContent = nombre;
+            modal.classList.add('pb-open');
+        }
+
+        function cerrarZoomPedido() {
+            const modal = document.getElementById('modal-zoom-pedido');
+            if (modal) modal.classList.remove('pb-open');
+        }
+
+        function filtrarListaPedidos() {
+            const inputBuscar = document.getElementById('buscar-modelo-pedido');
+            const q = normalizarTextoPedido(inputBuscar ? inputBuscar.value.trim() : '');
+            const filas = document.querySelectorAll('.fila-modelo-pedido');
+            let visibles = 0;
+
+            filas.forEach(fila => {
+                const nombre = fila.getAttribute('data-nombre-norm') || '';
+                const cats = (fila.getAttribute('data-cats') || '').split(',');
+                const inp = fila.querySelector('.input-cantidad-pedido');
+                const cant = parseInt(inp ? inp.value : 0) || 0;
+
+                const matchTexto = !q || nombre.includes(q);
+                let matchCat = true;
+                if (filtroCatPedido === '__sel__') {
+                    matchCat = cant > 0;
+                } else if (filtroCatPedido !== 'todos') {
+                    matchCat = cats.includes(filtroCatPedido);
+                }
+
+                const mostrar = matchTexto && matchCat;
+                fila.classList.toggle('hidden', !mostrar);
+                if (mostrar) visibles++;
+            });
+
+            const contVis = document.getElementById('contador-modelos-visibles');
+            if (contVis) {
+                contVis.textContent = (visibles === filas.length) ? 'Elige entre más de 200 modelos' : `${visibles} modelos`;
+            }
         }
 
         function calcularTotalPiezas() {
             const inputs = document.querySelectorAll('.input-cantidad-pedido');
             let total = 0;
+            const seleccionados = [];
+
             inputs.forEach(input => {
-                const val = parseInt(input.value) || 0;
-                if (val > 0) total += val;
+                const val = Math.max(0, parseInt(input.value) || 0);
+                const fila = input.closest('.fila-modelo-pedido');
+                if (fila) {
+                    fila.classList.toggle('bg-pink-50/70', val > 0);
+                    fila.classList.toggle('border-pink-300', val > 0);
+                    fila.classList.toggle('bg-white', val === 0);
+                    fila.classList.toggle('border-slate-100', val === 0);
+                }
+                if (val > 0) {
+                    total += val;
+                    seleccionados.push({
+                        idx: input.getAttribute('data-idx'),
+                        nombre: input.getAttribute('data-nombre'),
+                        cantidad: val
+                    });
+                }
             });
-            document.getElementById('total-piezas').textContent = total;
+
+            const elTotal = document.getElementById('total-piezas');
+            if (elTotal) elTotal.textContent = total;
+
+            const elModSel = document.getElementById('total-modelos-sel');
+            if (elModSel) elModSel.textContent = seleccionados.length;
+
+            const chipSel = document.getElementById('chip-solo-seleccionados');
+            if (chipSel) chipSel.textContent = `Solo seleccionados (${seleccionados.length})`;
+
+            const btnVaciar = document.getElementById('btn-vaciar-pedido');
+            if (btnVaciar) btnVaciar.classList.toggle('hidden', seleccionados.length === 0);
+
+            const contResumen = document.getElementById('resumen-pedido-vivo');
+            if (contResumen) {
+                if (seleccionados.length === 0) {
+                    contResumen.innerHTML = `<p class="text-slate-400 text-center py-2">Aún no seleccionas modelos.</p>`;
+                } else {
+                    contResumen.innerHTML = seleccionados.map(it => `
+                        <div class="flex items-center justify-between gap-2 bg-white border border-slate-200/80 rounded-lg px-2.5 py-1.5">
+                            <span class="font-semibold text-slate-800 truncate">${escapeHTML(it.nombre)}</span>
+                            <div class="flex items-center gap-2 shrink-0">
+                                <span class="px-2 py-0.5 rounded-md bg-pink-100 text-pink-700 font-bold">${it.cantidad} pzas</span>
+                                <button type="button" onclick="quitarModeloPedido(${it.idx})" title="Quitar" class="text-slate-400 hover:text-pink-600">
+                                    <i class="fa-solid fa-xmark"></i>
+                                </button>
+                            </div>
+                        </div>
+                    `).join('');
+                }
+            }
+
+            if (filtroCatPedido === '__sel__') {
+                filtrarListaPedidos();
+            }
         }
 
         document.getElementById('form-pedido-distribuidor').addEventListener('submit', async (e) => {
