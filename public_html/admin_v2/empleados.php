@@ -314,11 +314,13 @@ $dias_es = [
         <h2 class="text-xl font-black text-slate-900">Empleados</h2>
         <p class="text-xs text-slate-500 mt-0.5">Gestiona el equipo y registra los pagos semanales</p>
     </div>
-    <button onclick="abrirModalEmpleado()"
+    <div class="flex items-center gap-2">
+<button onclick="abrirModalEmpleado()"
             class="inline-flex items-center justify-center gap-2 px-5 py-3 bg-pink-600 hover:bg-pink-700 text-white font-bold text-sm rounded-xl shadow-sm transition">
         <i class="fa-solid fa-plus"></i>
         Nuevo empleado
     </button>
+    </div>
 </div>
 
 <!-- Filtros -->
@@ -410,6 +412,7 @@ $dias_es = [
             </p>
         </div>
         <button type="button" id="btn-ojito-salarios" title="Ocultar o mostrar salarios" onclick="event.stopPropagation(); toggleOjitoSalarios();" class="no-print inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 text-xs font-bold transition"><i id="ico-ojito-salarios" class="fa-solid fa-eye text-[11px]"></i><span id="txt-ojito-salarios">Mostrar montos</span></button>
+                <a href="reporte_pasivo_laboral.php" target="_blank" class="rounded-lg font-bold text-xs transition inline-flex items-center whitespace-nowrap" style="padding: 8px 14px; gap: 6px; background-color: #ffffff; color: #6a0973; border: 1px solid #d8b4fe;" onmouseover="this.style.backgroundColor='#faf5ff'; this.style.borderColor='#6a0973';" onmouseout="this.style.backgroundColor='#ffffff'; this.style.borderColor='#d8b4fe';"><i class="fa-solid fa-scale-balanced"></i><span>Pasivo Laboral</span></a>
         <button type="button" id="btn-toggle-salarios" class="no-print inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg pb-btn-morado text-xs font-bold transition">
             <i id="ico-toggle-salarios" class="fa-solid fa-chevron-down text-[10px]"></i>
             <span id="txt-toggle-salarios">Mostrar</span>
@@ -610,6 +613,7 @@ $dias_es = [
                                         <i class="fa-solid fa-clock-rotate-left"></i> <?= $num_pagos ?> pagos
                                     </button>
                                         <button type="button" onclick="abrirHistorialSalarios(<?= (int)$e['id'] ?>)" title="Historial salarial y aumentos" class="w-8 h-8 rounded-lg bg-purple-50 hover:bg-[#6a0973] text-[#6a0973] hover:text-white transition inline-flex items-center justify-center"><i class="fa-solid fa-money-bill-trend-up text-xs"></i></button>
+                                        <button type="button" onclick="abrirCalculadoraSalida(<?= (int)$e['id'] ?>)" title="Calcular finiquito o liquidación (LFT)" class="w-8 h-8 rounded-lg transition inline-flex items-center justify-center cursor-pointer" style="background-color:#fef3c7; color:#b45309;" onmouseover="this.style.backgroundColor='#d97706';this.style.color='#ffffff'" onmouseout="this.style.backgroundColor='#fef3c7';this.style.color='#b45309'"><i class="fa-solid fa-calculator text-xs"></i></button>
                                 <?php endif; ?>
                             </td>
                             <td class="px-4 py-3 text-right">
@@ -1441,6 +1445,71 @@ $total_aguinaldo_saldo  = 0.0;
     </div>
 </div>
 
+<!-- Modal: Calculadora de Finiquito / Liquidación (LFT) -->
+<div id="modal-calculadora-salida" class="hidden fixed inset-0" style="z-index: 9999;">
+    <div class="absolute inset-0 bg-slate-900/50" onclick="cerrarCalculadoraSalida()"></div>
+    <div class="absolute right-0 top-0 h-full w-full max-w-xl bg-white shadow-2xl flex flex-col">
+        <div class="h-16 px-5 border-b border-slate-200 flex items-center justify-between shrink-0">
+            <div>
+                <h3 class="font-black text-slate-900 text-base">Calculadora de Finiquito / Liquidación (LFT)</h3>
+                <p class="text-[10px] text-slate-400 font-bold uppercase tracking-wider" id="calc-sal-nombre">—</p>
+            </div>
+            <button type="button" onclick="cerrarCalculadoraSalida()" class="w-9 h-9 rounded-lg bg-slate-100 hover:bg-red-100 text-slate-600 hover:text-red-600 transition">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+
+        <div class="p-4 border-b border-slate-200 bg-slate-50 space-y-3 shrink-0">
+            <div class="grid grid-cols-2 gap-2">
+                <button type="button" id="btn-tipo-renuncia" onclick="setTipoSalida('renuncia')" class="px-3 py-2 rounded-lg text-xs font-black border-2 transition cursor-pointer">
+                    Renuncia (Finiquito)
+                </button>
+                <button type="button" id="btn-tipo-liquidacion" onclick="setTipoSalida('liquidacion')" class="px-3 py-2 rounded-lg text-xs font-black border-2 transition cursor-pointer">
+                    Despido (Liquidación)
+                </button>
+            </div>
+            <div class="grid grid-cols-3 gap-2">
+                <div>
+                    <label class="block text-[10px] font-bold text-slate-600 mb-1">Fecha de salida</label>
+                    <input type="date" id="calc-fecha-salida" onchange="recalcularSalida()" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">
+                </div>
+                <div>
+                    <label class="block text-[10px] font-bold text-slate-600 mb-1">Días pend. pago</label>
+                    <input type="number" step="0.5" min="0" id="calc-dias-pend" value="0" oninput="recalcularSalida()" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">
+                </div>
+                <div>
+                    <label class="block text-[10px] font-bold text-slate-600 mb-1">Vac. ya tomadas</label>
+                    <input type="number" step="0.5" min="0" id="calc-vac-tomadas" value="0" oninput="recalcularSalida()" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">
+                </div>
+            </div>
+            <div class="flex items-center gap-2 pt-1">
+                <input type="checkbox" id="calc-ag-pagado" onchange="_calcAgManual=true; recalcularSalida();" class="rounded">
+                <label for="calc-ag-pagado" class="text-[11px] font-bold text-slate-700 cursor-pointer">Aguinaldo del año ya fue pagado (excluir del cálculo)</label>
+            </div>
+            <div id="wrap-20-dias" class="hidden flex items-center gap-2 pt-1">
+                <input type="checkbox" id="calc-20-dias" onchange="recalcularSalida()" class="rounded">
+                <label for="calc-20-dias" class="text-[11px] font-bold text-slate-700 cursor-pointer">Incluir indemnización de 20 días por año (negativa de reinstalación)</label>
+            </div>
+        </div>
+
+        <div id="calc-sal-cuerpo" class="flex-1 overflow-y-auto p-5">
+            <div class="text-center text-slate-400 py-10">
+                <i class="fa-solid fa-spinner fa-spin text-2xl"></i>
+                <p class="mt-2 text-xs">Calculando...</p>
+            </div>
+        </div>
+
+        <div class="p-4 border-t border-slate-200 bg-white flex items-center justify-between shrink-0">
+            <div>
+                <div class="text-[10px] font-bold uppercase text-slate-400">Total estimado</div>
+                <div class="text-xl font-black text-slate-900" id="calc-sal-total">$0.00</div>
+            </div>
+            <button type="button" onclick="imprimirReciboSalida()" class="px-4 py-2 rounded-lg text-white text-xs font-bold cursor-pointer" style="background-color:#6a0973;">
+                <i class="fa-solid fa-print mr-1"></i> Imprimir recibo
+            </button>
+        </div>
+    </div>
+</div>
 <!-- Modal: Historial de salarios -->
 <div id="modal-historial-salarios" class="hidden fixed inset-0" style="z-index: 9999;">
     <div class="absolute inset-0 bg-slate-900/50" onclick="cerrarHistorialSalarios()"></div>
@@ -2570,7 +2639,8 @@ function cargarHistorialSalarios(empleadoId) {
                     ? `<span class="text-[11px] text-amber-700 font-bold"> (efectivo 50%: $${r.salario_diario_efectivo.toFixed(2)}/día)</span>`
                     : '';
                 const btnDel = data.registros.length > 1
-                    ? `<button type="button" onclick="eliminarSalarioHistorial(${r.id})" title="Eliminar registro" class="text-slate-400 hover:text-red-600 transition text-xs"><i class="fa-solid fa-trash"></i></button>`
+                    ? `<button type="button" onclick="eliminarSalarioHistorial(${r.id})" title="Eliminar registro" class="text-slate-400 hover:text-red-600 transition text-xs"><i class="fa-solid fa-trash"></i></button>
+                <a href="reporte_pasivo_laboral.php" target="_blank" class="px-3.5 py-1.5 rounded-lg font-bold text-xs text-white transition inline-flex items-center gap-1.5 shadow-sm" style="background-color:#6a0973;" onmouseover="this.style.backgroundColor='#d90d98'" onmouseout="this.style.backgroundColor='#6a0973'"><i class="fa-solid fa-scale-balanced"></i> Pasivo Laboral</a>`
                     : '';
                 return `
                     <div class="border border-slate-200 rounded-xl p-3.5 bg-white">
@@ -2646,5 +2716,208 @@ function eliminarSalarioHistorial(regId) {
             }
             cargarHistorialSalarios(_histSalEmpActual);
         });
+}
+</script>
+<script>
+let _calcEmpId = 0;
+let _calcTipo = 'renuncia';
+let _calcConceptos = [];
+let _calcAjustes = {};
+
+function actualizarBotonesTipoSalida() {
+    const bRen = document.getElementById('btn-tipo-renuncia');
+    const bLiq = document.getElementById('btn-tipo-liquidacion');
+    const w20  = document.getElementById('wrap-20-dias');
+    if (_calcTipo === 'renuncia') {
+        bRen.style.backgroundColor = '#6a0973'; bRen.style.color = '#ffffff'; bRen.style.borderColor = '#6a0973';
+        bLiq.style.backgroundColor = '#ffffff'; bLiq.style.color = '#475569'; bLiq.style.borderColor = '#cbd5e1';
+        w20.classList.add('hidden');
+    } else {
+        bLiq.style.backgroundColor = '#d90d98'; bLiq.style.color = '#ffffff'; bLiq.style.borderColor = '#d90d98';
+        bRen.style.backgroundColor = '#ffffff'; bRen.style.color = '#475569'; bRen.style.borderColor = '#cbd5e1';
+        w20.classList.remove('hidden');
+    }
+}
+
+function setTipoSalida(tipo) {
+    _calcTipo = tipo;
+    _calcAjustes = {};
+    const selMot = document.getElementById('calc-motivo-salida');
+    if (selMot) selMot.value = (tipo === 'liquidacion') ? 'cese' : 'voluntaria';
+    actualizarBotonesTipoSalida();
+    recalcularSalida();
+}
+
+function abrirCalculadoraSalida(empleadoId) {
+    _calcEmpId = empleadoId;
+    _calcTipo = 'renuncia';
+    _calcAjustes = {};
+    document.getElementById('calc-fecha-salida').value = new Date().toLocaleDateString('en-CA');
+    document.getElementById('calc-dias-pend').value = '';
+    document.getElementById('calc-vac-tomadas').value = '';
+    document.getElementById('calc-20-dias').checked = false;
+    const selMot = document.getElementById('calc-motivo-salida');
+    if (selMot) selMot.value = 'voluntaria';
+    const obs = document.getElementById('calc-observaciones');
+    if (obs) obs.value = '';
+    actualizarBotonesTipoSalida();
+    document.getElementById('modal-calculadora-salida').classList.remove('hidden');
+    document.body.style.overflow = 'hidden';
+    recalcularSalida();
+}
+
+function cerrarCalculadoraSalida() {
+    document.getElementById('modal-calculadora-salida').classList.add('hidden');
+    document.body.style.overflow = '';
+}
+
+function queryCalculadoraSalida(incluirAjustes) {
+    const selMot = document.getElementById('calc-motivo-salida');
+    const obs = document.getElementById('calc-observaciones');
+    const obj = {
+        empleado_id: _calcEmpId,
+        tipo_salida: _calcTipo,
+        fecha_salida: document.getElementById('calc-fecha-salida').value,
+        dias_pendientes: document.getElementById('calc-dias-pend').value === '' ? 'auto' : document.getElementById('calc-dias-pend').value,
+        vacaciones_tomadas: document.getElementById('calc-vac-tomadas').value === '' ? 'auto' : document.getElementById('calc-vac-tomadas').value,
+        incluir_20_dias: document.getElementById('calc-20-dias').checked ? 1 : 0,
+        motivo_salida: selMot ? selMot.value : (_calcTipo === 'liquidacion' ? 'cese' : 'voluntaria'),
+        observaciones: obs ? obs.value.trim() : ''
+    };
+    if (incluirAjustes && Object.keys(_calcAjustes).length > 0) {
+        obj.ajustes = JSON.stringify(_calcAjustes);
+    }
+    return new URLSearchParams(obj).toString();
+}
+
+function fmtMonedaInput(n) {
+    return parseFloat(n || 0).toLocaleString('es-MX', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+}
+
+function parseMonedaInput(val) {
+    const limpio = String(val || '0').replace(/[^0-9.]/g, '');
+    const num = parseFloat(limpio);
+    return isNaN(num) ? 0 : Math.max(0, num);
+}
+
+function formatearInputConcepto(clave) {
+    const inp = document.getElementById('inp-calc-' + clave);
+    if (!inp) return;
+    const monto = parseMonedaInput(inp.value);
+    inp.value = fmtMonedaInput(monto);
+}
+
+function actualizarTotalLocal() {
+    let total = 0;
+    _calcConceptos.forEach(c => {
+        const aj = _calcAjustes[c.clave];
+        const activo = aj ? aj.activo : c.activo;
+        const monto  = aj ? aj.monto  : c.monto;
+        if (activo) total += parseFloat(monto || 0);
+    });
+    document.getElementById('calc-sal-total').textContent =
+        '$' + total.toLocaleString('es-MX', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' MXN';
+}
+
+function toggleConceptoSalida(clave, checked) {
+    const base = _calcConceptos.find(x => x.clave === clave);
+    if (!base) return;
+    const inp = document.getElementById('inp-calc-' + clave);
+    const card = document.getElementById('card-calc-' + clave);
+    let montoActual = inp ? parseMonedaInput(inp.value) : base.monto_calc;
+    if (checked && montoActual <= 0 && base.monto_calc > 0) {
+        montoActual = base.monto_calc;
+        if (inp) inp.value = fmtMonedaInput(montoActual);
+    }
+    _calcAjustes[clave] = { activo: checked, monto: montoActual };
+    if (inp) {
+        inp.disabled = !checked;
+        inp.style.opacity = checked ? '1' : '0.45';
+    }
+    if (card) {
+        card.style.opacity = checked ? '1' : '0.55';
+        card.style.backgroundColor = checked ? '#ffffff' : '#f8fafc';
+    }
+    actualizarTotalLocal();
+}
+
+function editarMontoConcepto(clave, val) {
+    const monto = parseMonedaInput(val);
+    const chk = document.getElementById('chk-calc-' + clave);
+    const activo = chk ? chk.checked : true;
+    _calcAjustes[clave] = { activo: activo, monto: monto };
+    actualizarTotalLocal();
+}
+
+function restaurarCalculoLFT() {
+    _calcAjustes = {};
+    recalcularSalida();
+}
+
+function renderizarConceptosSalida() {
+    const cuerpo = document.getElementById('calc-sal-cuerpo');
+    const hayAjustes = Object.keys(_calcAjustes).length > 0;
+    cuerpo.innerHTML = `
+        <div class="flex items-center justify-between mb-2">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Activa/desactiva o edita cada renglón</span>
+            <button type="button" onclick="restaurarCalculoLFT()" class="text-[11px] font-bold text-purple-700 hover:underline cursor-pointer">
+                <i class="fa-solid fa-rotate-left mr-1"></i>Restaurar LFT
+            </button>
+        </div>
+        <div class="space-y-2">
+            ${_calcConceptos.map(c => {
+                const aj = _calcAjustes[c.clave];
+                const activo = aj ? aj.activo : c.activo;
+                const monto  = aj ? aj.monto  : c.monto;
+                return `
+                <div id="card-calc-${c.clave}" class="flex items-center justify-between gap-2.5 p-3 rounded-xl border border-slate-200 transition" style="background-color:${activo ? '#ffffff' : '#f8fafc'}; opacity:${activo ? '1' : '0.55'};">
+                    <div class="flex items-start gap-2.5 min-w-0">
+                        <input type="checkbox" id="chk-calc-${c.clave}" ${activo ? 'checked' : ''} onchange="toggleConceptoSalida('${c.clave}', this.checked)" class="mt-0.5 rounded cursor-pointer">
+                        <div class="min-w-0">
+                            <div class="text-xs font-black text-slate-800">${c.nombre}</div>
+                            <div class="text-[11px] text-slate-500">${c.detalle}</div>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-1 shrink-0">
+                        <span class="text-xs font-bold text-slate-400">$</span>
+                        <input type="text" inputmode="decimal" id="inp-calc-${c.clave}" value="${fmtMonedaInput(monto)}" ${activo ? '' : 'disabled'} onfocus="this.select()" oninput="editarMontoConcepto('${c.clave}', this.value)" onblur="formatearInputConcepto('${c.clave}')" class="w-28 px-2 py-1 text-right text-xs font-black text-slate-900 border border-slate-300 rounded-lg bg-white" style="opacity:${activo ? '1' : '0.45'};">
+                    </div>
+                </div>`;
+            }).join('')}
+        </div>
+    `;
+    actualizarTotalLocal();
+}
+
+function recalcularSalida() {
+    if (!_calcEmpId) return;
+    const cuerpo = document.getElementById('calc-sal-cuerpo');
+    fetch('calcular_salida.php?' + queryCalculadoraSalida(false))
+        .then(r => r.json())
+        .then(data => {
+            if (!data.ok) {
+                cuerpo.innerHTML = '<div class="text-red-600 text-xs font-bold text-center py-8">' + (data.error || 'Error') + '</div>';
+                return;
+            }
+            if (document.getElementById('calc-dias-pend').value === '' && data.parametros.dias_pendientes_auto !== undefined) {
+                document.getElementById('calc-dias-pend').value = data.parametros.dias_pendientes_auto;
+            }
+            if (document.getElementById('calc-vac-tomadas').value === '' && data.parametros.vac_tomadas_auto !== undefined) {
+                document.getElementById('calc-vac-tomadas').value = data.parametros.vac_tomadas_auto;
+            }
+            document.getElementById('calc-sal-nombre').textContent =
+                data.empleado.nombre + ' · Ingreso: ' + data.empleado.fecha_ingreso +
+                ' · ' + data.parametros.anios_exactos + ' años · $' + data.parametros.salario_diario.toFixed(2) + '/día';
+
+            _calcConceptos = data.conceptos;
+            renderizarConceptosSalida();
+        })
+        .catch(() => {
+            cuerpo.innerHTML = '<div class="text-red-600 text-xs text-center py-8">Error de conexión</div>';
+        });
+}
+
+function imprimirReciboSalida() {
+    window.open('imprimir_finiquito.php?' + queryCalculadoraSalida(true), '_blank');
 }
 </script>
