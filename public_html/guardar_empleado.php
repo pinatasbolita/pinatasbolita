@@ -197,6 +197,39 @@ if (!empty($nombre) && !empty($apellido_paterno)) {
         ];
         registrar_auditoria($conexion, 'empleados', $id, 'UPDATE', $datos_antes, $datos_despues);
 
+        // Registrar cambio en empleado_salarios_historial si cambió el salario
+        $salario_anterior = floatval($datos_antes['salario'] ?? 0);
+        if ($salario > 0 && abs($salario - $salario_anterior) > 0.009) {
+            $hoy_str = date('Y-m-d');
+            $anio_actual = intval(date('Y'));
+            $salario_diario_hist = round($salario / 7, 2);
+            $motivo_hist = 'Actualización desde panel de empleados';
+
+            $stmt_chk = $conexion->prepare("SELECT id FROM empleado_salarios_historial WHERE empleado_id = ? AND fecha_inicio = ? LIMIT 1");
+            $stmt_chk->bind_param("is", $id, $hoy_str);
+            $stmt_chk->execute();
+            $row_chk = $stmt_chk->get_result()->fetch_assoc();
+            $stmt_chk->close();
+
+            if ($row_chk) {
+                $stmt_up = $conexion->prepare("UPDATE empleado_salarios_historial SET salario_semanal = ?, salario_diario = ?, motivo = ? WHERE id = ?");
+                $stmt_up->bind_param("ddsi", $salario, $salario_diario_hist, $motivo_hist, $row_chk['id']);
+                $stmt_up->execute();
+                $stmt_up->close();
+            } else {
+                $ayer_str = date('Y-m-d', strtotime('-1 day'));
+                $stmt_cls = $conexion->prepare("UPDATE empleado_salarios_historial SET fecha_fin = ? WHERE empleado_id = ? AND fecha_inicio < ? AND fecha_fin IS NULL");
+                $stmt_cls->bind_param("sis", $ayer_str, $id, $hoy_str);
+                $stmt_cls->execute();
+                $stmt_cls->close();
+
+                $stmt_ins = $conexion->prepare("INSERT INTO empleado_salarios_historial (empleado_id, anio, salario_semanal, salario_diario, fecha_inicio, fecha_fin, motivo) VALUES (?, ?, ?, ?, ?, NULL, ?)");
+                $stmt_ins->bind_param("iiddss", $id, $anio_actual, $salario, $salario_diario_hist, $hoy_str, $motivo_hist);
+                $stmt_ins->execute();
+                $stmt_ins->close();
+            }
+        }
+
     } else {
         $stmt = $conexion->prepare("INSERT INTO empleados (nombre, apellido_paterno, apellido_materno, fecha_nacimiento, fecha_ingreso, posicion_inicial, posicion_actual, salario, dias_trabajo_default, tipo_jornada, fecha_salida, numero_seguro, rfc, curp, documentos_soporte, comentarios) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
         $stmt->bind_param("sssssssdisssssss",
@@ -216,6 +249,18 @@ if (!empty($nombre) && !empty($apellido_paterno)) {
             'dias_trabajo_default' => $dias_trabajo_default,
         ];
         registrar_auditoria($conexion, 'empleados', $nuevo_id, 'INSERT', null, $datos_despues);
+
+        // Registrar salario inicial en empleado_salarios_historial
+        if ($salario > 0 && $nuevo_id > 0) {
+            $fecha_ini_hist = $fecha_ingreso ?: date('Y-m-d');
+            $anio_hist = intval(substr($fecha_ini_hist, 0, 4));
+            $salario_diario_hist = round($salario / 7, 2);
+            $motivo_hist = 'Salario inicial';
+            $stmt_ins = $conexion->prepare("INSERT INTO empleado_salarios_historial (empleado_id, anio, salario_semanal, salario_diario, fecha_inicio, fecha_fin, motivo) VALUES (?, ?, ?, ?, ?, NULL, ?)");
+            $stmt_ins->bind_param("iiddss", $nuevo_id, $anio_hist, $salario, $salario_diario_hist, $fecha_ini_hist, $motivo_hist);
+            $stmt_ins->execute();
+            $stmt_ins->close();
+        }
     }
 
     $conexion->close();

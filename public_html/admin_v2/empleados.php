@@ -64,6 +64,7 @@ $where_sql = 'WHERE ' . implode(' AND ', $where);
 // ─── Query principal ────────────────────────────────────────
 $sql = "
     SELECT e.*,
+      COALESCE((SELECT h.salario_semanal FROM empleado_salarios_historial h WHERE h.empleado_id = e.id AND h.fecha_inicio <= '$semana_actual_inicio' ORDER BY h.fecha_inicio DESC, h.id DESC LIMIT 1), e.salario) AS salario,
       (SELECT COUNT(*) FROM empleado_pagos p
        WHERE p.empleado_id = e.id AND p.semana_inicio = '$semana_actual_inicio' AND p.tipo_pago = 'nomina'
          AND p.deleted_at IS NULL) AS num_pagos_semana,
@@ -114,7 +115,7 @@ $r = $conexion->query("SELECT COUNT(*) AS n FROM empleados WHERE deleted_at IS N
 if ($r) $kpi['activos'] = intval($r->fetch_assoc()['n']);
 
 // Nómina semanal esperada = (salario/7 × días_default) de activos
-$r = $conexion->query("SELECT COALESCE(SUM(ROUND((salario / 7) * dias_trabajo_default, 2)), 0) AS v FROM empleados WHERE deleted_at IS NULL AND (fecha_salida IS NULL OR fecha_salida = '')");
+$r = $conexion->query("SELECT COALESCE(SUM(ROUND((COALESCE((SELECT h.salario_semanal FROM empleado_salarios_historial h WHERE h.empleado_id = empleados.id AND h.fecha_inicio <= '$semana_actual_inicio' ORDER BY h.fecha_inicio DESC, h.id DESC LIMIT 1), salario) / 7) * dias_trabajo_default, 2)), 0) AS v FROM empleados WHERE deleted_at IS NULL AND (fecha_salida IS NULL OR fecha_salida = '')");
 if ($r) $kpi['nomina_semanal'] = floatval($r->fetch_assoc()['v']);
 
 // Total pagado en la semana actual
@@ -147,7 +148,7 @@ if ($corte_dt < $inicio_anio_dt) {
     $corte_dt = clone $inicio_anio_dt;
 }
 
-$sql_ag = "SELECT id, nombre, apellido_paterno, apellido_materno, posicion_actual, salario, fecha_ingreso, fecha_salida
+$sql_ag = "SELECT id, nombre, apellido_paterno, apellido_materno, posicion_actual, COALESCE((SELECT h.salario_semanal FROM empleado_salarios_historial h WHERE h.empleado_id = empleados.id AND h.fecha_inicio <= '$semana_actual_inicio' ORDER BY h.fecha_inicio DESC, h.id DESC LIMIT 1), salario) AS salario, fecha_ingreso, fecha_salida
            FROM empleados
            WHERE deleted_at IS NULL
              AND fecha_ingreso IS NOT NULL AND fecha_ingreso <> ''";

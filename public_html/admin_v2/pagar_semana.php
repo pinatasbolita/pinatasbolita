@@ -79,8 +79,20 @@ try {
         throw new Exception('sin_empleado');
     }
 
-    // Salario base autorizado desde BD
-    $salario_base = floatval($emp['salario']);
+    // Salario base autorizado desde historial vigente para la semana (respaldo: empleados.salario)
+    $stmt_sal = $conexion->prepare("
+        SELECT salario_semanal
+        FROM empleado_salarios_historial
+        WHERE empleado_id = ? AND fecha_inicio <= ?
+        ORDER BY fecha_inicio DESC, id DESC
+        LIMIT 1
+    ");
+    $stmt_sal->bind_param('is', $empleado_id, $semana_inicio);
+    $stmt_sal->execute();
+    $row_sal = $stmt_sal->get_result()->fetch_assoc();
+    $stmt_sal->close();
+
+    $salario_base = $row_sal ? floatval($row_sal['salario_semanal']) : floatval($emp['salario']);
     if ($salario_base <= 0) {
         throw new Exception('salario_invalido');
     }
