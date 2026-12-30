@@ -199,6 +199,8 @@ if ($puede_editar) {
     ");
     if ($r1) while ($row = $r1->fetch_assoc()) $sug_demanda[] = $row;
 
+    $filtro_temporada_sql = " AND NOT EXISTS (SELECT 1 FROM producto_categoria pc_tmp INNER JOIN categorias cat_tmp ON cat_tmp.id = pc_tmp.categoria_id WHERE pc_tmp.producto_id = pr.id AND cat_tmp.slug IN ('patrias', 'halloween', 'navidad'))";
+
     // 7b. Stock 0 con buena rotación (últimos 90 días >= 5 pzas vendidas, filtrado por mercado)
     $r2 = $conexion->query("
         SELECT pr.id, pr.nombre, pr.cantidad_disponible AS stock,
@@ -220,7 +222,7 @@ if ($puede_editar) {
             WHERE deleted_at IS NULL AND estatus IN ('Pendiente','En Proceso')
             GROUP BY producto_id
         ) pa ON pa.producto_id = pr.id
-        WHERE pr.deleted_at IS NULL AND pr.bajo_pedido = 0 AND pr.cantidad_disponible = 0
+        WHERE pr.deleted_at IS NULL AND pr.bajo_pedido = 0 AND pr.cantidad_disponible = 0 {$filtro_temporada_sql}
         ORDER BY vendido_90d DESC
         LIMIT 12
     ");
@@ -246,7 +248,7 @@ if ($puede_editar) {
             WHERE deleted_at IS NULL AND estatus IN ('Pendiente','En Proceso')
             GROUP BY producto_id
         ) pa ON pa.producto_id = pr.id
-        WHERE pr.deleted_at IS NULL AND pr.bajo_pedido = 0 AND pr.cantidad_disponible IN (1, 2)
+        WHERE pr.deleted_at IS NULL AND pr.bajo_pedido = 0 AND pr.cantidad_disponible IN (1, 2) {$filtro_temporada_sql}
         ORDER BY vendido_90d DESC, pr.nombre ASC
         LIMIT 12
     ");
