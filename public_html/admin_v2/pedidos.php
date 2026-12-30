@@ -2048,8 +2048,13 @@ function imprimirPedidoPDF(id) {
                 <style>body{font-family:Poppins,Arial,sans-serif;padding:28px;color:#0f172a;} h1{margin:0 0 6px;color:#6A0973;font-size:22px;} .meta{font-size:13px;color:#475569;margin-bottom:18px;} table{width:100%;border-collapse:collapse;font-size:13px;} th{background:#f8fafc;text-align:left;padding:8px;border-bottom:2px solid #cbd5e1;font-size:11px;text-transform:uppercase;color:#64748b;} @media print{.noprint{display:none;}}</style>
                 </head><body>
                 <div class="noprint" style="margin-bottom:16px;"><button onclick="window.print()" style="padding:8px 16px;background:#6A0973;color:#fff;border:0;border-radius:8px;font-weight:bold;cursor:pointer;">Imprimir / Guardar como PDF</button></div>
-                <h1>Pedido ${escapeHtml(p.folio_pedido)}</h1>
-                <div class="meta"><strong>Cliente:</strong> ${escapeHtml(p.nombre_negocio || 'Sin cliente')} &nbsp;|&nbsp; <strong>Estado:</strong> ${escapeHtml(String(p.estado || '').toUpperCase())} &nbsp;|&nbsp; <strong>Avance:</strong> ${p.total_entregadas} / ${p.total_piezas} pzas (${p.total_pendientes} pend.)</div>
+                <div style="display:flex;align-items:center;gap:14px;border-bottom:2px solid #6A0973;padding-bottom:10px;margin-bottom:16px;">
+                    <img src="${window.location.origin}/logo-pinatas-bolita-final.png" alt="Piñatas Bolita" style="height:48px;width:auto;object-fit:contain;">
+                    <div>
+                        <h1 style="margin:0 0 4px;">Pedido ${escapeHtml(p.folio_pedido)}</h1>
+                        <div class="meta" style="margin-bottom:0;"><strong>Cliente:</strong> ${escapeHtml(p.nombre_negocio || 'Sin cliente')} &nbsp;|&nbsp; <strong>Estado:</strong> ${escapeHtml(String(p.estado || '').toUpperCase())} &nbsp;|&nbsp; <strong>Avance:</strong> ${p.total_entregadas} / ${p.total_piezas} pzas (${p.total_pendientes} pend.)</div>
+                    </div>
+                </div>
                 ${p.notas ? `<div style="background:#fffbeb;border:1px solid #fde68a;padding:10px 12px;border-radius:8px;margin-bottom:16px;font-size:12px;white-space:pre-line;"><strong>Notas:</strong> ${escapeHtml(p.notas)}</div>` : ''}
                 <table><thead><tr><th>Modelo</th><th style="text-align:center;">Pedido</th><th style="text-align:center;">Entregado</th><th style="text-align:center;">Pendiente</th></tr></thead><tbody>${filas}</tbody></table>
                 </body></html>`);
