@@ -139,7 +139,11 @@ if (!$es_vista_nuevo) {
                    COALESCE(SUM(p.total_piezas), 0) AS total_piezas,
                    COALESCE(SUM(p.total_entregadas), 0) AS total_entregadas,
                    COALESCE(SUM(p.total_pendientes), 0) AS total_pendientes,
-                   COUNT(DISTINCT p.cliente_id) AS total_clientes
+                   COUNT(DISTINCT p.cliente_id) AS total_clientes,
+                   SUM(CASE WHEN LOWER(COALESCE(c.tipo_demanda, 'local')) = 'local' THEN 1 ELSE 0 END) AS pedidos_local,
+                   SUM(CASE WHEN LOWER(COALESCE(c.tipo_demanda, 'local')) <> 'local' THEN 1 ELSE 0 END) AS pedidos_foraneo,
+                   COALESCE(SUM(CASE WHEN LOWER(COALESCE(c.tipo_demanda, 'local')) = 'local' THEN p.total_piezas ELSE 0 END), 0) AS pzas_local,
+                   COALESCE(SUM(CASE WHEN LOWER(COALESCE(c.tipo_demanda, 'local')) <> 'local' THEN p.total_piezas ELSE 0 END), 0) AS pzas_foraneo
             FROM pedidos p
             LEFT JOIN clientes c ON p.cliente_id = c.id
             WHERE " . implode(" AND ", $where) . " AND NOT (p.estado = 'cancelado' AND COALESCE(p.notas, '') LIKE '%[FUSIONADO →%')
@@ -159,13 +163,27 @@ if (!$es_vista_nuevo) {
 
         // ─── Resumen compacto de pedidos según filtros activos ───
         $resumen_estado_pedidos = [
-            'total_pedidos'   => 0,
-            'pzas_pedidas'    => 0,
-            'pzas_entregadas' => 0,
-            'pzas_pendientes' => 0,
-            'monto_total'     => 0,
-            'monto_entregado' => 0,
-            'monto_pendiente' => 0,
+            'total_pedidos'           => 0,
+            'pzas_pedidas'            => 0,
+            'pzas_entregadas'         => 0,
+            'pzas_pendientes'         => 0,
+            'monto_total'             => 0,
+            'monto_entregado'         => 0,
+            'monto_pendiente'         => 0,
+            'local_pedidos'           => 0,
+            'local_pzas_pedidas'      => 0,
+            'local_pzas_entregadas'   => 0,
+            'local_pzas_pendientes'   => 0,
+            'local_monto_total'       => 0,
+            'local_monto_entregado'   => 0,
+            'local_monto_pendiente'   => 0,
+            'foraneo_pedidos'         => 0,
+            'foraneo_pzas_pedidas'    => 0,
+            'foraneo_pzas_entregadas' => 0,
+            'foraneo_pzas_pendientes' => 0,
+            'foraneo_monto_total'     => 0,
+            'foraneo_monto_entregado' => 0,
+            'foraneo_monto_pendiente' => 0,
         ];
         $sql_res_est = "
             SELECT COUNT(*) AS total_pedidos,
@@ -174,7 +192,21 @@ if (!$es_vista_nuevo) {
                    COALESCE(SUM(pd_sum.pzas_pendientes), 0) AS pzas_pendientes,
                    COALESCE(SUM(pd_sum.monto_total), 0) AS monto_total,
                    COALESCE(SUM(pd_sum.monto_entregado), 0) AS monto_entregado,
-                   COALESCE(SUM(pd_sum.monto_pendiente), 0) AS monto_pendiente
+                   COALESCE(SUM(pd_sum.monto_pendiente), 0) AS monto_pendiente,
+                   SUM(CASE WHEN LOWER(COALESCE(c.tipo_demanda, 'local')) = 'local' THEN 1 ELSE 0 END) AS local_pedidos,
+                   COALESCE(SUM(CASE WHEN LOWER(COALESCE(c.tipo_demanda, 'local')) = 'local' THEN pd_sum.pzas_pedidas ELSE 0 END), 0) AS local_pzas_pedidas,
+                   COALESCE(SUM(CASE WHEN LOWER(COALESCE(c.tipo_demanda, 'local')) = 'local' THEN pd_sum.pzas_entregadas ELSE 0 END), 0) AS local_pzas_entregadas,
+                   COALESCE(SUM(CASE WHEN LOWER(COALESCE(c.tipo_demanda, 'local')) = 'local' THEN pd_sum.pzas_pendientes ELSE 0 END), 0) AS local_pzas_pendientes,
+                   COALESCE(SUM(CASE WHEN LOWER(COALESCE(c.tipo_demanda, 'local')) = 'local' THEN pd_sum.monto_total ELSE 0 END), 0) AS local_monto_total,
+                   COALESCE(SUM(CASE WHEN LOWER(COALESCE(c.tipo_demanda, 'local')) = 'local' THEN pd_sum.monto_entregado ELSE 0 END), 0) AS local_monto_entregado,
+                   COALESCE(SUM(CASE WHEN LOWER(COALESCE(c.tipo_demanda, 'local')) = 'local' THEN pd_sum.monto_pendiente ELSE 0 END), 0) AS local_monto_pendiente,
+                   SUM(CASE WHEN LOWER(COALESCE(c.tipo_demanda, 'local')) <> 'local' THEN 1 ELSE 0 END) AS foraneo_pedidos,
+                   COALESCE(SUM(CASE WHEN LOWER(COALESCE(c.tipo_demanda, 'local')) <> 'local' THEN pd_sum.pzas_pedidas ELSE 0 END), 0) AS foraneo_pzas_pedidas,
+                   COALESCE(SUM(CASE WHEN LOWER(COALESCE(c.tipo_demanda, 'local')) <> 'local' THEN pd_sum.pzas_entregadas ELSE 0 END), 0) AS foraneo_pzas_entregadas,
+                   COALESCE(SUM(CASE WHEN LOWER(COALESCE(c.tipo_demanda, 'local')) <> 'local' THEN pd_sum.pzas_pendientes ELSE 0 END), 0) AS foraneo_pzas_pendientes,
+                   COALESCE(SUM(CASE WHEN LOWER(COALESCE(c.tipo_demanda, 'local')) <> 'local' THEN pd_sum.monto_total ELSE 0 END), 0) AS foraneo_monto_total,
+                   COALESCE(SUM(CASE WHEN LOWER(COALESCE(c.tipo_demanda, 'local')) <> 'local' THEN pd_sum.monto_entregado ELSE 0 END), 0) AS foraneo_monto_entregado,
+                   COALESCE(SUM(CASE WHEN LOWER(COALESCE(c.tipo_demanda, 'local')) <> 'local' THEN pd_sum.monto_pendiente ELSE 0 END), 0) AS foraneo_monto_pendiente
             FROM pedidos p
             LEFT JOIN clientes c ON p.cliente_id = c.id
             LEFT JOIN (
@@ -725,6 +757,86 @@ $_re = $resumen_estado_pedidos;
             <?php endif; ?>
         </div>
     </div>
+    <?php
+    $_mercados_res = [
+        [
+            'label' => 'Local',
+            'icon'  => 'fa-store',
+            'bg'    => '#6a0973',
+            'pref'  => 'local_',
+        ],
+        [
+            'label' => 'Foráneo',
+            'icon'  => 'fa-truck-fast',
+            'bg'    => '#0d9488',
+            'pref'  => 'foraneo_',
+        ],
+    ];
+    ?>
+    <div class="mt-3 pt-3 border-t border-slate-200/80 grid grid-cols-1 lg:grid-cols-2 gap-3">
+        <?php foreach ($_mercados_res as $_mr):
+            $_p = $_mr['pref'];
+            $_m_ped  = (int)($_re[$_p . 'pedidos'] ?? 0);
+            $_m_pzas = (int)($_re[$_p . 'pzas_pedidas'] ?? 0);
+            $_m_ent  = (int)($_re[$_p . 'pzas_entregadas'] ?? 0);
+            $_m_pend = (int)($_re[$_p . 'pzas_pendientes'] ?? 0);
+            $_m_mtot = (float)($_re[$_p . 'monto_total'] ?? 0);
+            $_m_ment = (float)($_re[$_p . 'monto_entregado'] ?? 0);
+            $_m_mpen = (float)($_re[$_p . 'monto_pendiente'] ?? 0);
+        ?>
+        <div class="bg-white border border-slate-200 rounded-xl px-3.5 py-2.5">
+            <div class="flex items-center justify-between gap-2 mb-2">
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-white font-bold text-xs uppercase tracking-wide" style="background-color:<?= $_mr['bg'] ?>;">
+                    <i class="fa-solid <?= $_mr['icon'] ?>"></i> <?= $_mr['label'] ?>
+                </span>
+                <span class="text-xs text-slate-600 font-bold">
+                    <?= number_format($_m_ped) ?> <?= ($_m_ped === 1 ? 'pedido' : 'pedidos') ?>
+                </span>
+            </div>
+            <?php if ($estado_f === 'pendiente'): ?>
+                <div class="grid grid-cols-2 gap-2">
+                    <div class="px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800">
+                        <div class="text-[11px] font-semibold uppercase tracking-wide opacity-80">Pendiente</div>
+                        <div class="text-[13px] font-bold leading-tight"><?= number_format($_m_pend) ?> pzas</div>
+                    </div>
+                    <div class="px-2.5 py-1.5 rounded-lg bg-slate-100 border border-slate-200 text-slate-800">
+                        <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Venta est.</div>
+                        <div class="text-[13px] font-bold leading-tight">$<?= number_format($_m_mpen, 0) ?></div>
+                    </div>
+                </div>
+            <?php elseif ($estado_f === 'completado'): ?>
+                <div class="grid grid-cols-2 gap-2">
+                    <div class="px-2.5 py-1.5 rounded-lg bg-slate-100 border border-slate-200 text-slate-700">
+                        <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Surtido</div>
+                        <div class="text-[13px] font-bold leading-tight"><?= number_format($_m_ent) ?> pzas</div>
+                    </div>
+                    <div class="px-2.5 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700">
+                        <div class="text-[11px] font-semibold uppercase tracking-wide opacity-80">Vendido</div>
+                        <div class="text-[13px] font-bold leading-tight">$<?= number_format($_m_ment, 0) ?></div>
+                    </div>
+                </div>
+            <?php else: ?>
+                <div class="grid grid-cols-3 gap-2">
+                    <div class="px-2.5 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700">
+                        <div class="text-[11px] font-semibold uppercase tracking-wide opacity-80">Surtido</div>
+                        <div class="text-[13px] font-bold leading-tight"><?= number_format($_m_ent) ?> pzas</div>
+                        <div class="text-xs font-semibold opacity-90">$<?= number_format($_m_ment, 0) ?></div>
+                    </div>
+                    <div class="px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800">
+                        <div class="text-[11px] font-semibold uppercase tracking-wide opacity-80">Pendiente</div>
+                        <div class="text-[13px] font-bold leading-tight"><?= number_format($_m_pend) ?> pzas</div>
+                        <div class="text-xs font-semibold opacity-90">$<?= number_format($_m_mpen, 0) ?></div>
+                    </div>
+                    <div class="px-2.5 py-1.5 rounded-lg bg-slate-100 border border-slate-200 text-slate-800">
+                        <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Total</div>
+                        <div class="text-[13px] font-bold leading-tight"><?= number_format($_m_pzas) ?> pzas</div>
+                        <div class="text-xs font-semibold text-slate-600">$<?= number_format($_m_mtot, 0) ?></div>
+                    </div>
+                </div>
+            <?php endif; ?>
+        </div>
+        <?php endforeach; ?>
+    </div>
 </div>
 <?php if (!empty($resumen_semanal_pedidos)): ?>
 <?php $_meses_ped = [1=>'Ene',2=>'Feb',3=>'Mar',4=>'Abr',5=>'May',6=>'Jun',7=>'Jul',8=>'Ago',9=>'Sep',10=>'Oct',11=>'Nov',12=>'Dic']; ?>
@@ -747,7 +859,9 @@ $_re = $resumen_estado_pedidos;
                 <tr>
                     <th class="px-5 py-2.5">Semana</th>
                     <th class="px-4 py-2.5 text-center">Pedidos</th>
-                    <th class="px-4 py-2.5 text-center">Piezas</th>
+                    <th class="px-4 py-2.5 text-center">Local</th>
+                    <th class="px-4 py-2.5 text-center">Foráneo</th>
+                    <th class="px-4 py-2.5 text-center">Total piezas</th>
                     <th class="px-4 py-2.5 text-center">Entregadas / Pend.</th>
                     <th class="px-5 py-2.5 text-center">Clientes</th>
                 </tr>
@@ -766,7 +880,27 @@ $_re = $resumen_estado_pedidos;
                     <td class="px-5 py-2.5 font-bold text-slate-800"><?= htmlspecialchars($_rango) ?></td>
                     <td class="px-4 py-2.5 text-center font-semibold text-slate-700"><?= number_format((int)$rsp['total_pedidos']) ?></td>
                     <td class="px-4 py-2.5 text-center">
-                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-lg text-white font-bold" style="background-color:#6a0973;">
+                        <?php if ((int)$rsp['pzas_local'] > 0): ?>
+                            <span class="inline-flex items-center px-2 py-0.5 rounded-md font-bold text-white" style="background-color:#6a0973;">
+                                <?= number_format((int)$rsp['pzas_local']) ?> pzas
+                            </span>
+                            <span class="block text-[10px] text-slate-400 mt-0.5"><?= number_format((int)$rsp['pedidos_local']) ?> ped.</span>
+                        <?php else: ?>
+                            <span class="text-slate-300">—</span>
+                        <?php endif; ?>
+                    </td>
+                    <td class="px-4 py-2.5 text-center">
+                        <?php if ((int)$rsp['pzas_foraneo'] > 0): ?>
+                            <span class="inline-flex items-center px-2 py-0.5 rounded-md font-bold text-white" style="background-color:#0d9488;">
+                                <?= number_format((int)$rsp['pzas_foraneo']) ?> pzas
+                            </span>
+                            <span class="block text-[10px] text-slate-400 mt-0.5"><?= number_format((int)$rsp['pedidos_foraneo']) ?> ped.</span>
+                        <?php else: ?>
+                            <span class="text-slate-300">—</span>
+                        <?php endif; ?>
+                    </td>
+                    <td class="px-4 py-2.5 text-center">
+                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-lg bg-slate-800 text-white font-bold">
                             <?= number_format((int)$rsp['total_piezas']) ?> pzas
                         </span>
                     </td>
@@ -1178,18 +1312,18 @@ $tabs_demanda = [
 </div>
 
 <!-- Modal: Detalle de Pedido -->
-<div id="modal-detalle-pedido" class="hidden fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl shadow-xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden">
-        <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+<div id="modal-detalle-pedido" class="hidden fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-2 sm:p-4">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-6xl max-h-[90vh] flex flex-col overflow-hidden" style="max-height: 90vh;">
+        <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between shrink-0">
             <h3 id="det-titulo" class="font-bold text-base pb-title">Detalle del Pedido</h3>
             <button type="button" onclick="cerrarModalDetalle()" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-red-100 text-slate-600 hover:text-red-600 transition">
                 <i class="fa-solid fa-xmark"></i>
             </button>
         </div>
-        <div id="det-cuerpo" class="flex-1 overflow-y-auto p-5 text-sm">
+        <div id="det-cuerpo" class="flex-1 min-h-0 overflow-y-auto p-5 text-sm">
             Cargando...
         </div>
-        <div id="det-footer" class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex flex-wrap justify-end gap-2">
+        <div id="det-footer" class="px-5 py-3 bg-slate-50 border-t border-slate-200 flex flex-wrap justify-end gap-2 shrink-0">
             <button type="button" onclick="cerrarModalDetalle()" class="px-4 py-2 rounded-xl bg-slate-200 text-slate-700 text-sm font-bold">Cerrar</button>
         </div>
     </div>
@@ -1669,16 +1803,16 @@ function renderFilaItem(it, estadoPedido, activo, esPendiente) {
 
     return `
                 <tr class="${esPendiente ? 'hover:bg-slate-50/80 transition-colors' : 'bg-slate-50/40 text-slate-500'}">
-            <td class="px-3 py-2.5 text-center">${chkCell}</td>
-            <td class="px-3 py-2.5 font-semibold ${esPendiente ? 'text-slate-800' : 'text-slate-600'}">${escapeHtml(it.producto_nombre)}</td>
-            <td class="px-3 py-2.5 text-center font-semibold text-slate-700">${ped}</td>
-            <td class="px-3 py-2.5 text-center font-bold ${stockClass}">${stock}</td>
-            <td class="px-3 py-2.5 text-center text-slate-500">${ent}</td>
-            <td class="px-3 py-2.5 text-center font-bold ${pend > 0 ? 'pb-subtitle' : 'text-slate-400'}">${pend}</td>
-            <td class="px-3 py-2.5 text-center">${puedeSurtir ? `<input type="number" class="inp-surtir-cant w-16 text-center text-xs font-bold border border-slate-300 rounded-lg py-1 bg-white focus:ring-2 focus:ring-pink-500 focus:outline-none" min="1" max="${surtible}" value="${surtible}" data-pid="${it.producto_id}" data-max="${surtible}" oninput="onCambiarCantSurtir(this)">` : '<span class="text-slate-300">—</span>'}</td>
-            <td class="px-3 py-2.5 text-center whitespace-nowrap">${esPendiente ? enProdCell : '<span class="text-slate-300">—</span>'}</td>
-            <td class="px-3 py-2.5 whitespace-nowrap">${estatusBadge}</td>
-            <td class="px-3 py-2.5 text-right whitespace-nowrap">${accionesItem}</td>
+            <td class="px-2 py-2 text-center">${chkCell}</td>
+            <td class="px-2 py-2 font-semibold ${esPendiente ? 'text-slate-800' : 'text-slate-600'}">${escapeHtml(it.producto_nombre)}</td>
+            <td class="px-2 py-2 text-center font-semibold text-slate-700">${ped}</td>
+            <td class="px-2 py-2 text-center font-bold ${stockClass}">${stock}</td>
+            <td class="px-2 py-2 text-center text-slate-500">${ent}</td>
+            <td class="px-2 py-2 text-center font-bold ${pend > 0 ? 'pb-subtitle' : 'text-slate-400'}">${pend}</td>
+            <td class="px-2 py-2 text-center">${puedeSurtir ? `<input type="number" class="inp-surtir-cant w-14 text-center text-xs font-bold border border-slate-300 rounded-lg py-1 bg-white focus:ring-2 focus:ring-pink-500 focus:outline-none" min="1" max="${surtible}" value="${surtible}" data-pid="${it.producto_id}" data-max="${surtible}" oninput="onCambiarCantSurtir(this)">` : '<span class="text-slate-300">—</span>'}</td>
+            <td class="px-2 py-2 text-center whitespace-nowrap">${esPendiente ? enProdCell : '<span class="text-slate-300">—</span>'}</td>
+            <td class="px-2 py-2 whitespace-nowrap">${estatusBadge}</td>
+            <td class="px-2 py-2 text-right whitespace-nowrap">${accionesItem}</td>
         </tr>
     `;
 }
@@ -1757,18 +1891,18 @@ function verDetallePedido(id) {
                         const theadHtml = `
                 <thead class="bg-slate-100/80 border-b border-slate-200 text-[11px] font-bold text-slate-600 uppercase tracking-wide">
                     <tr>
-                        <th class="px-3 py-2.5 text-center w-9">
+                        <th class="px-2 py-2 text-center w-8">
                             ${activo ? '<input type="checkbox" id="chk-surtir-todos" checked onchange="toggleTodosSurtir(this.checked)" class="rounded border-slate-300 cursor-pointer" title="Seleccionar todos los disponibles">' : ''}
                         </th>
-                        <th class="px-3 py-2.5 whitespace-nowrap">Modelo</th>
-                        <th class="px-3 py-2.5 text-center whitespace-nowrap">Pedido</th>
-                        <th class="px-3 py-2.5 text-center whitespace-nowrap">Stock</th>
-                        <th class="px-3 py-2.5 text-center whitespace-nowrap">Entregado</th>
-                        <th class="px-3 py-2.5 text-center whitespace-nowrap">Pendiente</th>
-                        <th class="px-3 py-2.5 text-center whitespace-nowrap">A Entregar</th>
-                        <th class="px-3 py-2.5 text-center whitespace-nowrap" title="Piezas actualmente asignadas en Producción">En Producción</th>
-                        <th class="px-3 py-2.5 whitespace-nowrap">Estatus</th>
-                        <th class="px-3 py-2.5 text-right whitespace-nowrap">Ajustes</th>
+                        <th class="px-2 py-2 whitespace-nowrap">Modelo</th>
+                        <th class="px-2 py-2 text-center whitespace-nowrap">Pedido</th>
+                        <th class="px-2 py-2 text-center whitespace-nowrap">Stock</th>
+                        <th class="px-2 py-2 text-center whitespace-nowrap">Entregado</th>
+                        <th class="px-2 py-2 text-center whitespace-nowrap">Pendiente</th>
+                        <th class="px-2 py-2 text-center whitespace-nowrap">A Entregar</th>
+                        <th class="px-2 py-2 text-center whitespace-nowrap" title="Piezas actualmente asignadas en Producción">En Producción</th>
+                        <th class="px-2 py-2 whitespace-nowrap">Estatus</th>
+                        <th class="px-2 py-2 text-right whitespace-nowrap">Ajustes</th>
                     </tr>
                 </thead>
             `;
