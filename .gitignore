@@ -37,3 +37,6 @@ repos/
 
 # WebP (derivados, regenerables desde .jpg/.png con convert)
 *.webp
+
+# Log de depuración de sesiones
+guard_debug.log
