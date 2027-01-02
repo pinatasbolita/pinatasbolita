@@ -19,6 +19,17 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
+if (session_status() === PHP_SESSION_ACTIVE && !headers_sent()) {
+    setcookie(session_name(), session_id(), [
+        'expires'  => time() + 28800,
+        'path'     => '/',
+        'domain'   => '',
+        'secure'   => true,
+        'httponly' => true,
+        'samesite' => 'Lax',
+    ]);
+}
+
 if (!headers_sent()) {
     header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
     header('Pragma: no-cache');

@@ -62,6 +62,16 @@ if (isset($_SESSION['ultimo_acceso']) && (time() - $_SESSION['ultimo_acceso']) >
     exit;
 }
 $_SESSION['ultimo_acceso'] = time();
+if (!headers_sent()) {
+    setcookie(session_name(), session_id(), [
+        'expires'  => time() + 28800,
+        'path'     => '/',
+        'domain'   => '',
+        'secure'   => true,
+        'httponly' => true,
+        'samesite' => 'Lax',
+    ]);
+}
 
 // Bloquear si no esta logueado
 if (!isset($_SESSION['admin_logueado']) || $_SESSION['admin_logueado'] !== true) {
