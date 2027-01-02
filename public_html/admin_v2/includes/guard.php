@@ -29,6 +29,7 @@ function guard_log($evento, $extra = '') {
     $msg = sprintf('[GUARD] %s | mod=%s | uid=%d | rol=%s | ip=%s | ua=%s%s',
         $evento, $mod, $uid, $rol, $ip, $ua, $extra ? ' | ' . $extra : '');
     error_log($msg);
+    @file_put_contents(__DIR__ . '/../guard_debug.log', date('Y-m-d H:i:s') . ' ' . $msg . PHP_EOL, FILE_APPEND | LOCK_EX);
 }
 
 
