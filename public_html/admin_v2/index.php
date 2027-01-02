@@ -162,6 +162,14 @@ include __DIR__ . '/includes/header.php';
     <?php include __DIR__ . '/auditoria.php'; ?>
 <?php elseif ($modulo === 'produccion'): ?>
     <?php include __DIR__ . '/produccion.php'; ?>
+<?php elseif ($modulo === 'cortes_fieltro'): ?>
+    <?php include __DIR__ . '/cortes_fieltro.php'; ?>
+<?php elseif ($modulo === 'empapelado'): ?>
+    <?php include __DIR__ . '/empapelado.php'; ?>
+<?php elseif ($modulo === 'montaje_bases'): ?>
+    <?php include __DIR__ . '/montaje_bases.php'; ?>
+<?php elseif ($modulo === 'pintura'): ?>
+    <?php include __DIR__ . '/pintura.php'; ?>
 <?php elseif ($modulo === 'empleados'): ?>
     <?php include __DIR__ . '/empleados.php'; ?>
 <?php elseif ($modulo === 'clientes'): ?>

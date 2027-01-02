@@ -9,7 +9,7 @@ require_once __DIR__ . '/../conexion.php';
 require_once __DIR__ . '/../auditoria.php';
 
 $rol_usuario = $_SESSION['admin_rol'] ?? 'armador';
-$redir = '../admin_v2/index.php?modulo=distribuidores';
+$redir = '../admin_v2/index.php?modulo=clientes&tab=web';
 
 if ($rol_usuario !== 'superadmin') {
     header("Location: $redir&error=solo_superadmin"); exit();

@@ -34,6 +34,8 @@ $flash_err = [
 
 $r = $conexion->query("SELECT * FROM distribuidores WHERE deleted_at IS NULL ORDER BY orden ASC, id ASC");
 $distribuidores = $r ? $r->fetch_all(MYSQLI_ASSOC) : [];
+$rCli = $conexion->query("SELECT id, nombre_negocio, nombre_responsable, telefono, direccion FROM clientes WHERE deleted_at IS NULL ORDER BY COALESCE(NULLIF(TRIM(nombre_negocio),''), nombre_responsable) ASC");
+$clientes_catalogo = $rCli ? $rCli->fetch_all(MYSQLI_ASSOC) : [];
 $total = count($distribuidores);
 $activos = 0; $inactivos = 0;
 foreach ($distribuidores as $d) { if ($d['activo']) $activos++; else $inactivos++; }
@@ -167,6 +169,28 @@ foreach ($distribuidores as $d) { if ($d['activo']) $activos++; else $inactivos+
                     <button type="button" onclick="cerrarModal()" class="w-8 h-8 rounded-lg hover:bg-slate-100 text-slate-500 transition"><i class="fa-solid fa-xmark"></i></button>
                 </div>
 
+                <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Vincular con Cliente (opcional)</label>
+                    <div class="flex gap-2">
+                        <select name="cliente_id" id="f-cliente-id" class="flex-1 px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:border-pink-500 focus:outline-none">
+                            <option value="">— Sin vincular —</option>
+                            <?php foreach ($clientes_catalogo as $cli):
+                                $cli_nom = trim($cli['nombre_negocio'] ?: $cli['nombre_responsable']);
+                            ?>
+                                <option value="<?= (int)$cli['id'] ?>"
+                                        data-nombre="<?= htmlspecialchars($cli_nom) ?>"
+                                        data-telefono="<?= htmlspecialchars($cli['telefono'] ?? '') ?>"
+                                        data-direccion="<?= htmlspecialchars($cli['direccion'] ?? '') ?>">
+                                    <?= htmlspecialchars($cli_nom) ?> (ID #<?= (int)$cli['id'] ?>)
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                        <button type="button" onclick="autocompletarDesdeCliente()" class="px-3 py-2 bg-[#09cddb] hover:opacity-90 text-slate-900 font-bold text-xs rounded-xl transition whitespace-nowrap">
+                            <i class="fa-solid fa-wand-magic-sparkles mr-1"></i>Autocompletar
+                        </button>
+                    </div>
+                </div>
+
                 <div>
                     <label class="block text-xs font-bold text-slate-700 mb-1">Nombre *</label>
                     <input type="text" name="nombre" id="f-nombre" required maxlength="150" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:border-pink-500 focus:outline-none focus:ring-2 focus:ring-pink-500/20">
@@ -255,9 +279,24 @@ foreach ($distribuidores as $d) { if ($d['activo']) $activos++; else $inactivos+
 </div>
 
 <script>
+function autocompletarDesdeCliente() {
+    const sel = document.getElementById('f-cliente-id');
+    const opt = sel ? sel.options[sel.selectedIndex] : null;
+    if (!opt || !opt.value) return;
+    if (opt.dataset.nombre)    document.getElementById('f-nombre').value    = opt.dataset.nombre;
+    if (opt.dataset.telefono)  {
+        document.getElementById('f-telefono').value = opt.dataset.telefono;
+        if (!document.getElementById('f-whatsapp').value) {
+            document.getElementById('f-whatsapp').value = opt.dataset.telefono;
+        }
+    }
+    if (opt.dataset.direccion) document.getElementById('f-direccion').value = opt.dataset.direccion;
+}
+
 function abrirModal(d) {
     const esEditar = !!d;
     document.getElementById('modal-titulo').textContent = esEditar ? 'Editar distribuidor' : 'Nuevo distribuidor';
+    document.getElementById('f-cliente-id').value = (d && d.cliente_id) ? String(d.cliente_id) : '';
     document.getElementById('form-accion').value = esEditar ? 'editar' : 'crear';
     document.getElementById('form-id').value = esEditar ? d.id : '';
     document.getElementById('f-nombre').value = esEditar ? (d.nombre || '') : '';

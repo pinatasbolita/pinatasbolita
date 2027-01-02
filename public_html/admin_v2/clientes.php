@@ -8,6 +8,25 @@ if (!in_array($rol_usuario, ['superadmin', 'admin'], true)) {
     return;
 }
 
+$tab_cli = ($_GET['tab'] ?? 'cartera') === 'web' ? 'web' : 'cartera';
+if ($tab_cli === 'web') {
+    ?>
+<!-- Pestañas Clientes / Dónde Comprar (Web) -->
+<div class="flex items-center gap-2 border-b border-slate-200 mb-5">
+    <a href="index.php?modulo=clientes&tab=cartera"
+       class="px-4 py-2.5 text-sm font-bold border-b-2 transition <?= $tab_cli === 'cartera' ? 'border-[#6a0973] text-[#6a0973]' : 'border-transparent text-slate-500 hover:text-slate-800' ?>">
+        <i class="fa-solid fa-users mr-1.5"></i>Cartera de Clientes
+    </a>
+    <a href="index.php?modulo=clientes&tab=web"
+       class="px-4 py-2.5 text-sm font-bold border-b-2 transition <?= $tab_cli === 'web' ? 'border-[#6a0973] text-[#6a0973]' : 'border-transparent text-slate-500 hover:text-slate-800' ?>">
+        <i class="fa-solid fa-store mr-1.5"></i>Dónde Comprar (Web)
+    </a>
+</div>
+    <?php
+    include __DIR__ . '/distribuidores.php';
+    return;
+}
+
 if (empty($_SESSION['csrf_token'])) {
     $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
 }
@@ -170,6 +189,18 @@ $nombre_param = $_GET['nombre'] ?? '';
         </div>
         <div class="text-xl md:text-2xl font-black text-amber-600 num">+<?= number_format($kpi['nuevos_mes']) ?></div>
     </div>
+</div>
+
+<!-- Pestañas Clientes / Dónde Comprar (Web) -->
+<div class="flex items-center gap-2 border-b border-slate-200 mb-5">
+    <a href="index.php?modulo=clientes&tab=cartera"
+       class="px-4 py-2.5 text-sm font-bold border-b-2 transition <?= $tab_cli === 'cartera' ? 'border-[#6a0973] text-[#6a0973]' : 'border-transparent text-slate-500 hover:text-slate-800' ?>">
+        <i class="fa-solid fa-users mr-1.5"></i>Cartera de Clientes
+    </a>
+    <a href="index.php?modulo=clientes&tab=web"
+       class="px-4 py-2.5 text-sm font-bold border-b-2 transition <?= $tab_cli === 'web' ? 'border-[#6a0973] text-[#6a0973]' : 'border-transparent text-slate-500 hover:text-slate-800' ?>">
+        <i class="fa-solid fa-store mr-1.5"></i>Dónde Comprar (Web)
+    </a>
 </div>
 
 <!-- Encabezado -->

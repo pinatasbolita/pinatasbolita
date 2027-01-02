@@ -33,7 +33,8 @@ $link        = trim($_POST['link_mas_info'] ?? '');
 $activo      = isset($_POST['activo']) ? 1 : 0;
 $logo_actual = trim($_POST['logo_actual'] ?? '');
 
-$redir = '../admin_v2/index.php?modulo=distribuidores';
+$cliente_id = (isset($_POST['cliente_id']) && intval($_POST['cliente_id']) > 0) ? intval($_POST['cliente_id']) : null;
+$redir = '../admin_v2/index.php?modulo=clientes&tab=web';
 
 if (!in_array($accion, ['crear', 'editar'], true)) {
     header("Location: $redir&error=datos_invalidos"); exit();
@@ -89,10 +90,10 @@ if ($accion === 'crear') {
     $orden = intval($r->fetch_assoc()['sig']);
 
     $stmt = $conexion->prepare("INSERT INTO distribuidores
-        (nombre, direccion, descripcion, subtitulo, telefono, whatsapp, logo, link_mas_info, botones_json, activo, orden, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())");
-    $stmt->bind_param('sssssssssii',
-        $nombre, $direccion, $descripcion, $subtitulo,
+        (cliente_id, nombre, direccion, descripcion, subtitulo, telefono, whatsapp, logo, link_mas_info, botones_json, activo, orden, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())");
+    $stmt->bind_param('isssssssssii',
+        $cliente_id, $nombre, $direccion, $descripcion, $subtitulo,
         $telefono, $whatsapp, $logo, $link, $botones_json, $activo, $orden);
     if (!$stmt->execute()) {
         $stmt->close(); $conexion->close();
@@ -124,11 +125,11 @@ if ($accion === 'editar') {
     $stmt->close();
 
     $stmt = $conexion->prepare("UPDATE distribuidores SET
-        nombre=?, direccion=?, descripcion=?, subtitulo=?, telefono=?, whatsapp=?,
+        cliente_id=?, nombre=?, direccion=?, descripcion=?, subtitulo=?, telefono=?, whatsapp=?,
         logo=?, link_mas_info=?, botones_json=?, activo=?, updated_at=NOW()
         WHERE id=?");
-    $stmt->bind_param('sssssssssii',
-        $nombre, $direccion, $descripcion, $subtitulo,
+    $stmt->bind_param('isssssssssii',
+        $cliente_id, $nombre, $direccion, $descripcion, $subtitulo,
         $telefono, $whatsapp, $logo, $link, $botones_json, $activo, $id);
     $stmt->execute(); $stmt->close();
 
