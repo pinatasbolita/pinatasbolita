@@ -1,1 +1,12 @@
 Options -Indexes
+
+# Desactivar LiteSpeed Cache en admin_v2
+<IfModule LiteSpeed>
+    RewriteEngine On
+    RewriteRule .* - [E=Cache-Control:no-cache]
+</IfModule>
+
+# Bloquear acceso web a guard_debug.log
+<Files "guard_debug.log">
+    Require all denied
+</Files>
