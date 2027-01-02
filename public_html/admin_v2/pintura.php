@@ -509,7 +509,7 @@ $tab_inactivo_class = 'bg-slate-100 text-slate-700 hover:bg-slate-200';
                         $pid = (int)$pc['id']; $z = $zonas_map[$pid] ?? null;
                         $calc_p = calcularConsumoPinturaBase($z, $catalogo_pinturas, 0.060, 0.100, $precio_actual_litro);
                     ?>
-                    <tr class="hover:bg-slate-50 fila-cat-pint" data-nombre="<?= htmlspecialchars(strtolower($pc['nombre'])) ?>">
+                    <tr class="hover:bg-slate-50 fila-cat-pint" data-pid="<?= $pid ?>" data-estado="<?= $z ? 'configurado' : 'pendiente' ?>" data-nombre="<?= htmlspecialchars(strtolower($pc['nombre'])) ?>">
                         <td class="py-2 px-3 font-bold text-slate-900">
                             <div class="flex items-center gap-2">
                                 <?php if (!empty($pc['img'])): ?><img src="<?= htmlspecialchars($pc['img']) ?>" alt="" class="w-8 h-8 rounded object-cover border border-slate-200 shrink-0 bg-white"><?php endif; ?>
@@ -537,7 +537,28 @@ $tab_inactivo_class = 'bg-slate-100 text-slate-700 hover:bg-slate-200';
             </table>
         </div>
     </div>
-    <script>function filtrarCatPintura(){const q=(document.getElementById('buscarCatPintura').value||'').toLowerCase().trim();document.querySelectorAll('.fila-cat-pint').forEach(tr=>{tr.style.display=(!q||(tr.getAttribute('data-nombre')||'').indexOf(q)!==-1)?'':'none';});}</script>
+    <script>
+window._filtroEstadoPintura = 'todos';
+function setFiltroEstadoPintura(est){
+    window._filtroEstadoPintura = est;
+    document.querySelectorAll('.btn-filtro-pint').forEach(b => {
+        const activo = b.getAttribute('data-filtro') === est;
+        b.style.backgroundColor = activo ? '#6a0973' : '';
+        b.style.color = activo ? '#ffffff' : '';
+        b.classList.toggle('text-slate-600', !activo);
+    });
+    filtrarCatPintura();
+}
+function filtrarCatPintura(){
+    const q = (document.getElementById('buscarCatPintura').value || '').toLowerCase().trim();
+    const est = window._filtroEstadoPintura || 'todos';
+    document.querySelectorAll('.fila-cat-pint').forEach(tr => {
+        const matchTexto = !q || (tr.getAttribute('data-nombre') || '').indexOf(q) !== -1;
+        const matchEst = (est === 'todos') || (tr.getAttribute('data-estado') === est);
+        tr.style.display = (matchTexto && matchEst) ? '' : 'none';
+    });
+}
+</script>
 
 <?php else:
     $datos_prod = ['normal'=>[],'extra'=>[]];
@@ -655,7 +676,7 @@ $tab_inactivo_class = 'bg-slate-100 text-slate-700 hover:bg-slate-200';
             </div>
             <button type="button" onclick="cerrarModalPintura()" class="text-slate-400 hover:text-slate-700 text-xl font-bold cursor-pointer">&times;</button>
         </div>
-        <form method="POST" action="index.php?modulo=pintura&tab=<?= htmlspecialchars($tab) ?>&sem=<?= $offset_sem ?>" class="space-y-4">
+        <form id="formModalPintura" method="POST" action="index.php?modulo=pintura&tab=<?= htmlspecialchars($tab) ?>&sem=<?= $offset_sem ?>" onsubmit="return guardarModalPinturaAjax(event)" class="space-y-4">
             <input type="hidden" name="guardar_zonas_pintura" value="1">
             <input type="hidden" name="producto_id" id="mpProdId" value="0">
             <div>
@@ -697,7 +718,7 @@ $tab_inactivo_class = 'bg-slate-100 text-slate-700 hover:bg-slate-200';
             </div>
             <div class="flex justify-end gap-2 pt-2 border-t border-slate-200">
                 <button type="button" onclick="cerrarModalPintura()" class="px-4 py-2 rounded-lg bg-slate-100 text-slate-700 text-sm font-bold cursor-pointer">Cancelar</button>
-                <button type="submit" style="background-color:#6a0973;color:#ffffff;" class="px-5 py-2 rounded-lg text-sm font-extrabold hover:opacity-90 cursor-pointer">Guardar Colores</button>
+                <button type="submit" id="mpBtnGuardar" style="background-color:#6a0973;color:#ffffff;" class="px-5 py-2 rounded-lg text-sm font-extrabold hover:opacity-90 cursor-pointer">Guardar Colores</button>
             </div>
         </form>
     </div>
@@ -725,6 +746,63 @@ function abrirModalPintura(pid, nombre, imgUrl, z){
     document.getElementById('modalPintura').classList.remove('hidden');
 }
 function cerrarModalPintura(){ document.getElementById('modalPintura').classList.add('hidden'); }
+function mostrarToastPintura(msg, esError){
+    let t = document.getElementById('toastPinturaCat');
+    if (!t) {
+        t = document.createElement('div');
+        t.id = 'toastPinturaCat';
+        t.className = 'fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl text-sm font-bold shadow-lg transition-opacity';
+        document.body.appendChild(t);
+    }
+    t.style.backgroundColor = esError ? '#dc2626' : '#059669';
+    t.style.color = '#ffffff';
+    t.textContent = msg;
+    t.style.opacity = '1';
+    clearTimeout(window._toastPintTimer);
+    window._toastPintTimer = setTimeout(() => { t.style.opacity = '0'; }, 2400);
+}
+async function guardarModalPinturaAjax(e){
+    if (!document.getElementById('buscarCatPintura')) return true;
+    e.preventDefault();
+    const form = e.target;
+    const btn = document.getElementById('mpBtnGuardar');
+    const pid = document.getElementById('mpProdId').value;
+    const txtOrig = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = 'Guardando...';
+    try {
+        const res = await fetch(form.action, {
+            method: 'POST',
+            body: new FormData(form),
+            credentials: 'same-origin'
+        });
+        if (res.url && res.url.indexOf('login_admin') !== -1) {
+            window.location.href = res.url;
+            return false;
+        }
+        const html = await res.text();
+        const doc = new DOMParser().parseFromString(html, 'text/html');
+        const nuevaFila = doc.querySelector('tr.fila-cat-pint[data-pid="' + pid + '"]');
+        const filaActual = document.querySelector('tr.fila-cat-pint[data-pid="' + pid + '"]');
+        if (nuevaFila && filaActual) {
+            filaActual.replaceWith(nuevaFila);
+        }
+        const nuevoCont = doc.getElementById('contadorCatPintura');
+        const contActual = document.getElementById('contadorCatPintura');
+        if (nuevoCont && contActual) {
+            contActual.textContent = nuevoCont.textContent;
+        }
+        filtrarCatPintura();
+        cerrarModalPintura();
+        mostrarToastPintura('Colores guardados correctamente.', false);
+    } catch (err) {
+        mostrarToastPintura('Error de conexión al guardar.', true);
+    } finally {
+        btn.disabled = false;
+        btn.textContent = txtOrig;
+    }
+    return false;
+}
 </script>
 <!-- Modal Precio por Galón (Historial por fecha) -->
 <div id="modalPrecioGalon" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
